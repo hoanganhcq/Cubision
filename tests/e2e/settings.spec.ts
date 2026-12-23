@@ -1,0 +1,202 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const button = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true });
+const stage = (page: Page) => page.locator('.timer-stage');
+const value = (page: Page) => page.getByTestId('timer-value');
+const shell = (page: Page) => page.locator('.app-shell');
+const count = (page: Page) => page.getByTestId('solve-count');
+async function start(page: Page) {
+  await expect(page.getByTestId('timer-surface')).toHaveAttribute(
+    'aria-disabled',
+    'false',
+  );
+  await page.keyboard.down('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'READY');
+  await page.keyboard.up('Space');
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('timer-surface')).toHaveAttribute(
+    'aria-disabled',
+    'false',
+  );
+});
+
+test('persist settings, preserve manual focus through auto focus and reset without losing results', async ({
+  page,
+  isMobile,
+}) => {
+  const dialog = page.getByRole('dialog');
+  if (isMobile) await button(page, 'Cài đặt').tap();
+  else await page.keyboard.press('s');
+  await dialog.getByLabel('Giao diện').selectOption('light');
+  await dialog.getByLabel('Ngôn ngữ').selectOption('en');
+  await dialog.getByLabel('Thông báo PB').uncheck();
+  await dialog.getByLabel('Hiện hướng dẫn').uncheck();
+  await dialog.getByRole('button', { name: 'Timer' }).click();
+  await dialog.getByLabel('Thời gian giữ').selectOption({ label: '150 ms' });
+  await dialog.getByLabel('Độ chính xác').selectOption({ label: '0.001s' });
+  await dialog.getByLabel('Khi đang giải').selectOption('hidden');
+  await dialog.getByLabel('Tự động tập trung').check();
+  await dialog.getByRole('button', { name: 'Thống kê' }).click();
+  await dialog.getByLabel('Ao5', { exact: true }).uncheck();
+  await dialog.getByLabel('Mo3').check();
+  await button(page, 'Lưu').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(shell(page)).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByTestId('timer-surface')).toBeFocused();
+  await expect(page.locator('.timer-guide')).toBeEmpty();
+  await expect(page.locator('.metric span')).toHaveText([
+    'Mo3',
+    'Ao12',
+    'Ao100',
+  ]);
+  await expect(value(page)).toHaveText('0.000');
+  await start(page);
+  await expect(shell(page)).toHaveClass(/auto/);
+  await expect(page.locator('.timer-state')).toHaveText('Solving');
+  await expect(page.locator('.timer-state')).toBeVisible();
+  await expect(page.locator('.scramble-panel')).not.toBeVisible();
+  await expect(value(page)).toHaveText('—');
+  await page.keyboard.press('f');
+  await expect(shell(page)).not.toHaveClass(/focused/);
+  await page.keyboard.press('Space');
+  await expect(count(page)).toHaveText('1');
+  await expect(shell(page)).not.toHaveClass(/auto/);
+  await expect(page.locator('.pb-toast')).toHaveCount(0);
+  const raw = Number(await value(page).innerText());
+  await button(page, '+2').click();
+  await expect(button(page, '+2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(value(page)).toHaveText((raw + 2).toFixed(3));
+  if (isMobile) await button(page, 'Focus Mode').tap();
+  else await page.keyboard.press('f');
+  await expect(shell(page)).toHaveClass(/focused/);
+  await expect(page.locator('.history-panel')).not.toBeVisible();
+  await expect(page.getByTestId('scramble')).toBeVisible();
+  await start(page);
+  await expect(shell(page)).toHaveClass(/auto/);
+  await page.keyboard.press('Space');
+  await expect(count(page)).toHaveText('2');
+  await expect(shell(page)).toHaveClass(/focused/);
+  await expect(shell(page)).not.toHaveClass(/auto/);
+  await page.keyboard.press('Escape');
+  await expect(shell(page)).not.toHaveClass(/focused/);
+  await page.reload();
+  await expect(count(page)).toHaveText('2');
+  await expect(shell(page)).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.history-panel sup')).toHaveText('+2');
+  await page.keyboard.press('s');
+  await dialog.getByRole('button', { name: 'Timer' }).click();
+  await expect(
+    dialog.getByLabel('Hold duration').locator('option:checked'),
+  ).toHaveText('150 ms');
+  await expect(dialog.getByLabel('Auto Focus')).toBeChecked();
+  await button(page, 'Reset settings').click();
+  await button(page, 'Reset').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  await expect(shell(page)).toHaveAttribute('data-theme', 'dark');
+  await expect(count(page)).toHaveText('2');
+  await expect(value(page)).toHaveText('0.00');
+});
+
+test('shortcut guards, inspection preferences and quick edit, undo', async ({
+  page,
+}) => {
+  const dialog = page.getByRole('dialog');
+  const scramble = page.getByTestId('scramble');
+  const first = await scramble.innerText();
+  await page.keyboard.press('m');
+  await dialog.getByLabel('Ghi chú').pressSequentially('f n s ?');
+  await expect(dialog.getByLabel('Ghi chú')).toHaveValue('f n s ?');
+  await expect(scramble).toHaveText(first);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('n');
+  await expect(scramble).not.toHaveText(first);
+  await page.keyboard.press('f');
+  await page.keyboard.press('?');
+  await expect(dialog.locator('kbd')).toHaveCount(7);
+  await page.keyboard.press('Escape');
+  await expect(shell(page)).toHaveClass(/focused/);
+  await page.keyboard.press('Escape');
+  await button(page, 'Cài đặt').click();
+  await dialog.getByRole('button', { name: 'Timer' }).click();
+  await dialog.getByLabel('Thời gian giữ').selectOption({ label: '0 ms' });
+  await dialog.getByRole('button', { name: 'Inspection' }).click();
+  await dialog.getByLabel('Inspection').check();
+  await dialog.getByLabel('Âm báo').check();
+  await dialog.getByLabel('Đếm ngược').uncheck();
+  await dialog.getByLabel('Cảnh báo màu').uncheck();
+  await button(page, 'Lưu').click();
+  await expect(page.getByTestId('timer-surface')).toBeFocused();
+  await expect(page.getByLabel('Inspection 15s')).toBeChecked();
+  await page.keyboard.press('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'INSPECTING');
+  await expect(value(page)).toHaveText('—');
+  await page.keyboard.press('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'RUNNING');
+  await page.keyboard.press('Space');
+  await expect(count(page)).toHaveText('1');
+  await expect(page.locator('.pb-toast')).toBeVisible();
+  await button(page, 'DNF').click();
+  await expect(value(page)).toHaveText('DNF');
+  await button(page, 'Ghi chú').click();
+  await expect(dialog.locator('textarea')).toBeFocused();
+  await dialog.locator('textarea').fill('test edit');
+  await button(page, 'Lưu mức phạt và ghi chú').click();
+  await button(page, 'Chi tiết lượt giải').click();
+  await expect(dialog.locator('textarea')).toHaveValue('test edit');
+  await page.keyboard.press('Escape');
+  await button(page, 'Xóa lượt giải').click();
+  await expect(count(page)).toHaveText('0');
+  await expect(value(page)).toHaveText('0.00');
+  await button(page, 'Hoàn tác').click();
+  await expect(count(page)).toHaveText('1');
+  await expect(page.locator('.solve-time')).toHaveText('DNF');
+});
+test('stable decimal at ten seconds, uncut minutes and hours at maximum scale', async ({
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 360, height: 800 });
+  await page.keyboard.press('s');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Timer' }).click();
+  await dialog.getByRole('slider').press('End');
+  await dialog.getByLabel('Độ chính xác').selectOption({ label: '0.001s' });
+  await button(page, 'Lưu').click();
+  await expect(page.getByTestId('timer-surface')).toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:02Z'));
+  await page.keyboard.down('Space');
+  await page.clock.runFor(350);
+  await page.keyboard.up('Space');
+  async function measure(ms: number, expected: RegExp) {
+    await page.clock.fastForward(ms);
+    await expect(value(page)).toHaveText(expected);
+    return value(page).evaluate((node) => {
+      const range = document.createRange();
+      const text = node.firstChild!;
+      const dot = text.textContent!.indexOf('.');
+      range.setStart(text, dot);
+      range.setEnd(text, dot + 1);
+      const container = node.parentElement!.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return {
+        x: range.getBoundingClientRect().x,
+        inside:
+          rect.left >= container.left - 1 && rect.right <= container.right + 1,
+      };
+    });
+  }
+  const before = await measure(9999, /^9\.99/);
+  const after = await measure(32, /^10\.0/);
+  expect(Math.abs(before.x - after.x)).toBeLessThan(2);
+  expect(after.inside).toBe(true);
+  expect((await measure(56000, /^1:06/)).inside).toBe(true);
+  expect((await measure(3600000, /^1:01:06/)).inside).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(count(page)).toHaveText('1');
+});

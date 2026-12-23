@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+test-results
+playwright-report
+pnpm-lock.yaml
+docs
+AGENTS.md
+Rubik_Timer_Vision_App.md
+.github/modernize/.runtime

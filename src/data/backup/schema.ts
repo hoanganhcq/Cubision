@@ -1,0 +1,215 @@
+import { z } from 'zod';
+import type { Session, Settings } from '../database';
+import type { Solve } from '../../features/solves/practice-solve';
+import { inspectionPenalty } from '../../core/timer/inspection';
+export const MAX_BYTES = 128 * 1024 * 1024;
+export const MAX_SESSIONS = 1000,
+  MAX_SOLVES = 100000;
+const id = z.uuid().regex(/^[0-9a-f-]+$/);
+const date = z.iso
+  .datetime({ precision: 3 })
+  .refine(
+    (v) => Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v,
+  );
+const ms = z.int().min(0).max(86400000);
+const base = {
+  id,
+  revision: z.int().positive(),
+  puzzleType: z.literal('333'),
+  createdAt: date,
+  updatedAt: date,
+};
+const session = z.strictObject({
+  ...base,
+  name: z
+    .string()
+    .max(80)
+    .refine((s) => s.trim().length > 0),
+  archivedAt: date.nullable(),
+  importRank: z.int().positive().optional(),
+});
+const solve = z
+  .strictObject({
+    ...base,
+    sessionId: id,
+    solvedAt: date,
+    deletedAt: date.nullable(),
+    durationMs: ms,
+    source: z.enum(['MANUAL', 'CSTIMER', 'KEYBOARD', 'TOUCH', 'MOUSE']),
+    clockSource: z.literal('DISPATCH').nullable(),
+    interrupted: z.boolean(),
+    penalty: z.enum(['NONE', 'PLUS2', 'DNF']),
+    penaltyReason: z.enum(['NONE', 'INSPECTION', 'MANUAL_OVERRIDE']),
+    inspectionMs: ms.nullable(),
+    scramble: z.string().max(4096),
+    orientation: z.literal('U_WHITE_F_GREEN'),
+    generator: z.string().max(100),
+    comment: z.string().max(2000),
+  })
+  .refine(
+    (s) =>
+      (s.source === 'MANUAL' || s.source === 'CSTIMER'
+        ? s.clockSource === null && s.inspectionMs === null
+        : s.clockSource === 'DISPATCH' && !!s.scramble.trim()) &&
+      (s.penaltyReason === 'MANUAL_OVERRIDE' ||
+        (s.penaltyReason === 'NONE'
+          ? s.penalty === 'NONE' &&
+            (s.inspectionMs === null || s.inspectionMs < 15000)
+          : s.inspectionMs !== null &&
+            s.penalty !== 'NONE' &&
+            inspectionPenalty(s.inspectionMs) === s.penalty)),
+  );
+const flag = z.boolean();
+const settings = z.strictObject({
+  key: z.literal('global'),
+  revision: z.int().positive(),
+  activeSessionId: id,
+  selectedPuzzleType: z.literal('333'),
+  theme: z.enum(['dark', 'light', 'system']),
+  language: z.enum(['vi', 'en']),
+  reminderDays: z.literal([0, 7, 30]),
+  hints: flag,
+  pb: flag,
+  reduced: flag,
+  inspectionEnabled: flag,
+  inspectionSoundEnabled: flag,
+  volume: z.int().min(0).max(100),
+  visual: flag,
+  countdown: flag,
+  holdDurationMs: z.literal([0, 150, 300, 500, 750, 1000]),
+  precision: z.literal([2, 3]),
+  scale: z.int().min(70).max(125),
+  font: z.enum(['mono', 'sans']),
+  mode: z.enum(['full', 'tenths', 'seconds', 'hidden']),
+  autoFocus: flag,
+  quick: flag,
+  scrambleSize: z.int().min(16).max(32),
+  preview: flag,
+  focusScramble: flag,
+  metrics: z
+    .array(z.literal([3, 5, 12, 50, 100]))
+    .max(5)
+    .refine((a) => new Set(a).size === a.length),
+  accent: z.enum(['lavender', 'mint', 'blue']),
+  compact: flag,
+  left: flag,
+  right: flag,
+});
+export interface Snapshot {
+  sessions: Session[];
+  solves: Solve[];
+  settings: Settings | null;
+}
+const envelope = z.strictObject({
+  format: z.literal('cubision-backup'),
+  schemaVersion: z.literal(1),
+  appVersion: z.string().min(1).max(100),
+  exportedAt: date,
+  scope: z.enum(['all', 'selected']),
+  counts: z.strictObject({
+    sessions: z.int().nonnegative(),
+    solves: z.int().nonnegative(),
+  }),
+  sessions: z.array(z.unknown()).max(MAX_SESSIONS),
+  solves: z.array(z.unknown()).max(MAX_SOLVES),
+  settings: settings.nullable(),
+});
+export interface Backup extends Snapshot {
+  format: 'cubision-backup';
+  schemaVersion: 1;
+  appVersion: string;
+  exportedAt: string;
+  scope: 'all' | 'selected';
+  counts: { sessions: number; solves: number };
+}
+export function object(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+export function parse(text: string): unknown {
+  try {
+    return JSON.parse(text, (key, val: unknown) => {
+      if (['__proto__', 'prototype', 'constructor'].includes(key))
+        throw Error();
+      return val;
+    });
+  } catch {
+    throw Error('json');
+  }
+}
+export function validate(data: unknown): Backup {
+  if (
+    object(data) &&
+    ((Array.isArray(data.solves) && data.solves.length > MAX_SOLVES) ||
+      (Array.isArray(data.sessions) && data.sessions.length > MAX_SESSIONS))
+  )
+    throw Error('size');
+  if (
+    object(data) &&
+    data.format === 'cubision-backup' &&
+    data.schemaVersion !== 1
+  )
+    throw Error('version');
+  const parsed = envelope.safeParse(data);
+  if (!parsed.success)
+    throw Error('schema:' + parsed.error.issues[0]?.path.join('.'));
+  const b = parsed.data;
+  if (
+    b.counts.sessions !== b.sessions.length ||
+    b.counts.solves !== b.solves.length
+  )
+    throw Error('counts');
+  let errors = 0,
+    first = '';
+  function invalid(path: string) {
+    errors++;
+    first ||= path;
+  }
+  const sessions: Session[] = [],
+    solves: Solve[] = [];
+  const parents = new Set<string>(),
+    ids = new Set<string>();
+  for (const [i, v] of b.sessions.entries()) {
+    const r = session.safeParse(v);
+    if (!r.success) {
+      invalid('sessions.' + i + '.' + r.error.issues[0]?.path.join('.'));
+      continue;
+    }
+    if (parents.has(r.data.id)) {
+      invalid('sessions.' + i + '.id');
+      continue;
+    }
+    parents.add(r.data.id);
+    sessions.push(r.data);
+  }
+  for (const [i, v] of b.solves.entries()) {
+    const r = solve.safeParse(v);
+    if (!r.success) {
+      invalid('solves.' + i + '.' + r.error.issues[0]?.path.join('.'));
+      continue;
+    }
+    if (ids.has(r.data.id) || !parents.has(r.data.sessionId)) {
+      invalid('solves.' + i + '.' + (ids.has(r.data.id) ? 'id' : 'sessionId'));
+      continue;
+    }
+    ids.add(r.data.id);
+    solves.push(r.data);
+  }
+  if (errors)
+    throw Error(
+      'records:' +
+        first +
+        ':' +
+        errors +
+        ':' +
+        (sessions.length + solves.length),
+    );
+  if (
+    b.settings &&
+    !sessions.some((s) => s.id === b.settings?.activeSessionId && !s.archivedAt)
+  )
+    throw Error('schema:settings.activeSessionId');
+  return { ...b, sessions, solves };
+}
+export function replaceable(b: Backup) {
+  return b.scope === 'all' && !!b.settings && b.sessions.length > 0;
+}

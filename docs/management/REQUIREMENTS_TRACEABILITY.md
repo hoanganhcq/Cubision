@@ -1,0 +1,161 @@
+# Requirements Traceability Matrix
+
+| Metadata | Giá trị |
+|---|---|
+| Document Version | 0.1 |
+| Status | Design traceability — không phải test execution coverage |
+| Last Updated | 2026-12-23 |
+| Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Data Model](../architecture/DATA_MODEL.md), [Test Cases](../testing/TEST_CASES.md), [Roadmap](../product/ROADMAP.md) |
+
+## TASK 05C — 2026-12-23
+
+FR-IMPORT-001/002, FR-EXPORT-001 → M13 → [backup](../../src/data/backup/) → [unit](../../tests/unit/backup.test.ts), [trình duyệt](../../tests/e2e/backup.spec.ts). FR-PWA-001/002 → M15 → [SW](../../src/sw.ts) → [offline](../../tests/e2e/production.spec.ts), [hai phiên bản](../../tests/e2e/update.spec.ts).
+
+## TASK 05B — 2026-12-23
+
+FR-SESSION-002 / FR-INSPECTION-001 → [chuyển phiên từ hộp thoại, kiểm tra scramble và nhấn một lần](../../tests/e2e/timer.spec.ts), [mốc inspection từ down](../../tests/unit/practice.test.ts).
+
+M12 / FR-SETTINGS-001, FR-SETTINGS-002 → [Settings](../../src/ui/Settings.svelte), [repository](../../src/data/repositories.ts), [E2E](../../tests/e2e/settings.spec.ts), [visual](../../tests/e2e/visual.spec.ts).
+
+## TASK 04 - 2026-12-23
+
+M10–M11 / FR-STAT-001…003, FR-PB-001…002 → [engine](../../src/core/statistics.ts), [unit](../../tests/unit/statistics.test.ts), [E2E](../../tests/e2e/timer.spec.ts).
+
+## TASK 03 - 2026-12-23
+
+M07–M09 → [repository tests](../../tests/unit/storage.test.ts) và [Chromium](../../tests/e2e/timer.spec.ts). Không bao gồm backup/restore hoặc đồng bộ trực tiếp giữa tab.
+
+## TASK 02 - 2026-12-23
+
+FR-INSPECTION-001/002, FR-SCRAMBLE-001…003, BR-005…008 → [unit](../../tests/unit/practice.test.ts), [E2E](../../tests/e2e/timer.spec.ts). Phạm vi RAM, không nghiệm thu DB/offline.
+
+## TASK 01 - 2026-12-23
+
+FR-TIMER-001/002, FR-INPUT-001/002, NFR-RELIABILITY-002/003 → [engine](../../src/core/timer/timer-engine.ts)/[unit](../../tests/unit/timer-engine.test.ts). FR-TIMER-003, FR-INPUT-003 → [adapter](../../src/adapters/input/browser-timer.ts)/[E2E](../../tests/e2e/timer.spec.ts). TC-001…006 chỉ kiểm core/input RAM, chưa toàn bộ AC DB/scramble/inspection. Actual tại [Roadmap](../product/ROADMAP.md#task-01--core-timer-2026-12-23); bảng sau vẫn là design coverage.
+
+## 1. Chuỗi truy vết
+
+Goal→Story→FR/NFR→BR→Module→Entity→TC→Milestone. Goal/Story nguồn PRD; requirement/BR/UC nguồn SRS; tên module nguồn SDD; entity nguồn Data Model; TC nguồn Test Cases; M nguồn Roadmap. Backup Metadata là envelope, không cần persistence store; row liên quan pure core nêu Solve như input/output DTO, không ám chỉ core đọc DB. NFR cũng có đủ liên kết, không chỉFR.
+
+## 2. Goal, Story, Requirement, Business Rule
+
+| Requirement ID | Priority | Product Goal | User Story | Business Rules |
+|---|---|---|---|---|
+| FR-TIMER-001 | P0 | PG-01 | US-01 | BR-001, BR-002, BR-004 |
+| FR-TIMER-002 | P0 | PG-01 | US-01 | BR-001, BR-003, BR-019 |
+| FR-TIMER-003 | P0 | PG-01 | US-01 | BR-020 |
+| FR-INPUT-001 | P0 | PG-01 | US-01 | BR-002, BR-003 |
+| FR-INPUT-002 | P0 | PG-01 | US-02 | BR-003, BR-020 |
+| FR-INPUT-003 | P0 | PG-04 | US-12 | BR-003, BR-024 |
+| FR-SCRAMBLE-001 | P0 | PG-01 | US-04 | BR-022 |
+| FR-SCRAMBLE-002 | P0 | PG-01 | US-04 | BR-022 |
+| FR-SCRAMBLE-003 | P1 | PG-04 | US-04 | BR-022 |
+| FR-INSPECTION-001 | P0 | PG-01 | US-03 | BR-001, BR-005 |
+| FR-INSPECTION-002 | P0 | PG-04 | US-03 | BR-006 |
+| FR-SOLVE-001 | P0 | PG-02 | US-05 | BR-019, BR-025 |
+| FR-SOLVE-002 | P0 | PG-03 | US-05 | BR-007, BR-014 |
+| FR-SOLVE-003 | P0 | PG-02 | US-05 | BR-015 |
+| FR-SOLVE-004 | P0 | PG-02 | US-05 | BR-015, BR-025 |
+| FR-SESSION-001 | P0 | PG-02 | US-06 | BR-016, BR-025 |
+| FR-SESSION-002 | P0 | PG-02 | US-06 | BR-016, BR-022 |
+| FR-STAT-001 | P0 | PG-03 | US-07 | BR-008, BR-009, BR-010 |
+| FR-STAT-002 | P0 | PG-03 | US-07 | BR-008, BR-011, BR-012 |
+| FR-STAT-003 | P0 | PG-03 | US-07 | BR-014 |
+| FR-PB-001 | P0 | PG-03 | US-07 | BR-012, BR-013 |
+| FR-PB-002 | P0 | PG-03 | US-07 | BR-012, BR-013, BR-014 |
+| FR-SETTINGS-001 | P1 | PG-04 | US-10 | BR-002, BR-023 |
+| FR-SETTINGS-002 | P1 | PG-04 | US-10 | BR-023, BR-024 |
+| FR-STORAGE-001 | P0 | PG-02 | US-08 | BR-025 |
+| FR-STORAGE-002 | P0 | PG-02 | US-08 | BR-019 |
+| FR-STORAGE-003 | P0 | PG-02 | US-08 | BR-025 |
+| FR-IMPORT-001 | P0 | PG-02 | US-09 | BR-017, BR-018, BR-026 |
+| FR-IMPORT-002 | P0 | PG-02 | US-09 | BR-017, BR-018, BR-025 |
+| FR-EXPORT-001 | P0 | PG-02 | US-09 | BR-018, BR-025 |
+| FR-PWA-001 | P0 | PG-04 | US-11 | BR-021 |
+| FR-PWA-002 | P0 | PG-04 | US-11 | BR-021 |
+| NFR-PERF-001 | P0 | PG-04 | US-11 | BR-021, BR-022 |
+| NFR-PERF-002 | P0 | PG-01 | US-01 | BR-004 |
+| NFR-PERF-003 | P0 | PG-03 | US-07 | BR-014 |
+| NFR-PERF-004 | P1 | PG-05 | US-13 | BR-022 |
+| NFR-SEC-001 | P0 | PG-02 | US-08 | BR-026 |
+| NFR-SEC-002 | P0 | PG-02 | US-09 | BR-018, BR-026 |
+| NFR-UX-001 | P0 | PG-04 | US-12 | BR-024 |
+| NFR-UX-002 | P0 | PG-02 | US-05 | BR-019, BR-024 |
+| NFR-RELIABILITY-001 | P0 | PG-02 | US-08 | BR-018, BR-019, BR-025 |
+| NFR-RELIABILITY-002 | P0 | PG-01 | US-13 | BR-004 |
+| NFR-RELIABILITY-003 | P0 | PG-05 | US-13 | BR-026 |
+| NFR-COMPATIBILITY-001 | P0 | PG-04 | US-02 | BR-003, BR-025 |
+| NFR-COMPATIBILITY-002 | P0 | PG-04 | US-11 | BR-021, BR-022 |
+
+## 3. Design, Data, Tests và Development
+
+| Requirement ID | Design Module | Data Entity/DTO | Test Cases | Development Milestone |
+|---|---|---|---|---|
+| FR-TIMER-001 | Timer Engine | Solve | TC-001, TC-046, TC-047, TC-050 | M03 |
+| FR-TIMER-002 | Timer Engine; Solve Manager | Solve | TC-002, TC-058 | M03 |
+| FR-TIMER-003 | Timer Engine; Input Adapter | Solve | TC-003, TC-049, TC-051 | M04 |
+| FR-INPUT-001 | Input Adapter | Solve | TC-004, TC-046, TC-048 | M04 |
+| FR-INPUT-002 | Input Adapter | Solve | TC-005, TC-048, TC-049 | M04 |
+| FR-INPUT-003 | Input Adapter; UI | Settings | TC-006 | M14 |
+| FR-SCRAMBLE-001 | Cube Engine | Solve | TC-007 | M06 |
+| FR-SCRAMBLE-002 | Cube Engine; UI | Solve | TC-008 | M06 |
+| FR-SCRAMBLE-003 | Cube Engine; UI | Solve | TC-009 | M06 |
+| FR-INSPECTION-001 | Inspection Engine trong Timer Engine | Solve | TC-010 | M05 |
+| FR-INSPECTION-002 | Inspection Engine; UI | Settings | TC-011 | M05 |
+| FR-SOLVE-001 | Solve Manager; Data Repository | Solve | TC-012, TC-055 | M08 |
+| FR-SOLVE-002 | Solve Manager; Statistics Engine | Solve | TC-013, TC-057 | M08 |
+| FR-SOLVE-003 | Solve Manager; Statistics Engine | Solve | TC-014 | M08 |
+| FR-SOLVE-004 | Solve Manager; Statistics Engine | Solve | TC-015, TC-056 | M08 |
+| FR-SESSION-001 | Session Manager trong Solve Manager | Session | TC-016, TC-059 | M09 |
+| FR-SESSION-002 | Session Manager trong Solve Manager | Session; Solve | TC-017, TC-059 | M09 |
+| FR-STAT-001 | Statistics Engine | Solve | TC-018, TC-053, TC-054 | M10 |
+| FR-STAT-002 | Statistics Engine | Solve | TC-019, TC-052, TC-053, TC-054 | M10 |
+| FR-STAT-003 | Statistics Engine; Solve Manager | Solve | TC-020 | M10 |
+| FR-PB-001 | PB Manager trong Statistics Engine | Solve | TC-021, TC-054, TC-057 | M11 |
+| FR-PB-002 | PB Manager trong Statistics Engine; UI | Solve | TC-022, TC-057 | M11 |
+| FR-SETTINGS-001 | Settings Manager | Settings | TC-023, TC-047, TC-062 | M12 |
+| FR-SETTINGS-002 | Settings Manager; UI | Settings | TC-024 | M02, M12 |
+| FR-STORAGE-001 | Data Repository | Session; Solve; Settings | TC-025 | M07 |
+| FR-STORAGE-002 | Data Repository; Solve Manager | Solve | TC-026, TC-051, TC-058, TC-063 | M07 |
+| FR-STORAGE-003 | Data Repository; Solve Manager | Session; Solve; Settings | TC-027, TC-056 | M07 |
+| FR-IMPORT-001 | Import/Export Service | Backup Metadata; Session; Solve; Settings | TC-028, TC-055, TC-060 | M13 |
+| FR-IMPORT-002 | Import/Export Service; Data Repository | Backup Metadata; Session; Solve; Settings | TC-029, TC-060, TC-061, TC-062, TC-064 | M13 |
+| FR-EXPORT-001 | Import/Export Service; Data Repository | Backup Metadata; Session; Solve; Settings | TC-030, TC-061, TC-063, TC-064 | M13 |
+| FR-PWA-001 | PWA/SW; Cube Engine | Session; Solve; Settings | TC-031 | M15 |
+| FR-PWA-002 | PWA/SW; UI | Settings | TC-032, TC-064 | M15 |
+| NFR-PERF-001 | PWA/SW; Cube Engine | Settings | TC-033 | M16 |
+| NFR-PERF-002 | Input Adapter; Timer Engine; UI | Solve | TC-034, TC-065 | M16 |
+| NFR-PERF-003 | Data Repository; Statistics Engine | Solve | TC-035 | M16 |
+| NFR-PERF-004 | UI; Cube Engine; PWA/SW | Settings | TC-036 | M16 |
+| NFR-SEC-001 | UI; Import/Export Service | Solve; Settings | TC-037 | M16 |
+| NFR-SEC-002 | Import/Export Service; UI | Backup Metadata | TC-038 | M16 |
+| NFR-UX-001 | UI; Settings Manager | Settings | TC-039 | M14 |
+| NFR-UX-002 | UI; Solve Manager | Solve | TC-040 | M14 |
+| NFR-RELIABILITY-001 | Data Repository | Session; Solve; Settings | TC-041 | M07 |
+| NFR-RELIABILITY-002 | Timer Engine | Solve | TC-042, TC-050, TC-065 | M03 |
+| NFR-RELIABILITY-003 | Timer Engine; Statistics Engine | Solve | TC-043 | M03, M10 |
+| NFR-COMPATIBILITY-001 | UI; Input Adapter; Data Repository | Settings | TC-044 | M14 |
+| NFR-COMPATIBILITY-002 | PWA/SW; Cube Engine | Settings | TC-045 | M15 |
+
+## 4. Use Case map
+
+| Use Case | User Stories | Requirements |
+|---|---|---|
+| UC-001 | US-01, US-02 | FR-TIMER-001, FR-TIMER-002, FR-INPUT-001, FR-INPUT-002, FR-SOLVE-001 |
+| UC-002 | US-03 | FR-INSPECTION-001, FR-INSPECTION-002 |
+| UC-003 | US-05 | FR-SOLVE-002, FR-SOLVE-003, FR-SOLVE-004, FR-PB-001 |
+| UC-004 | US-06 | FR-SESSION-001, FR-SESSION-002 |
+| UC-005 | US-09 | FR-EXPORT-001, FR-IMPORT-001, FR-IMPORT-002 |
+| UC-006 | US-08 | FR-STORAGE-002, FR-TIMER-002 |
+| UC-007 | US-11 | FR-PWA-001, FR-PWA-002 |
+| UC-008 | US-07, US-10, US-12 | FR-STAT-001, FR-STAT-002, FR-PB-001, FR-SETTINGS-001, FR-SETTINGS-002 |
+
+## 5. Coverage thiết kế và cách kiểm
+
+- FR: 32; NFR: 13; tổng requirements FR+NFR: 45.
+- P0 FR+NFR: 41; có design module: 41/41.
+- P0 có TC: 41/41=100%.
+- P0 có milestone: 41/41=100%.
+- P1 còn lại cũng được nối TC/M và thuộc release MVP; không nghĩa là có thể bỏ.
+
+Mẫu số coverage là từng definition FR/NFR tại heading SRS, không đếm lần ID được nhắc. BR/UC không cộng vào denominator requirement coverage. Reference checks đối chiếu mọi ID với definitions thật và mỗi dòng P0 có TC/M; tính toán từ file sẽ được ghi ở [Review](DOCUMENTATION_REVIEW.md). Tất cả TC vẫn NOT RUN. Coverage100% ở đây không chứng minh test đủ mọi bug hoặc sản phẩm đã sẵn sàng phát hành.

@@ -1,0 +1,200 @@
+# UI/UX Design — Không gian luyện tập tập trung
+
+| Metadata | Giá trị |
+|---|---|
+| Document Version | 0.1 |
+| Status | TASK 05B đã triển khai cho 3×3; wireframe ban đầu là tham chiếu |
+| Last Updated | 2026-12-23 |
+| Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Test Plan](../testing/TEST_PLAN.md) |
+
+## TASK 05C — 2026-12-23
+
+Cài đặt → Dữ liệu và sao lưu: Tổng quan (dung lượng, lưu bền, cài ứng dụng, nhắc tắt/7/30 ngày), Xuất (JSON/CSV), Nhập (Cubision/csTimer). Tạo tệp không đồng nghĩa đã lưu thành công trên thiết bị. Xem trước trước khi xác nhận; mặc định giữ bản hiện có. Thay toàn bộ phải tích xác nhận riêng, có nút tải bản hiện tại trước. Trạng thái mạng/cache tách khỏi lỗi ghi. Không nhắc giữa lượt; cập nhật ngay hoặc để sau.
+
+## TASK 05B — 2026-12-23
+
+- Timer 3×3: lịch sử và nhập tay bên trái, scramble và đồng hồ ở giữa, hình 2D phóng to được và bảng hiện tại/kỷ lục bên phải. Trên điện thoại ưu tiên vùng chạm, thanh điều hướng dưới và cài đặt dạng ngăn kéo. Khi xoay ngang, scramble và đồng hồ nằm cạnh nhau.
+- Logo SVG cubision., Geist/Geist Mono nội bộ, nền tối/sáng/theo hệ thống, ba màu nhấn, giảm chuyển động. Đường viền bàn phím chỉ bao quanh trạng thái đồng hồ. Thông báo PB tạm thay lời nhắc, không che các chỉ số.
+- F bật/tắt Focus Mode, Esc đóng hộp thoại trước khi thoát. Auto Focus chỉ ẩn phần phụ trong lúc chạy, không đổi chế độ toàn màn hình. N đổi scramble, M nhập tay, S cài đặt, ? xem phím tắt. Ưu tiên Timer và thao tác nhập liệu.
+- Sau khi dừng: +2, DNF, ghi chú, chi tiết và xóa có hoàn tác. Ghi đè phạt inspection qua chi tiết. Cài đặt có bản nháp, lưu và xác nhận khôi phục mặc định; đổi ngôn ngữ Việt/Anh không tải lại.
+
+## TASK 04 - 2026-12-23
+
+Timer có Ao5/Ao12 và thông báo PB phiên; Lịch sử lọc/sắp xếp không đổi cửa sổ gốc. Thống kê có bảng PB và ba biểu đồ, giới hạn số lượt chỉ áp dụng cho biểu đồ.
+
+## TASK 03 - 2026-12-23
+
+Quản lý phiên và nhập thủ công qua dialog; trang lịch sử 30 lượt, ghi chú, sao chép, xóa và hoàn tác 10 giây. Hiển thị lỗi lưu và Thử lại thay thông báo RAM.
+
+## TASK 02 - 2026-12-23
+
+Thanh luyện tập có Inspection 15s và âm báo 8/12s (mặc định tắt). Nhấn Space, chuột chính hoặc chạm đồng hồ một lần để quan sát ngay; sau đó giữ/thả để giải. Hủy inspection không ghi lượt. Chọn thời gian trong lịch sử để xem chi tiết và lưu thay đổi phạt.
+
+Quản lý phiên đánh dấu phiên đang dùng, cho chọn tên hoặc Chuyển phiên để mở lịch sử và thống kê tương ứng. Các thao tác sửa, lưu trữ, xóa tách khỏi vùng chọn. Phiên đã lưu trữ nằm riêng và cần khôi phục trước khi chọn.
+
+## TASK 01 - 2026-12-23
+
+[Tokens](../../src/app.css), shell dark-first/light trong RAM, timer trung tâm, history10 lượt gần nhất và Single thật. Navigation ngoài Timer/puzzle/session/Settings disabled; scramble/preview/averages empty. Cube outline chỉ placeholder có nhãn. System/mono font thay font self-host. Interruption có giữ/bỏ với xác nhận bỏ2 bước; không claim save commit/PWA/offline-ready. Thiết kế MVP bên dưới còn là target.
+
+## 1. UX Principles và bản sắc
+
+Timer là tâm điểm; scramble dễ quét; lịch sử và thống kê giúp quyết định chứ không lấn át vùng chạm. Bản sắc “quiet practice”: nền xanh than, typography mono, một accent tím, trạng thái dùng chữ và biểu tượng đi kèm. Không sao chép bố cục/component của đối thủ. Những lựa chọn ở đây là PROP, chưa có bằng chứng usability.
+
+- Không bắt đăng nhập, không permission camera, không onboarding nhiều bước.
+- Lần đầu có hướng dẫn ngắn “Giữ Space/chạm, nhả khi Sẵn sàng; nhấn để dừng”. Người dùng có thể đọc lại trong Settings.
+- Action quan trọng hiển thị kết quả thật: đang lưu ≠ đã lưu; “—” ≠ DNF ≠ 0.00.
+- Không nhấp nháy, không animation gây chờ giữa lượt, không âm thanh mặc định bất ngờ.
+
+## 2. Information Architecture, Sitemap và Navigation
+
+```mermaid
+flowchart TD
+  App["App shell"] --> Timer["Timer — màn hình mặc định"]
+  App --> History["Solve History"]
+  History --> Details["Solve Details — dialog / mobile sheet"]
+  App --> Sessions["Sessions"]
+  App --> Stats["Statistics — MVP chỉ metric và cửa sổ"]
+  App --> Settings["Settings"]
+  Settings --> Backup["Import / Export"]
+```
+
+Đề xuất SPA nội bộ, navigation state đơn giản; URL public/share không cần cho MVP. Back/đóng dialog quay đúng nơi và focus gốc; đổi màn hình khi active attempt cần cảnh báo và quay Timer, không ngầm dừng/ghi lượt. Session picker thống nhất trên Timer/History/Stats; chỉ đổi ở Idle. Puzzle selector hiện “3×3”, không có lựa chọn giả chưa hỗ trợ. Desktop top navigation; mobile thanh dưới Timer/History/Stats, Sessions/Settings ở menu có nhãn.
+
+## 3. User Flow chính
+
+```mermaid
+flowchart LR
+  Open["Mở app"] --> Load["Đọc DB và tạo scramble"]
+  Load --> Ready["Idle — sẵn sàng thao tác"]
+  Ready --> Choice{"Inspection bật?"}
+  Choice -->|Có| Inspect["Nhấn để bắt đầu inspection, rồi nhả"]
+  Choice -->|Không| Hold["Giữ đủ thời gian"]
+  Inspect --> Hold
+  Hold -->|Nhả| Run["Running"]
+  Run --> Stop["Down dừng; hiển thị kết quả"]
+  Stop --> Review{"Bị gián đoạn?"}
+  Review -->|Có| Confirm["Lưu có cờ / Bỏ lượt"]
+  Review -->|Không| Save["Saving"]
+  Confirm -->|Lưu| Save
+  Confirm -->|Bỏ có xác nhận| Ready
+  Save --> Result{"Commit?"}
+  Result -->|Thành công| Ready
+  Result -->|Lỗi| Error["Chưa lưu — Retry / Recovery / Discard"]
+  Error -->|Retry| Save
+```
+
+Early release quay trạng thái trước hold, không coi là lỗi. Trong hold thứ hai, countdown inspection vẫn hiện và chạy. State machine chuẩn nằm ở SRS/SDD, không tạo thêm quy tắc từ flow UX này.
+
+## 4. Responsive layouts và wireframe
+
+Breakpoint là đề xuất CSS theo nội dung: mobile <640px; tablet640…1023px; desktop≥1024px. Ở320px và zoom200%, controls xuống dòng; đồng hồ dùng kích thước fluid, không overflow; hỗ trợ portrait/landscape và safe-area insets.
+
+### Desktop ≥1024px
+
+```text
+┌────────────────────────────────────────────────────────────┐
+│ Tên app    Timer  History  Statistics       Settings        │
+│ [3×3] [Session ▾]            [Offline status] [Focus]        │
+├──────────────┬──────────────────────────┬──────────────────┤
+│ Recent solves│ Scramble text (wrap)     │ 2D cube preview  │
+│ 1  12.34     │ [Copy] [Next]            │ U white/F green  │
+│ 2  DNF       │                          │                  │
+│ [History]    │         12.34            │ Personal Best    │
+│              │   Giữ rồi nhả để bắt đầu │ Single / Ao5     │
+│              │   Single Mo3 Ao5 Ao12    │ Ao12 / Ao100     │
+│              │          Ao100           │ [Quick settings] │
+├──────────────┴──────────────────────────┴──────────────────┤
+│ Trạng thái lưu / lỗi bền vững                Undo nếu có    │
+└────────────────────────────────────────────────────────────┘
+```
+
+Timer lấy ít nhất nửa chiều ngang khả dụng. Recent solves là danh sách ngắn10 lượt gần nhất; History phân trang50, không dựng100k row cùng lúc. PB không nhảy vị trí timer khi cập nhật.
+
+### Tablet và Mobile
+
+Tablet: cột timer rộng, một panel phụ bật/tắt bên dưới hoặc bên cạnh; navigation thu gọn. Mobile: header puzzle/session, scramble chữ wrap, preview 2D thu gọn bằng disclosure có nhãn; timer vùng chạm tối thiểu cao35vh nhưng không che báo lỗi. Current stats xếp2 cột phía dưới; Recent/History, PB, Quick Settings mở sheet có heading và nút đóng. Không đặt Next/penalty bên trong vùng down/up timer.
+
+Focus Mode ẩn panel phụ và navigation không cần trong Running, vẫn giữ Stop, inspection, cảnh báo interrupted/lưu lỗi, cách thoát Focus. Không trap keyboard trong vùng timer. Không bắt buộc fullscreen hoặc khóa xoay màn hình.
+
+## 5. Design System
+
+### Color Palette — token đề xuất
+
+| Token | Dark | Light | Sử dụng |
+|---|---|---|---|
+| background | #0B0F19 | #F8FAFC | Trang |
+| surface | #141A28 | #FFFFFF | Panel/dialog |
+| text-primary | #F8FAFC | #111827 | Nội dung chính |
+| text-secondary | #CBD5E1 | #475569 | Nhãn phụ |
+| accent | #8B5CF6 | #6D28D9 | Focus/link/highlight |
+| ready | #86EFAC | #166534 | “Sẵn sàng” |
+| warning | #FCD34D | #92400E | Inspection/+2 |
+| error | #FCA5A5 | #991B1B | DNF/lỗi |
+
+Chưa đo contrast render thực tế. Text trên accent button dùng màu đã đo≥4.5:1 (ưu tiên nền tím đậm), không mặc định chữ trắng trên #8B5CF6 đạt chuẩn. Không dùng màu mặt cube làm tín hiệu duy nhất; thêm nhãn U/R/F/D/L/B và accessible description của scramble.
+
+### Typography, spacing và motion
+
+- UI: Inter self-host có fallback system sans; timer: JetBrains Mono self-host, tabular-nums, fallback monospace. Soát giấy phép font ở M01/M17.
+- Body16px, nhãn14px, heading20/24/32px; timer clamp khoảng64…144px tùy viewport. Cho zoom, không disable pinch.
+- Spacing base4px; mức4/8/12/16/24/32/48. Control min-height44px; radius8px button,12px panel; border rõ trong focus/high-contrast.
+- Transition120…180ms cho panel,0ms trên số timer; không animation width/height timer. reduced-motion tắt celebratory motion; New PB có text/icon, không confetti bắt buộc.
+
+### Component Inventory và data ownership
+
+| Component | Trách nhiệm | State/error |
+|---|---|---|
+| AppShell/Nav | Điều hướng, offline/update status | Startup loading/unsupported storage |
+| TimerSurface/TimerDisplay | Input region và present snapshot; không tự đo duration | 9 trạng thái dưới đây |
+| ScramblePanel/CubePreview | Text, copy/next, 2D cùng scramble token | pending/retry/clipboard-denied |
+| SessionPicker/SessionForm | Select, create, rename | active locked/validation/conflict |
+| SolveList/SolveDetails | Phân trang, raw/penalty/inspection/source | empty/loading/deleted/conflict |
+| PenaltyControls | NONE/+2/DNF radio, confirm override | pending/error, không nhập trực tiếp duration |
+| MetricCard/PBNotice | Current/best với window details | “—”/DNF/loading; stale revision không publish |
+| SettingsPanel | Hold/inspection/audio/precision/theme/focus | validation/dirty/save-error |
+| BackupPanel/ImportPreview | Export, validate preview, merge choices | counts/conflicts/cancel/atomic progress |
+| ConfirmDialog/Toast/ErrorBanner | Thông tin và quyết định | focus management, live region vừa đủ |
+
+## 6. Màn hình chi tiết
+
+| Màn hình | Nội dung / hành động chính | Empty/loading/error/confirmation |
+|---|---|---|
+| Timer | Puzzle333, session, scramble, timer, recent, current, PB,2D, penalty của lượt vừa lưu, quick settings | Startup khóa start tới DB/current ready; save error có Retry/Recovery; timer không tự về0 khi đang chờ lưu |
+| Solve History | Session name, newest-first, trang50, mở details; soft-delete một lượt | Empty “Chưa có lượt”; đọc lỗi Retry; delete confirm nêu12.34/session; không bulk delete MVP |
+| Solve Details | Raw ms, effective score, penalty reason, scramble, solvedAt local + UTC tooltip, input source, inspectionMs, interrupted | Change penalty confirm nếu override; deleted/stale record đóng form và giải thích; updatedAt không đổi solvedAt |
+| Session Management | Danh sách, count derive, create/rename, active marker | Tên1…80; trùng tên cho phép; không delete session/merge session ngoài import |
+| Statistics | Single/Mo3/Ao5/Ao12/Ao100 current/best; xem đúng các solve trong cửa sổ và hai đầu bị trim | Chưa đủ n hiển thị “Cần thêm x lượt”; DNF giải thích phần tử giữ lại; không chart/dashboard MVP |
+| Settings | Defaults/tùy chọn như BR-023, theme system/light/dark, focus, giới thiệu thao tác, thông tin local data | Numeric validation trước save; reset settings có preview; không “factory reset” dữ liệu |
+| Import/Export | Export all gồm tombstone; chọn JSON; preview sessions/solves/conflicts/version/settings toggle | Invalid chỉ lỗi trường/vị trí không dump file; keep-local mặc định, clone explicit; confirm cuối rồi atomic; Cancel không đổi DB |
+
+## 7. Interaction states
+
+| State | Timer / lời nhắc | Input và feedback |
+|---|---|---|
+| Idle | Kết quả vừa lưu hoặc0.00 ban đầu, “Giữ rồi nhả” | Enabled khi storage/scramble ready và latch released |
+| Holding | Số không nhảy, “Đang giữ…”; màu đỏ + chữ | Nhả sớm về returnTo; inspection vẫn đếm trong hold lần2 |
+| Ready | “Sẵn sàng — nhả để bắt đầu”, icon tick | Giữ mãi không tự start; release quyết định bằng clock |
+| Inspecting | Countdown quan sát và mốc+2/DNF có text | Hold lần2; warnings8/12 không phụ thuộc frames |
+| Running | Thời gian lớn, controls phụ disable/ẩn | Down hợp lệ dừng; không announce liên tục |
+| Stopped | Duration đóng băng, “Kết quả” | Nếu interrupted: “Lưu có ghi chú gián đoạn” / “Bỏ lượt”; không autocommit |
+| Saving | Số vẫn giữ, “Đang lưu…” | Không start/đổi session/update; không spinner che số |
+| Error | “Chưa lưu” và kết quả, nguyên nhân dễ hiểu | Retry cùngID, tải Recovery, Discard confirm; không toast tự mất |
+| New Personal Best | Badge “PB mới: Ao5…” sau commit | Là overlay notification, không phải timer FSM state; không chặn thao tác |
+
+## 8. Keyboard shortcuts, accessibility, notifications
+
+| Phím/thao tác | Hành vi |
+|---|---|
+| Space down/up | Hold/release khi TimerSurface active; down Space dừng Running |
+| Primary pointer | Cùng semantics Space trong timer region |
+| Tab/Shift+Tab | Navigation và controls theo thứ tự trực quan |
+| Enter | Kích hoạt button/form có focus; không global stop |
+| Escape | Đóng dialog khi không pending write; không tự DNF/stop/reset lượt |
+
+Không mặc định “bất kỳ phím nào cũng dừng”. Không global hotkey delete/penalty trong MVP. Dialog có heading/name, focus trap và restore; toast Undo có button truy cập được trong10s, screen reader đọc ngay một lần. Error region dùng alert cho lỗi hành động, loading dùng status; timer aria-live off, state announce polite. Cảnh báo8/12 có chữ và âm tùy chọn. Tên session/backup render text, không HTML.
+
+Toast success chỉ sau commit. Undo quá hạn/stale báo rõ, không im lặng; không di chuyển focus mỗi khi toast hiện. PWA update banner không chiếm vùng timer và không tự reload; thêm nhãn nếu tab khác đang giải. Import progress không giả phần trăm nếu chưa có đo, dùng các stage validation/preview/committing.
+
+## 9. Handover và điểm cần kiểm chứng
+
+Liên quan FR-INPUT-003, FR-SETTINGS-001/002, NFR-UX-001/002, UC-008. M02 làm tokens/shell; M14 kiểm contrast, focus, responsive, screen reader trên máy thật. Wireframe này chưa phải thiết kế pixel-perfect hoặc kết quả accessibility audit. Cần xác nhận ngôn ngữ/theme/hold/stop/precision tại [Open Questions](../management/OPEN_QUESTIONS.md), không mở thêm feature ngoài MVP.

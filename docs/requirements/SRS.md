@@ -1,0 +1,1017 @@
+# SRS — Software Requirements Specification
+
+| Metadata | Giá trị |
+|---|---|
+| Document Version | 0.1 |
+| Status | Draft / Proposed — không hàm ý đã được người dùng phê duyệt |
+| Last Updated | 2026-12-23 |
+| Related Documents | [PRD](../product/PRD.md), [SDD](../architecture/SDD.md), [Data Model](../architecture/DATA_MODEL.md), [Test Cases](../testing/TEST_CASES.md), [RTM](../management/REQUIREMENTS_TRACEABILITY.md) |
+
+## TASK 05C — 2026-12-23
+
+FR-IMPORT-001/002 và FR-EXPORT-001: hỗ trợ JSON Cubision v1, CSV chỉ xuất, nhập csTimer 333 có timestamp, chọn/đổi tên phiên và xác nhận nếu thiếu event. Không nhập puzzle khác. FR-PWA-001/002: tách trạng thái cache, mạng và ghi dữ liệu; không tự tải lại. Cập nhật thủ công khi không có lượt đang diễn ra, thao tác ghi, hộp thoại hoặc tab khác.
+
+## TASK 05B — 2026-12-23
+
+FR-SETTINGS-001/002: hỗ trợ vi/en, hold 0/150/300/500/750/1000 ms (mặc định 300), hiển thị 2/3 chữ số thập phân và khi chạy có thể chỉ hiện phần mười, giây hoặc ẩn. Không đổi raw ms, điểm cs hay penalty. Không chỉnh trong lượt; Auto Focus tự trả về bố cục trước đó. Reset chỉ đặt lại tùy chọn.
+
+## TASK 04 - 2026-12-23
+
+TASK 04 bổ sung Ao50 (cắt 3 mỗi đầu), PB 3×3 mọi phiên kể cả archive, không ghép cửa sổ giữa phiên. BR-008 áp dụng cho Single/rolling; mean, median, độ lệch chuẩn tổng thể và Sub-X dùng effective ms hợp lệ. Tổng thời gian dùng raw hợp lệ. DNF vẫn thuộc mẫu số Sub-X và làm đứt chuỗi.
+
+## TASK 03 - 2026-12-23
+
+TASK 03 ưu tiên hơn BR-016: cho archive/restore và xóa phiên sau xác nhận, cascade trong transaction và đảm bảo phiên hoạt động. Nhập tay cho phép bỏ scramble. Chỉ công bố kết quả sau commit, retry cùng draft.
+
+## TASK 02 - 2026-12-23
+
+Khóa start đến khi có scramble 333. Áp dụng BR-001…008 với DISPATCH; Hủy inspection giữ scramble, không tạo solve. Chỉ chuyển scramble sau khi giữ kết quả vào RAM. Chưa có bước Saving/DB. Ngưỡng khớp [WCA A4d1/A4d2](https://www.worldcubeassociation.org/regulations/#A4d1).
+
+## TASK 01 - 2026-12-23
+
+TASK 01 ưu tiên baseline Phase 0: chỉ FSM IDLE/HOLDING/READY/RUNNING/STOPPED, hold300, inspection tắt, Space/primary pointer, DISPATCH cố định và RAM history. Không gate start theo DB/scramble chưa triển khai; UI nêu tự xáo cube. STOPPED cho phép hold lượt kế sau release/review, chưa Saving/Error persistence. Gián đoạn tiếp tục clock và không tự thêm history; clock-invalid chỉ được bỏ. Requirements MVP bên dưới chưa coi là hoàn tất.
+
+## 1. Phạm vi và cách đọc
+
+Nguồn chuẩn hành vi là SRS này; UI/SDD/tests phải theo cùng BR. REQ = yêu cầu đầu vào; PROP = phương án kỹ thuật/hành vi đề xuất chưa duyệt; WCA = quy tắc đã đối chiếu; TRAINING = quy ước luyện tập. Mọi default PROP được dùng nhất quán để triển khai sau khi nhiệm vụ tiếp theo được giao, không tự chuyển Phase 1. P0/P1 đều thuộc v0.1.0, P1 không được âm thầm bỏ khi phát hành.
+
+Một bảng requirement chứa toàn bộ điều kiện/flow/AC/dependency. Preconditions/trigger của NFR chỉ rõ ngữ cảnh phép kiểm, không phải kết quả đã đo. References là ID trong tài liệu; module/entity/test/milestone được nối ở [RTM](../management/REQUIREMENTS_TRACEABILITY.md). Không có backend/camera/AI trong MVP.
+
+## 2. Từ điển
+
+Attempt = chu kỳ đang thao tác; draft = kết quả chưa commit; Solve = bản ghi đã commit. Single là kết quả của lượt; current metric là cửa sổ mới nhất; best/PB là min mọi cửa sổ trong session. “—” = chưa có dữ liệu đủ; DNF = kết quả không hợp lệ/hỏng của lượt, không phải thiếu dữ liệu. Time measurement và score/display có độ lượng tử khác nhau theo BR-008.
+
+## 3. Functional Requirements
+
+### FR-TIMER-001 — Bắt đầu và dừng lượt
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-TIMER-001 / Bắt đầu và dừng lượt |
+| Description | Bắt đầu và dừng lượt; trách nhiệm Timer Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Storage mở, session/current scramble sẵn sàng, Idle |
+| Trigger | down/up rồi stop down |
+| Main Flow | Khóa snapshot; hold đủ; release start; down stop đóng băng duration |
+| Alternative Flow | Inspection bật đi qua FR-INSPECTION-001 |
+| Exception Flow | Sai clock hoặc event không hợp lệ không commit |
+| Postconditions | Có đúng một draft UUID, thời gian gốc giữ nguyên |
+| Acceptance Criteria | Given start=1000 và stop=13345 ms cùng origin, When stop hợp lệ, Then durationMs=12345 và không tính theo rAF. |
+| Dependencies | BR-001, BR-002, BR-004; US-01; PG-01; M03 |
+
+### FR-TIMER-002 — Chống stop/save lặp
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-TIMER-002 / Chống stop/save lặp |
+| Description | Chống stop/save lặp; trách nhiệm Timer Engine; Solve Manager, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Running với attemptId |
+| Trigger | Hai down gần nhau hoặc up sau stop |
+| Main Flow | Chấp nhận stop đầu; latch đến mọi input nhả; persist idempotent |
+| Alternative Flow | Save retry cùng ID nếu ack không rõ |
+| Exception Flow | Từ chối ID có nội dung khác, báo conflict |
+| Postconditions | Một solve duy nhất và không start từ stop-up |
+| Acceptance Criteria | Given một Running attempt, When keyboard và pointer cùng stop rồi up, Then chỉ một draft và một bản ghi. |
+| Dependencies | BR-001, BR-003, BR-019; US-01; PG-01; M03 |
+
+### FR-TIMER-003 — Focus, tab và reload
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-TIMER-003 / Focus, tab và reload |
+| Description | Focus, tab và reload; trách nhiệm Timer Engine; Input Adapter, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Đang Holding/Ready/Inspecting/Running |
+| Trigger | blur, hidden, pointercancel hoặc reload |
+| Main Flow | Hủy hold; active clock giữ chạy và gắn interrupted; stop yêu cầu lưu/discard |
+| Alternative Flow | Người dùng lưu có cờ sau xác nhận |
+| Exception Flow | Reload mất attempt chưa commit, cảnh báo best effort không bịa khôi phục |
+| Postconditions | Không có tự auto-save lượt gián đoạn |
+| Acceptance Criteria | Given Inspecting có hold thứ hai, When blur, Then về Inspecting, thời gian quan sát không reset; Given Running hidden rồi stop, Then yêu cầu xác nhận trước save. |
+| Dependencies | BR-020; US-01; PG-01; M04 |
+
+### FR-INPUT-001 — Keyboard adapter
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-INPUT-001 / Keyboard adapter |
+| Description | Keyboard adapter; trách nhiệm Input Adapter, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Trang Timer có focus, không form/dialog |
+| Trigger | Space keydown/keyup |
+| Main Flow | Prevent default cho Space được nhận; phát semantic down/up đã normalize |
+| Alternative Flow | Đủ hold xác định cả khi callback Ready chưa vẽ |
+| Exception Flow | repeat/composition/modifier input bị bỏ qua |
+| Postconditions | Không cuộn trang, không kích hoạt control khác |
+| Acceptance Criteria | Given hold300, When keyup tại299 ms, Then Idle; When tại300 ms, Then start; repeat không reset hold. |
+| Dependencies | BR-002, BR-003; US-01; PG-01; M04 |
+
+### FR-INPUT-002 — Touch/pointer adapter
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-INPUT-002 / Touch/pointer adapter |
+| Description | Touch/pointer adapter; trách nhiệm Input Adapter, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Vùng timer enabled |
+| Trigger | primary pointerdown/up/cancel |
+| Main Flow | Capture pointer đang sở hữu; chỉ timer region touch-action none; release đúng owner |
+| Alternative Flow | Chuột primary cũng dùng adapter; keyboard không cướp chu kỳ |
+| Exception Flow | Secondary pointer/nonprimary/ghost click bỏ; cancel không start/stop |
+| Postconditions | Một chu kỳ rõ ràng, controls ngoài vẫn cuộn/chạm được |
+| Acceptance Criteria | Given pointer1 Holding, When pointer2 up hoặc cancel pointer1, Then không start; chỉ pointer1 up đủ hold mới start. |
+| Dependencies | BR-003, BR-020; US-02; PG-01; M04 |
+
+### FR-INPUT-003 — Input an toàn và keyboard access
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-INPUT-003 / Input an toàn và keyboard access |
+| Description | Input an toàn và keyboard access; trách nhiệm Input Adapter; UI, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | Form/menu/dialog hoặc Timer được focus |
+| Trigger | Space/Tab/Enter |
+| Main Flow | Form giữ hành vi native; timer có nhãn và focus visible; control truy cập Tab/Enter |
+| Alternative Flow | Screen reader dùng button timer với quy tắc giữ/thả mô tả |
+| Exception Flow | Không global shortcut khi modal mở |
+| Postconditions | Thao tác dữ liệu không bị hiểu nhầm là timer |
+| Acceptance Criteria | Given rename field chứa Space, When gõ, Then tên thay đổi và timer đứng yên; Tab mở settings được, focus quay lại đúng nơi. |
+| Dependencies | BR-003, BR-024; US-12; PG-04; M14 |
+
+### FR-SCRAMBLE-001 — Sinh scramble 3×3
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SCRAMBLE-001 / Sinh scramble 3×3 |
+| Description | Sinh scramble 3×3; trách nhiệm Cube Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Storage/session hợp lệ, module cubing tải được |
+| Trigger | Mở Timer hoặc commit lượt |
+| Main Flow | Request randomScrambleForEvent 333, canonicalize, prefetch tối đa một next |
+| Alternative Flow | Offline dùng asset đã cache |
+| Exception Flow | Worker lỗi báo retry, disable start; bỏ response cũ |
+| Postconditions | current ready có string và generator metadata |
+| Acceptance Criteria | Given hai request khác session, When request cũ trả muộn, Then không thay current của session mới; offline sinh scramble mới được. |
+| Dependencies | BR-022; US-04; PG-01; M06 |
+
+### FR-SCRAMBLE-002 — Preview 2D cùng trạng thái
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SCRAMBLE-002 / Preview 2D cùng trạng thái |
+| Description | Preview 2D cùng trạng thái; trách nhiệm Cube Engine; UI, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Có current canonical scramble |
+| Trigger | current thay đổi |
+| Main Flow | Render 3×3 2D với orientation cố định từ đúng chuỗi |
+| Alternative Flow | Text và mô tả mặt hỗ trợ khi không nhìn hình |
+| Exception Flow | Preview lỗi có trạng thái error và retry, không gán preview khác |
+| Postconditions | Lịch sử, text và preview không lệch scramble |
+| Acceptance Criteria | Given công thức R U R' U', When preview và save, Then mô hình được apply cùng công thức/orientation và Solve.scramble khớp. |
+| Dependencies | BR-022; US-04; PG-01; M06 |
+
+### FR-SCRAMBLE-003 — Copy và đổi scramble
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SCRAMBLE-003 / Copy và đổi scramble |
+| Description | Copy và đổi scramble; trách nhiệm Cube Engine; UI, dữ liệu Solve. |
+| Priority | P1 |
+| Preconditions | Idle, không input giữ/draft |
+| Trigger | Chọn Copy hoặc Next |
+| Main Flow | Copy current dưới user gesture; Next lấy buffer rồi prefetch |
+| Alternative Flow | Clipboard không hỗ trợ: cho chọn text/copy thủ công |
+| Exception Flow | Running/Holding/Inspecting không cho đổi |
+| Postconditions | Không tạo solve vì đổi scramble |
+| Acceptance Criteria | Given Idle, When Next, Then text/preview đổi cùng nhau; When Copy bị deny, Then không làm mất current. |
+| Dependencies | BR-022; US-04; PG-04; M06 |
+
+### FR-INSPECTION-001 — Inspection và penalty tự động
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-INSPECTION-001 / Inspection và penalty tự động |
+| Description | Inspection và penalty tự động; trách nhiệm Inspection Engine trong Timer Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | inspection snapshot bật, current ready |
+| Trigger | Nhấn Space hoặc pointer chính trên đồng hồ |
+| Main Flow | Down đầu bắt đầu quan sát ngay; nhả không chạy timer. Giữ lần kế không dừng inspection; nhả khi Ready bắt đầu giải và chốt phạt |
+| Alternative Flow | Inspection tắt release đầu chạy ngay |
+| Exception Flow | Không bắt đầu nếu release sớm; cancel inspection không sinh solve |
+| Postconditions | Draft có inspectionMs và penalty |
+| Acceptance Criteria | Given inspection 14999/15000/16999/17000 ms, When release start, Then NONE/PLUS2/PLUS2/DNF tương ứng. |
+| Dependencies | BR-001, BR-005; US-03; PG-01; M05 |
+
+### FR-INSPECTION-002 — Cảnh báo inspection
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-INSPECTION-002 / Cảnh báo inspection |
+| Description | Cảnh báo inspection; trách nhiệm Inspection Engine; UI, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | Đang inspection, sound tùy cài đặt |
+| Trigger | Clock đi qua 8000/12000 ms |
+| Main Flow | Hiện nhãn mỗi mốc, âm nếu enabled/được phép |
+| Alternative Flow | Muted/permission denied vẫn có chữ |
+| Exception Flow | Callback chậm không phát dồn cảnh báo đã qua hoặc đổi penalty |
+| Postconditions | Không âm thanh thừa sau Running |
+| Acceptance Criteria | Given clock nhảy7900→12100, When update, Then phát tối đa mốc12 và không phát8 sau đó; sound disabled vẫn có visual. |
+| Dependencies | BR-006; US-03; PG-04; M05 |
+
+### FR-SOLVE-001 — Lưu, lịch sử và details
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SOLVE-001 / Lưu, lịch sử và details |
+| Description | Lưu, lịch sử và details; trách nhiệm Solve Manager; Data Repository, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Draft hợp lệ hoặc có solve đã commit |
+| Trigger | Stop bình thường hoặc mở History/Details |
+| Main Flow | Save cùng ID; commit rồi thêm history phân trang mới nhất; details hiện raw/penalty/effective/scramble/source/inspection |
+| Alternative Flow | Interruption chọn lưu trước transaction |
+| Exception Flow | Lỗi lưu giữ draft và không hiện saved/PB mới |
+| Postconditions | Đọc lại details đúng bản commit |
+| Acceptance Criteria | Given sessionA và draft, When commit và reload, Then đúng một solveA, details giữ raw/scramble/source. |
+| Dependencies | BR-019, BR-025; US-05; PG-02; M08 |
+
+### FR-SOLVE-002 — Chỉnh penalty
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SOLVE-002 / Chỉnh penalty |
+| Description | Chỉnh penalty; trách nhiệm Solve Manager; Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Solve chưa xóa, Idle |
+| Trigger | Chọn NONE/PLUS2/DNF trong details |
+| Main Flow | Xác nhận override inspection nếu có; commit penalty/reason/updatedAt; invalidates stats |
+| Alternative Flow | Bỏ chọn thay đổi trước save không ghi |
+| Exception Flow | Concurrent edit guard báo conflict/reload |
+| Postconditions | durationMs không đổi |
+| Acceptance Criteria | Given raw12345, When PLUS2→DNF→NONE, Then raw12345, Single14.34→DNF→12.34, stats/PB khớp commit. |
+| Dependencies | BR-007, BR-014; US-05; PG-03; M08 |
+
+### FR-SOLVE-003 — Xóa một solve
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SOLVE-003 / Xóa một solve |
+| Description | Xóa một solve; trách nhiệm Solve Manager; Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Solve active, Idle |
+| Trigger | Delete trong details/history |
+| Main Flow | Hiển thị tên/thời gian xác nhận; transaction tombstone; ẩn và cấp Undo token |
+| Alternative Flow | Cancel không thay dữ liệu |
+| Exception Flow | Write lỗi giữ solve active, không toast đã xóa |
+| Postconditions | Tombstone tồn tại, stats/PB tính lại |
+| Acceptance Criteria | Given solve đang là PB, When delete commit, Then bỏ khỏi mọi cửa sổ/PB và backup còn deletedAt. |
+| Dependencies | BR-015; US-05; PG-02; M08 |
+
+### FR-SOLVE-004 — Undo xóa
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SOLVE-004 / Undo xóa |
+| Description | Undo xóa; trách nhiệm Solve Manager; Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Token chưa hết hạn và record revision khớp |
+| Trigger | Undo trước 10000 ms |
+| Main Flow | Transaction clear deletedAt, restore thứ tự; invalidates stats |
+| Alternative Flow | Undo ở session khác phục hồi session gốc, không chuyển session âm thầm |
+| Exception Flow | Hết hạn/reload/stale edit từ chối có lý do |
+| Postconditions | Không tạo ID mới |
+| Acceptance Criteria | Given deleted solveIdX, When Undo tại9999 ms, Then restoreX; tại10000 ms thì từ chối, không đổi DB. |
+| Dependencies | BR-015, BR-025; US-05; PG-02; M08 |
+
+### FR-SESSION-001 — Tạo và đổi tên session
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SESSION-001 / Tạo và đổi tên session |
+| Description | Tạo và đổi tên session; trách nhiệm Session Manager trong Solve Manager, dữ liệu Session. |
+| Priority | P0 |
+| Preconditions | Idle, storage writable |
+| Trigger | Create/Rename |
+| Main Flow | Validate tên; UUID mới hoặc update đúng session; puzzle333 |
+| Alternative Flow | Trùng tên cho phép, gắn ngày/ID để phân biệt |
+| Exception Flow | Tên rỗng/81 ký tự từ chối; lỗi ghi không thêm UI giả |
+| Postconditions | Một session default tối thiểu, metadata bền |
+| Acceptance Criteria | Given tên toàn khoảng trắng, When create, Then báo lỗi; Given tên hợp lệ, Then reload còn đúng UUID/name. |
+| Dependencies | BR-016, BR-025; US-06; PG-02; M09 |
+
+### FR-SESSION-002 — Chuyển session và isolation
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SESSION-002 / Chuyển session và isolation |
+| Description | Chuyển session và isolation; trách nhiệm Session Manager trong Solve Manager, dữ liệu Session; Solve. |
+| Priority | P0 |
+| Preconditions | Idle, mọi input nhả, không draft |
+| Trigger | Chọn trên thanh công cụ hoặc nhấn Chuyển phiên trong Quản lý phiên |
+| Main Flow | Đổi activeSessionId; load history/stats riêng; invalidate request cũ |
+| Alternative Flow | Danh sách chưa sẵn sàng có loading |
+| Exception Flow | Active attempt khóa chuyển, không di chuyển solve |
+| Postconditions | Không lẫn scramble/history/PB |
+| Acceptance Criteria | Given A có5 solve B có0, When chuyểnB, Then current stats “—”; khi RunningA chuyển bị khóa và solve vẫn A. |
+| Dependencies | BR-016, BR-022; US-06; PG-02; M09 |
+
+### FR-STAT-001 — Single và Mo3
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-STAT-001 / Single và Mo3 |
+| Description | Single và Mo3; trách nhiệm Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Snapshot session cùng revision |
+| Trigger | Commit hoặc mở Statistics |
+| Main Flow | Lọc active solves; sort; tính current Single/Mo3 |
+| Alternative Flow | Thiếu lượt hiển thị “—” |
+| Exception Flow | DNF tagged result không số0 |
+| Postconditions | Kết quả deterministic |
+| Acceptance Criteria | Given10000,11000,12000 ms, When Mo3, Then11.00; thay một DNF → DNF; chỉ2 solve → “—”. |
+| Dependencies | BR-008, BR-009, BR-010; US-07; PG-03; M10 |
+
+### FR-STAT-002 — Ao5, Ao12, Ao100
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-STAT-002 / Ao5, Ao12, Ao100 |
+| Description | Ao5, Ao12, Ao100; trách nhiệm Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Snapshot có các cửa sổ session |
+| Trigger | Recalculate averages |
+| Main Flow | Trim đúng k theo BR-011 và round cuối |
+| Alternative Flow | Có tối đa k DNF vẫn tính nếu không còn DNF sau trim |
+| Exception Flow | Không mutate lịch sử; >k DNF ra DNF |
+| Postconditions | Current average đúng cửa sổ gần nhất |
+| Acceptance Criteria | Given Ao5=10,11,12,13,DNF giây, Then12.00; thêm DNF thứ2 → DNF; Ao100 có5 DNF vẫn hữu hạn,6 DNF→DNF. |
+| Dependencies | BR-008, BR-011, BR-012; US-07; PG-03; M10 |
+
+### FR-STAT-003 — Recalculate sau mọi mutation
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-STAT-003 / Recalculate sau mọi mutation |
+| Description | Recalculate sau mọi mutation; trách nhiệm Statistics Engine; Solve Manager, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Snapshot/version hiện tại |
+| Trigger | Add/edit/delete/undo/import hoặc change tab |
+| Main Flow | Tính current và all-window best theo revision; chỉ publish revision mới nhất |
+| Alternative Flow | Có thể dùng full recompute và show loading |
+| Exception Flow | Worker/async cũ bị discard; lỗi tính không ghi vào raw |
+| Postconditions | Không stale stats/PB |
+| Acceptance Criteria | Given edit và delete liên tiếp, When recalc edit hoàn tất muộn, Then chỉ kết quả revision delete hiển thị; khớp full recompute. |
+| Dependencies | BR-014; US-07; PG-03; M10 |
+
+### FR-PB-001 — PB theo session và metric
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-PB-001 / PB theo session và metric |
+| Description | PB theo session và metric; trách nhiệm PB Manager trong Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Có ít nhất một cửa sổ hữu hạn |
+| Trigger | Load/recalculate |
+| Main Flow | Tìm min Single/Mo3/Ao5/Ao12/Ao100; lưu reference derive trong RAM |
+| Alternative Flow | Ties chọn sớm nhất; all DNF → “—” |
+| Exception Flow | Không dùng cache từ session khác |
+| Postconditions | PB có cửa sổ giải thích được |
+| Acceptance Criteria | Given bestAo5 rồi sửa penalty/xóa phần tử, When recompute, Then best đổi/mất đúng lịch sử; không giữ PB mồ côi. |
+| Dependencies | BR-012, BR-013; US-07; PG-03; M11 |
+
+### FR-PB-002 — Thông báo PB
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-PB-002 / Thông báo PB |
+| Description | Thông báo PB; trách nhiệm PB Manager trong Statistics Engine; UI, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Trước commit đã có PB hữu hạn của metric |
+| Trigger | Thêm solve mới commit |
+| Main Flow | Chỉ thông báo New PB khi tốt hơn strict; nêu metric |
+| Alternative Flow | PB đầu tiên chỉ nhãn “PB đầu tiên”; import/recalc edit không chạy ăn mừng hàng loạt |
+| Exception Flow | Save lỗi không thông báo |
+| Postconditions | Không cản lượt tiếp hoặc phụ thuộc animation |
+| Acceptance Criteria | Given PB12.34, When score12.34, Then tied, không New PB; 12.33 commit → New PB đúng session. |
+| Dependencies | BR-012, BR-013, BR-014; US-07; PG-03; M11 |
+
+### FR-SETTINGS-001 — Cài đặt timer
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SETTINGS-001 / Cài đặt timer |
+| Description | Cài đặt timer; trách nhiệm Settings Manager, dữ liệu Settings. |
+| Priority | P1 |
+| Preconditions | Idle, settings đã load |
+| Trigger | Đổi hold/inspection/sound/precision |
+| Main Flow | Validate và persist singleton; snapshot cho lượt tiếp theo |
+| Alternative Flow | Restore defaults có preview chỉ settings, không solve |
+| Exception Flow | Lỗi ghi rollback UI/ghi chưa lưu rõ |
+| Postconditions | Reload giữ giá trị hợp lệ |
+| Acceptance Criteria | Given hold300 đang active, When settings thay thành500, Then current vẫn300; lượt tiếp500; 1050 từ chối. |
+| Dependencies | BR-002, BR-023; US-10; PG-04; M12 |
+
+### FR-SETTINGS-002 — Theme và Focus Mode
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-SETTINGS-002 / Theme và Focus Mode |
+| Description | Theme và Focus Mode; trách nhiệm Settings Manager; UI, dữ liệu Settings. |
+| Priority | P1 |
+| Preconditions | App shell sẵn sàng |
+| Trigger | Theme system/light/dark hoặc Focus toggle |
+| Main Flow | Persist lựa chọn; ưu tiên timer, ẩn panel khi tập; mở lại dễ tìm |
+| Alternative Flow | System thay theme khi app idle cũng phản ánh |
+| Exception Flow | Không ẩn Error/Undo/stop/control thiết yếu |
+| Postconditions | Không đổi dữ liệu solve |
+| Acceptance Criteria | Given dark+focus, When reload/mobile rotate, Then tương phản/đồng hồ/control vẫn đọc và thoát Focus bằng keyboard được. |
+| Dependencies | BR-023, BR-024; US-10; PG-04; M02, M12 |
+
+### FR-STORAGE-001 — IndexedDB và migration
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-STORAGE-001 / IndexedDB và migration |
+| Description | IndexedDB và migration; trách nhiệm Data Repository, dữ liệu Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Browser hỗ trợ IndexedDB |
+| Trigger | Open app/reopen/upgrade |
+| Main Flow | Mở schema version1; tạo session/settings nếu trống trong transaction; query theo index |
+| Alternative Flow | versionchange đóng connection cũ để nâng cấp an toàn khi Idle |
+| Exception Flow | Blocked/open/migration fail báo recovery, không reset DB |
+| Postconditions | Dữ liệu đã commit còn nguyên qua reopen |
+| Acceptance Criteria | Given database cũ fixture, When migration lỗi, Then rollback và không xóa DB; lần đầu có đúng một default session. |
+| Dependencies | BR-025; US-08; PG-02; M07 |
+
+### FR-STORAGE-002 — Write failure và cứu bản nháp
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-STORAGE-002 / Write failure và cứu bản nháp |
+| Description | Write failure và cứu bản nháp; trách nhiệm Data Repository; Solve Manager, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Có draft chưa commit |
+| Trigger | QuotaExceeded/transaction abort/open failure |
+| Main Flow | Báo chưa lưu, giữ UUID/raw, cho retry và tải recovery JSON |
+| Alternative Flow | Người dùng discard phải xác nhận |
+| Exception Flow | Download không thành công không coi đã cứu; tab kill có thể mất RAM |
+| Postconditions | Không ghi trùng hoặc âm thầm bỏ kết quả |
+| Acceptance Criteria | Given quota hết, When stop, Then không saved/PB; retry khi đủ chỗ tạo một record; recovery JSON import được. |
+| Dependencies | BR-019; US-08; PG-02; M07 |
+
+### FR-STORAGE-003 — Integrity nhiều tab
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-STORAGE-003 / Integrity nhiều tab |
+| Description | Integrity nhiều tab; trách nhiệm Data Repository; Solve Manager, dữ liệu Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Hai tab cùng origin và DB |
+| Trigger | Concurrent mutation hoặc notification |
+| Main Flow | Writes guarded; add độc lập ID; invalidate/reload read model qua connection signals/BroadcastChannel nếu có |
+| Alternative Flow | Không có BroadcastChannel: refresh snapshot ở focus/before mutation |
+| Exception Flow | Stale edit/Undo báo conflict không overwrite |
+| Postconditions | FK hợp lệ và không mất mutation đã commit |
+| Acceptance Criteria | Given tabA delete, tabB edit revision cũ, When B commit, Then conflict; ID/session orphan import bị chặn. |
+| Dependencies | BR-025; US-08; PG-02; M07 |
+
+### FR-IMPORT-001 — Validate và preview JSON
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-IMPORT-001 / Validate và preview JSON |
+| Description | Validate và preview JSON; trách nhiệm Import/Export Service, dữ liệu Backup Metadata; Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Idle, không draft, chọn file local |
+| Trigger | Chọn Import |
+| Main Flow | Kiểm tra size/format/schema/fields/FK/count, hiển thị summary conflicts và lựa chọn settings |
+| Alternative Flow | Cancel preview không ghi; unsupported version hướng dẫn rõ |
+| Exception Flow | Invalid JSON/ID dup/NaN encoded không hợp lệ từ chối toàn bộ |
+| Postconditions | Chưa thay DB trước confirm |
+| Acceptance Criteria | Given file sai FK hoặc100001 solves, When preview, Then báo vị trí lỗi/count và DB giữ nguyên. |
+| Dependencies | BR-017, BR-018, BR-026; US-09; PG-02; M13 |
+
+### FR-IMPORT-002 — Merge nguyên tử, conflict resolution
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-IMPORT-002 / Merge nguyên tử, conflict resolution |
+| Description | Merge nguyên tử, conflict resolution; trách nhiệm Import/Export Service; Data Repository, dữ liệu Backup Metadata; Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Preview hợp lệ, conflict resolved, revision chưa đổi |
+| Trigger | Xác nhận merge |
+| Main Flow | Revalidate snapshot; merge/skips hoặc clone remap; transaction tất cả stores; rebuild stats |
+| Alternative Flow | Settings chỉ thay khi chọn rõ; active session phải tồn tại |
+| Exception Flow | Abort một record rollback toàn bộ; stale preview yêu cầu preview lại |
+| Postconditions | Summary inserted/skipped/cloned đúng commit |
+| Acceptance Criteria | Given duplicate exact và conflicting ID, When keep-local merge, Then exact skip và conflict giữ local; merge lặp không nhân đôi. Clone toàn bộ backup remap session/solve là sao chép có chủ ý, cảnh báo nếu thực hiện lặp. |
+| Dependencies | BR-017, BR-018, BR-025; US-09; PG-02; M13 |
+
+### FR-EXPORT-001 — Export snapshot và backup metadata
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-EXPORT-001 / Export snapshot và backup metadata |
+| Description | Export snapshot và backup metadata; trách nhiệm Import/Export Service; Data Repository, dữ liệu Backup Metadata; Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Idle, storage readable |
+| Trigger | Export all JSON |
+| Main Flow | Read consistent snapshot gồm tombstones, version/counts; tạo UTF-8 file dưới user gesture |
+| Alternative Flow | Đang có draft hướng dẫn recovery riêng; không coi draft đã saved |
+| Exception Flow | Read/download lỗi không báo backup complete |
+| Postconditions | File round-trip được; metadata mô tả snapshot, không PB cache |
+| Acceptance Criteria | Given nhiều session và tombstone, When export/import fresh, Then trường/ID/thứ tự và stats bằng nhau, metadata count khớp. |
+| Dependencies | BR-018, BR-025; US-09; PG-02; M13 |
+
+### FR-PWA-001 — Offline shell và cài PWA
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-PWA-001 / Offline shell và cài PWA |
+| Description | Offline shell và cài PWA; trách nhiệm PWA/SW; Cube Engine, dữ liệu Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Đã online tải đầy đủ assets và controlled SW |
+| Trigger | Offline reload hoặc chọn cài |
+| Main Flow | Cache cùng build shell/font/dynamic worker/puzzle assets; ready badge sau verify; install khi browser hỗ trợ |
+| Alternative Flow | Browser không install vẫn chạy web, hướng dẫn iOS phù hợp |
+| Exception Flow | Lần đầu offline không hứa chạy; cache thiếu báo online setup |
+| Postconditions | Offline tạo/lưu/xem/export được |
+| Acceptance Criteria | Given precache hoàn tất và network disabled, When reload rồi sinh scramble mới và solve, Then persist/reopen được không request CDN. |
+| Dependencies | BR-021; US-11; PG-04; M15 |
+
+### FR-PWA-002 — Cập nhật an toàn
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | FR-PWA-002 / Cập nhật an toàn |
+| Description | Cập nhật an toàn; trách nhiệm PWA/SW; UI, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | SW phiên bản mới waiting |
+| Trigger | Update found và người dùng chọn cập nhật |
+| Main Flow | Giữ waiting khi bất kỳ tab active/draft; khi tất cả safe và confirm mới activate/reload |
+| Alternative Flow | Dismiss tiếp tục bản cũ; tab offline nhận update ở lần online sau |
+| Exception Flow | Không ép reload khi không kiểm được tab safe |
+| Postconditions | Lượt solve/import/export không bị gián đoạn |
+| Acceptance Criteria | Given tabA Running và tabB Idle nhận update, When B chọn cập nhật, Then hoãn đến A safe; dữ liệu commit không bị mất. |
+| Dependencies | BR-021; US-11; PG-04; M15 |
+
+## 4. Non-functional Requirements — mọi số hiệu năng là target chưa đo
+
+### NFR-PERF-001 — Startup gồm scramble đầu
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-PERF-001 / Startup gồm scramble đầu |
+| Description | Startup gồm scramble đầu; trách nhiệm PWA/SW; Cube Engine, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | Build production trên thiết bị chuẩn Test Plan |
+| Trigger | Đo cold/warm startup |
+| Main Flow | Đánh dấu navigationStart→ready storage+scramble |
+| Alternative Flow | Cold network/cached đo riêng |
+| Exception Flow | Thiếu asset không ghi ready |
+| Postconditions | Báo p50/p95 và sample |
+| Acceptance Criteria | Given 30 lần warm/cold trên cấu hình chuẩn, Then target p95 warm<500 ms, cold<2000 ms; chưa đạt phải báo, không giấu lazy chunks. |
+| Dependencies | BR-021, BR-022; US-11; PG-04; M16 |
+
+### NFR-PERF-002 — Latency và render
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-PERF-002 / Latency và render |
+| Description | Latency và render; trách nhiệm Input Adapter; Timer Engine; UI, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Trace browser/thiết bị xác định |
+| Trigger | Input và render Running |
+| Main Flow | Đo queue delay event→handler riêng handler→engine và engine→paint |
+| Alternative Flow | Clock reduced precision ghi rõ |
+| Exception Flow | Không gọi phần cứng chính xác từ trace browser |
+| Postconditions | Latency/report có distributions |
+| Acceptance Criteria | Target p95 queue+handler→transition <10 ms trên baseline không tải nền; target không task>50 ms do app trong Running; hardware latency đo riêng, chưa có benchmark. |
+| Dependencies | BR-004; US-01; PG-01; M16 |
+
+### NFR-PERF-003 — Storage, stats và memory
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-PERF-003 / Storage, stats và memory |
+| Description | Storage, stats và memory; trách nhiệm Data Repository; Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Datasets100/1000/10000/100000 deterministic |
+| Trigger | Ghi/query/recalc và 20 chu kỳ load |
+| Main Flow | Đo p95 transaction, current và full-PB, heap trước/sau GC khi tool có |
+| Alternative Flow | Tách parse/import khỏi DB commit |
+| Exception Flow | Không claim memory nếu browser không có API |
+| Postconditions | Báo theo size/device |
+| Acceptance Criteria | Targets baseline: save p95<50 ms; current Ao5/Ao12<5 ms; full PB100k<2 s không block Running; heap plateau không tăng liên tục qua20 chu kỳ; đo trước khi tối ưu. |
+| Dependencies | BR-014; US-07; PG-03; M16 |
+
+### NFR-PERF-004 — Bundle budget
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-PERF-004 / Bundle budget |
+| Description | Bundle budget; trách nhiệm UI; Cube Engine; PWA/SW, dữ liệu Settings. |
+| Priority | P1 |
+| Preconditions | Có production build |
+| Trigger | Inspect compressed assets |
+| Main Flow | Tách initial JS và lazy/worker/puzzle tổng offline |
+| Alternative Flow | Nếu cubing làm vượt budget ghi quyết định trade-off |
+| Exception Flow | Không chỉ báo entrypoint che chunks cần ready |
+| Postconditions | Báo byte gzip và tải mạng thực |
+| Acceptance Criteria | Target initial JS<200 KiB gzip; đo cả critical-ready total và offline total, budget này chưa chứng minh với cubing.js. |
+| Dependencies | BR-022; US-13; PG-05; M16 |
+
+### NFR-SEC-001 — Local privacy
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-SEC-001 / Local privacy |
+| Description | Local privacy; trách nhiệm UI; Import/Export Service, dữ liệu Solve; Settings. |
+| Priority | P0 |
+| Preconditions | MVP chạy HTTPS/localhost |
+| Trigger | Tập, import/export |
+| Main Flow | Không request tải solve/backup, không camera/microphone/auth/analytics mặc định |
+| Alternative Flow | Static asset tải cùng origin cho app |
+| Exception Flow | Không secret trong frontend; lỗi không log nội dung backup |
+| Postconditions | Dữ liệu user ở thiết bị/file export |
+| Acceptance Criteria | Given network log khi tập/import/export, Then không payload solve/backup ra mạng và không permission camera được gọi. |
+| Dependencies | BR-026; US-08; PG-02; M16 |
+
+### NFR-SEC-002 — Untrusted import và deployment
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-SEC-002 / Untrusted import và deployment |
+| Description | Untrusted import và deployment; trách nhiệm Import/Export Service; UI, dữ liệu Backup Metadata. |
+| Priority | P0 |
+| Preconditions | File chứa HTML/prototype keys/oversize |
+| Trigger | Preview/import/render |
+| Main Flow | Allowlist schema, text escaping, giới hạn kích thước; CSP phù hợp worker tự host |
+| Alternative Flow | Unknown format/version từ chối; CSP thử ở deploy preview |
+| Exception Flow | Không eval/HTML injection, không prototype merge |
+| Postconditions | Không script thực thi từ data |
+| Acceptance Criteria | Given tên chứa `<img onerror=...>` và __proto__, When preview, Then chỉ text hoặc reject field; không script/network exfiltration; HTTPS/CSP không phá worker. |
+| Dependencies | BR-018, BR-026; US-09; PG-02; M16 |
+
+### NFR-UX-001 — Responsive và accessibility
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-UX-001 / Responsive và accessibility |
+| Description | Responsive và accessibility; trách nhiệm UI; Settings Manager, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | Viewport320…1440 CSS px, zoom200% |
+| Trigger | Navigation, timer và dialog |
+| Main Flow | Reflow không mất control; text≥4.5:1, large text≥3:1; target44px |
+| Alternative Flow | Reduced motion và screen reader thông báo state, không mỗi frame |
+| Exception Flow | Không chỉ màu, dialog focus trap |
+| Postconditions | Keyboard-only hoàn thành luồng |
+| Acceptance Criteria | Given320px/zoom200% hoặc reduced motion, Then timer/stop/error/Undo đọc được, không scroll ngang toàn trang; kiểm WCAG2.2AA mục áp dụng. |
+| Dependencies | BR-024; US-12; PG-04; M14 |
+
+### NFR-UX-002 — Status và error clarity
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-UX-002 / Status và error clarity |
+| Description | Status và error clarity; trách nhiệm UI; Solve Manager, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Loading/save/error/PB |
+| Trigger | State change |
+| Main Flow | Hiện chữ Idle/Holding/Ready/Inspecting/Running/Stopped/Saving/Error; pending không saved |
+| Alternative Flow | Toast PB không che timer; lỗi bền đến resolve |
+| Exception Flow | Không hiển thị mặc định0 như solve thật |
+| Postconditions | Người dùng biết có cần hành động |
+| Acceptance Criteria | Given save bị abort, Then có “Chưa lưu”+Retry+Recovery, không chỉ toast tự tắt; “—” phân biệt DNF. |
+| Dependencies | BR-019, BR-024; US-05; PG-02; M14 |
+
+### NFR-RELIABILITY-001 — Durability và atomicity
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-RELIABILITY-001 / Durability và atomicity |
+| Description | Durability và atomicity; trách nhiệm Data Repository, dữ liệu Session; Solve; Settings. |
+| Priority | P0 |
+| Preconditions | Transaction multi-store và quota fault |
+| Trigger | Commit/abort/reopen |
+| Main Flow | Chỉ publish saved sau commit; abort rollback; backup recovery sẵn |
+| Alternative Flow | persistent storage request nếu hỗ trợ nhưng không bảo đảm |
+| Exception Flow | Không reset database tự động |
+| Postconditions | Không partial imports/migrations |
+| Acceptance Criteria | Given fail record thứ3 của import, Then DB trước/sau bằng nhau; Given committed solves, Then reopen giữ bản ghi trừ khi user/browser xóa site data. |
+| Dependencies | BR-018, BR-019, BR-025; US-08; PG-02; M07 |
+
+### NFR-RELIABILITY-002 — Clock correctness
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-RELIABILITY-002 / Clock correctness |
+| Description | Clock correctness; trách nhiệm Timer Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Inject clock deterministic không DOM |
+| Trigger | Chạy các schedule rAF khác nhau |
+| Main Flow | Subtract cùng origin và floor1ms độc lập render |
+| Alternative Flow | OS clock wall thay đổi không ảnh hưởng timer |
+| Exception Flow | Invalid/nonmonotonic clock bị reject, không lưu âm |
+| Postconditions | Sai số logic≤1ms do floor, không hứa sai số thiết bị |
+| Acceptance Criteria | Given endpoints1000.2/22345.9, Then21345ms với rAF0/60/120Hz; hardware/queue không được kết luận từ unit test. |
+| Dependencies | BR-004; US-13; PG-01; M03 |
+
+### NFR-RELIABILITY-003 — Module boundaries và testability
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-RELIABILITY-003 / Module boundaries và testability |
+| Description | Module boundaries và testability; trách nhiệm Timer Engine; Statistics Engine, dữ liệu Solve. |
+| Priority | P0 |
+| Preconditions | Thiết kế engine và build test |
+| Trigger | Import engine trong runtime không DOM |
+| Main Flow | Pure input→state/result; clock inject, UI side effects ở adapters |
+| Alternative Flow | Worker optimization sau evidence |
+| Exception Flow | Không import Svelte/window/IndexedDB trong pure cores |
+| Postconditions | Unit có thể chạy headless thuần |
+| Acceptance Criteria | Given timer/statistics imported trong Node test environment không DOM, Then API deterministic và không side effect global. |
+| Dependencies | BR-026; US-13; PG-05; M03, M10 |
+
+### NFR-COMPATIBILITY-001 — Browser matrix
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-COMPATIBILITY-001 / Browser matrix |
+| Description | Browser matrix; trách nhiệm UI; Input Adapter; Data Repository, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | Production preview và matrix Test Plan |
+| Trigger | Core flows trên engine và máy thật |
+| Main Flow | Kiểm Chromium/Firefox/WebKit desktop, Android Chrome/iOS Safari thật; ghi exact version |
+| Alternative Flow | Feature detect install/clipboard/audio |
+| Exception Flow | Storage không dùng được báo unsupported, không mất nhãn dữ liệu |
+| Postconditions | Support công bố theo kết quả, không tuyên bố browser chưa test |
+| Acceptance Criteria | Given matrix xác định lúc release, Then mọi P0 flow chạy hoặc limitation documented; Playwright WebKit không thay iOS thật. |
+| Dependencies | BR-003, BR-025; US-02; PG-04; M14 |
+
+### NFR-COMPATIBILITY-002 — Offline asset compatibility
+
+| Trường | Đặc tả |
+|---|---|
+| Requirement ID / Name | NFR-COMPATIBILITY-002 / Offline asset compatibility |
+| Description | Offline asset compatibility; trách nhiệm PWA/SW; Cube Engine, dữ liệu Settings. |
+| Priority | P0 |
+| Preconditions | App trên HTTPS preview, SW controlled |
+| Trigger | Offline, upgrade và cache kiểm tra |
+| Main Flow | Self-host mọi module/font; CSP worker tương thích build; cache versioned |
+| Alternative Flow | Browser không install vẫn offline web sau cache nếu hỗ trợ SW |
+| Exception Flow | Cache incomplete không gắn badge ready |
+| Postconditions | Không lẫn worker/chunk khác phiên bản |
+| Acceptance Criteria | Given browser có cache shell nhưng thiếu worker, Then không báo offline-ready; sau cache đủ offline generates333 và preview 2D được. |
+| Dependencies | BR-021, BR-022; US-11; PG-04; M15 |
+
+## 5. Business Rules — nguồn chuẩn tính toán và biên hành vi
+
+Đối với mỗi BR bên dưới, Priority lấy từ nhãn P0/P1; Preconditions là subsystem trong scope tương ứng đang được gọi với dữ liệu đã validate; Trigger là thao tác hoặc phép tính được nêu; Main Flow và Acceptance Criteria là quy tắc xác định trong cột Rule; Alternative Flow áp dụng nhánh được nêu; Exception Flow là reject/giữ nguyên dữ liệu nếu vi phạm invariant, không tự sửa dữ liệu raw; Postconditions là invariant còn đúng. Dependencies là FR/NFR tham chiếu BR đó trong các mục 3–4 và RTM. Đây là contract dùng chung, không phải flow UI bổ sung.
+
+### BR-001 — Trạng thái và khóa lượt
+
+**Nguồn/Priority:** REQ/P0. **Rule / Acceptance Criteria:** Khi bật inspection, down đầu từ Idle hoặc Stopped đã lưu → Inspecting ngay; phải nhả trước khi giữ lần tiếp theo. Khi tắt, down đầu → Holding → Ready, nhả → Running. Khi đang Inspecting, down → Holding(returnTo=Inspecting), đủ giữ → Ready, nhả → Running. Nhả sớm quay về returnTo; đồng hồ inspection không reset. Running chỉ stop bởi down hợp lệ. Stopped → Saving → Idle khi commit; lỗi → Error → Saving khi retry cùng solveId. Error không mở lượt mới khi chưa cứu/discard bản nháp.
+
+### BR-002 — Hold duration
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** Mặc định 300 ms; cho chọn 0…1000 ms, bước 50 ms. Giữ lâu không tự bắt đầu; chỉ nhả mới bắt đầu. Mốc đủ giữ tính bằng clock hiện tại khi xét release, không phụ thuộc callback đánh dấu Ready đã được render. 0 ms vẫn cần down rồi up riêng.
+
+### BR-003 — Quyền sở hữu input
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** Một primary pointerId hoặc Space sở hữu chu kỳ down/up; secondary/mixed input bị bỏ qua tới khi owner nhả/hủy. Keyboard repeat bị bỏ qua; không lấy event trong input/textarea/select/contenteditable, dialog/menu hay control UI. Running: chỉ down Space không repeat hoặc primary pointer trong vùng timer dừng; up dùng để dừng không rearm. Mọi input phải được nhả trước lượt tiếp theo.
+
+### BR-004 — Clock và time origin
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Chọn clock mode trước khi arm: EVENT nếu browser đã xác minh Event.timeStamp cùng origin với performance.now(), hữu hạn/monotonic; nếu không DISPATCH dùng performance.now() ngay đầu handler cho cả start/stop. Không trộn hai mode giữa lượt. Nếu EVENT xuất hiện timestamp không hợp lệ sau start: bỏ số đo nghi ngờ, đánh dấu clock-invalid, yêu cầu discard, không âm thầm đổi mode. durationMs=floor(stop-start), miền 0…86.400.000 ms. rAF chỉ render; Date.now chỉ calendar.
+
+### BR-005 — Inspection threshold
+
+**Nguồn/Priority:** WCA+PROP/P0. **Rule / Acceptance Criteria:** Tại release bắt đầu Running: inspectionMs=floor(start-inspectionStart) với cùng clock; <15000 NONE; 15000…16999 PLUS2; >=17000 DNF. DNF vẫn cho hoàn tất lượt luyện tập, không tự stop lúc 17 giây. Quy tắc đã đối chiếu A3a1/A4d1/A4d2 bản WCA 2026-04-01; cơ chế keyboard/touch là riêng app.
+
+### BR-006 — Cảnh báo inspection
+
+**Nguồn/Priority:** WCA+PROP/P0. **Rule / Acceptance Criteria:** Cảnh báo 8 s và 12 s, mỗi mốc tối đa một lần; kèm chữ/visual, âm thanh nếu người dùng bật và browser cho phép. Nếu callback muộn qua cả hai mốc chỉ phát mốc gần nhất, đánh dấu mốc cũ đã đi qua; không phát bù sau khi bắt đầu Running. Penalty tính từ clock, không từ số lần cảnh báo.
+
+### BR-007 — Penalty
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** durationMs bất biến khi chỉnh phạt. penalty ∈ NONE, PLUS2, DNF; PLUS2 cộng đúng 2000 ms, DNF là tagged result không phải 0/null/Infinity trong JSON. MVP chỉ một +2 tổng, không mô phỏng cộng nhiều phạt thi đấu. Người dùng có thể ghi đè penalty inspection có xác nhận; giữ inspectionMs và reason để biết sai khác.
+
+### BR-008 — Precision và display
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** Lưu durationMs nguyên ms, không làm tròn theo hiển thị. Điểm hữu hạn Single scoreCs=floor(durationMs/10)+(penalty=PLUS2?200:0). Display Single 2 số lấy scoreCs; tùy chọn 3 số chỉ đổi hiển thị raw+penalty, không đổi thống kê/PB. Mean/average dùng các scoreCs, làm tròn half-up centisecond một lần sau tổng/chia. ≥60 s dùng m:ss.xx; ≥1 h dùng h:mm:ss.xx; tối đa 24 h. Đây là profile luyện tập centisecond cho cả lượt ≥10 phút, không áp dụng đầy đủ WCA 9f2.
+
+### BR-009 — Single và thiếu dữ liệu
+
+**Nguồn/Priority:** REQ/P0. **Rule / Acceptance Criteria:** Single là kết quả lượt mới nhất chưa xóa trong session. Không có lượt: “—”, khác DNF. Cửa sổ thiếu n lượt cũng “—”, không tính trung bình phần có sẵn.
+
+### BR-010 — Mo3
+
+**Nguồn/Priority:** WCA+PROP/P0. **Rule / Acceptance Criteria:** Ba lượt liên tiếp chưa xóa theo thứ tự session; không cắt biên. Có ít nhất một DNF → DNF. Nếu hữu hạn: mean trên scoreCs và half-up; cấu trúc giống WCA 9f10/9f11, cửa sổ trượt là quy ước luyện tập.
+
+### BR-011 — Trimmed averages
+
+**Nguồn/Priority:** WCA+TRAINING/P0. **Rule / Acceptance Criteria:** Ao5 n=5 k=1; Ao12 n=12 k=1; Ao100 n=100 k=5. Sắp xếp bản sao của cửa sổ theo result (DNF sau mọi hữu hạn), bỏ đúng k mỗi đầu, chia n-2k. DNF còn lại → DNF; số DNF >k → DNF. Ao5 tương ứng cấu trúc WCA 9f8/9f9; Ao12/Ao100 là quy ước luyện tập, không gán là định dạng WCA.
+
+### BR-012 — Ties và thứ tự
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** Lịch sử tính theo (solvedAt,id) tăng dần, không theo updatedAt hoặc thứ tự DOM. Khi xếp hạng trong cửa sổ, ties theo (solvedAt,id), chỉ cắt đúng k phần tử. PB so điểm sau quantization/rounding theo BR-008; bằng PB là tied PB, không phát New PB; chọn cửa sổ sớm nhất nếu nhiều cửa sổ có cùng điểm.
+
+### BR-013 — PB scope
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** PB theo sessionId+puzzleType cho Single/Mo3/Ao5/Ao12/Ao100, min của mọi cửa sổ đầy đủ chưa xóa. DNF không tạo PB hữu hạn, chưa có hữu hạn → “—”. Có thể giảm hoặc mất PB khi sửa/xóa/import; không lưu PB là nguồn dữ liệu gốc.
+
+### BR-014 — Recalculation
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Sau commit thêm/sửa/xóa/undo/import tăng revision session và tính lại current/PB từ snapshot cùng revision. Kết quả async revision cũ bị bỏ. Baseline là full recompute; incremental chỉ được dùng sau khi khớp baseline, không yêu cầu tối ưu sớm.
+
+### BR-015 — Delete và Undo
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** Xóa một solve = soft-delete deletedAt và updatedAt trong transaction, ẩn khỏi stats. Một Undo token mới nhất theo tab, sống 10 giây monotonic sau commit; delete mới thay token cũ có thông báo. Undo xóa deletedAt trên đúng solveId nếu revision chưa đổi và session còn hợp lệ. Hết hạn/reload mất token nhưng tombstone vẫn lưu, backup chứa tombstone. Không purge trong MVP.
+
+### BR-016 — Session isolation
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Session chỉ puzzle 333; tên trim 1…80 ký tự, trùng tên được phép vì ID khác. Có ít nhất một session mặc định “Luyện tập 3×3”. Chỉ chuyển khi Idle và không còn input đang giữ; khóa sessionId/scramble/settings khi arm. Không xóa session trong MVP, tránh cascade chưa có yêu cầu.
+
+### BR-017 — Import conflicts
+
+**Nguồn/Priority:** TASK 05C/P0. **Rule / Acceptance Criteria:** Mặc định merge. Chỉ thay toàn bộ khi backup đầy đủ, hợp lệ, đã nêu số bản ghi bị thay thế, cho tải bản hiện tại và có xác nhận riêng. ID+toàn bộ giá trị trùng → skip; ID trùng nội dung khác (kể cả tombstone) → preview conflict, chọn keep-local mặc định hoặc clone toàn bộ backup sang session/solve UUID mới có remap FK. Chưa chọn resolve thì không ghi. Không tự last-write-wins theo updatedAt.
+
+### BR-018 — Import atomicity
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** UTF-8 JSON format cubision-backup, schemaVersion=1; validate mọi kiểu/range/enum/ID trùng trong file/FK/count trước preview và trước commit. File <=128 MiB, <=100000 solves, <=1000 sessions; giới hạn áp dụng khi nhập/xuất JSON. Chuẩn bị trước transaction; ghi sessions,solves,settings theo lựa chọn trong một transaction, không cần store audit. Một lỗi rollback tất cả; không đổi active session/settings nếu người dùng chưa chọn.
+
+### BR-019 — Save và recovery
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Freeze draft+UUID trước persistence. Commit mới báo saved/cập nhật stats/đổi scramble. Retry kiểm tra cùng ID và nội dung để idempotent, không ghi đè bản khác. Save lỗi giữ draft trong RAM; recovery JSON gồm session và solve đủ trường, cùng ID. Download không chứng minh file đã được lưu bền: giữ draft đến khi retry commit hoặc discard có xác nhận. RAM có thể mất nếu tab bị kill; không hứa cứu lượt chưa commit.
+
+### BR-020 — Refresh và interruptions
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** Reload không khôi phục clock đang chạy. Holding/Ready mất focus/pointercancel → về returnTo; nếu returnTo Inspecting thì inspection tiếp tục và interrupted=true. Inspecting/Running mất focus/visibility → tiếp tục clock khi process còn sống, flag interrupted; stop rồi chọn lưu kèm cờ hoặc discard, chưa chọn không auto-save. EVENT clock lỗi/sleep duration đáng ngờ hiển thị cảnh báo, không tự gán penalty. beforeunload là best effort, không đảm bảo trên mobile.
+
+### BR-021 — Offline và updates
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Offline sau khi shell, font, worker và puzzle assets cùng phiên bản đã cache; không phụ thuộc CDN runtime. SW waiting chỉ được activate sau người dùng chọn update ở Idle, không có draft/import/export đang chạy và mọi tab báo safe. Tab cũ có phiên hoạt động trì hoãn cập nhật; không ép skipWaiting/claim gây reload giữa lượt.
+
+### BR-022 — Scramble lifecycle
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Một current và tối đa một next; lưu chuỗi canonical, puzzle 333, generator version và orientation U trắng/F xanh lá. Preview và solve dùng cùng chuỗi/current ID. Sau arm không đổi scramble. Request cũ bị bỏ theo token session/request; không bảo đảm chuỗi ngẫu nhiên không bao giờ trùng. Lỗi generate khóa start, retry; lỗi preview giữ text nhưng báo lỗi và chưa tuyên bố preview sẵn sàng.
+
+### BR-023 — Settings
+
+**Nguồn/Priority:** PROP/P1. **Rule / Acceptance Criteria:** Timer hold=300, inspection=false, sound=false, displayDecimals=2, theme=system, focusMode=false, locale=vi. Persist theo settings singleton; validate range/enum. Áp dụng timer settings ở lượt tiếp theo, không đổi snapshot đang active. Focus Mode do người dùng bật hoặc vùng phụ ẩn tạm khi Running; không đổi saved setting âm thầm.
+
+### BR-024 — Accessibility và actions
+
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Vùng timer có role/button/name/hướng dẫn riêng; global Space không hoạt động trong form/dialog. Timer không live-announce từng frame; announce Ready/Inspection/Stopped/Error. Không chỉ màu; focus visible, focus trap dialog, reduced-motion; pointer target tối thiểu 44×44 CSS px. Phím tắt không xung đột nhập liệu.
+
+### BR-025 — Data integrity và concurrency
+
+**Nguồn/Priority:** PROP/P0. **Rule / Acceptance Criteria:** UUIDv4 cho PK; timestamp UTC ISO-8601 chuẩn ms, calendar không dùng đo duration. FK do app kiểm tra transaction. Mỗi tab chỉ một attempt; nhiều tab được ghi solve riêng nhưng mutation/import có optimistic revision/updatedAt guard. Thay đổi tab khác phát invalidate và đọc lại; Undo stale từ chối rõ ràng. Quota/blocked/private storage không tự xóa dữ liệu hoặc downgrade sang lưu RAM không nhãn.
+
+### BR-026 — Scope và security
+
+**Nguồn/Priority:** REQ/P0. **Rule / Acceptance Criteria:** MVP static app, không API backend/login/camera/AI, không gửi solve/backup ra mạng. Chỉ render import dưới dạng text; allowlist fields, không merge object tùy ý, không thực thi scramble/JSON như code. Không thêm tables Future vào schema MVP; engine thuần không import Svelte/DOM/storage.
+
+### Ví dụ tính toán chuẩn
+
+- Ao5 [12.35,13.21,11.82,14.56,12.74] s: bỏ11.82/14.56, tổng còn3830 cs, chia3=1276.666…cs, half-up→1277cs=12.77 s.
+- Ao5 [10,11,12,13,DNF]: bỏ10/DNF, mean=12.00. [10,11,12,DNF,DNF] → DNF.
+- Ao12 gồm12 lượt đều10.00: cắt đúng1 mỗi đầu,10 lượt còn lại vẫn10.00, không lọc toàn bộ ties.
+- Ao100 gồm95 lượt10.00 và5DNF: cắt5 thấp và5DNF,90 lượt10.00→10.00;6DNF thì còn1DNF→DNF.
+- Raw12349ms NONE → score1234cs=12.34; PLUS2→1434cs=14.34. Display3 là12.349/14.349 nhưng PB vẫn so score centisecond. Mo3 trên điểm [1000,1001,1001]cs→1001cs=10.01, không round từng mean trung gian.
+- Calendar solvedAt thay đổi do chỉnh đồng hồ hệ điều hành không đổi duration. Hai solve cùng solvedAt dùng UUID string so lexicographic ASCII làm tie-break; không dùng updatedAt.
+
+## 6. Use Cases
+
+Priority của UC là P0 cho flow lõi; các tùy chọn theme/hold ở UC-008 giữ P1 như FR tương ứng. Actor chính: người chơi; actor phụ: browser/storage. Acceptance Criteria của UC là hợp của các FR được dẫn và hậu điều kiện dưới đây.
+
+### UC-001 — Tập một lượt keyboard hoặc touch
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-001 / Tập một lượt keyboard hoặc touch; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Idle, session và scramble ready |
+| Trigger | Giữ/thả rồi nhấn dừng |
+| Main Flow | Hold đủ → start → stop → Saving → commit → Idle/next |
+| Alternative Flow | Inspection bật đi UC-002; thả sớm hủy chuẩn bị |
+| Exception Flow | Lỗi save giữ draft theo UC-006 |
+| Postconditions / Acceptance Criteria | Một solve committed hoặc draft chưa lưu được gắn nhãn; AC chi tiết tại FR-TIMER-001, FR-TIMER-002, FR-INPUT-001, FR-INPUT-002, FR-SOLVE-001 |
+| Dependencies | US-01, US-02; FR-TIMER-001, FR-TIMER-002, FR-INPUT-001, FR-INPUT-002, FR-SOLVE-001 |
+
+### UC-002 — Tập có Inspection
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-002 / Tập có Inspection; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | inspection=true |
+| Trigger | Nhấn Space, nhấn chuột chính hoặc chạm đồng hồ một lần |
+| Main Flow | Inspecting → cảnh báo8/12 → hold tiếp → release → Running với penalty → UC-001 stop |
+| Alternative Flow | Bỏ inspection trước lượt bằng settings, không đổi giữa lượt |
+| Exception Flow | Blur đánh dấu interrupted; vượt17 vẫn luyện với DNF |
+| Postconditions / Acceptance Criteria | inspectionMs và penalty chốt từ clock; AC chi tiết tại FR-INSPECTION-001, FR-INSPECTION-002 |
+| Dependencies | US-03; FR-INSPECTION-001, FR-INSPECTION-002 |
+
+### UC-003 — Sửa, xóa và Undo
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-003 / Sửa, xóa và Undo; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Có active solve, Idle |
+| Trigger | Mở details |
+| Main Flow | Sửa penalty hoặc delete confirm → commit → recalc → Undo tùy chọn |
+| Alternative Flow | Cancel không thay dữ liệu |
+| Exception Flow | Stale revision/Undo expired báo lỗi |
+| Postconditions / Acceptance Criteria | Dữ liệu raw không đổi, stats/PB theo snapshot mới; AC chi tiết tại FR-SOLVE-002, FR-SOLVE-003, FR-SOLVE-004, FR-PB-001 |
+| Dependencies | US-05; FR-SOLVE-002, FR-SOLVE-003, FR-SOLVE-004, FR-PB-001 |
+
+### UC-004 — Quản lý session
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-004 / Quản lý session; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Idle |
+| Trigger | Create/rename/select |
+| Main Flow | Validate → commit → select → load history/stats riêng |
+| Alternative Flow | Trùng name cho phép |
+| Exception Flow | Running không chuyển, storage fail rollback |
+| Postconditions / Acceptance Criteria | Không lẫn lịch sử; AC chi tiết tại FR-SESSION-001, FR-SESSION-002 |
+| Dependencies | US-06; FR-SESSION-001, FR-SESSION-002 |
+
+### UC-005 — Sao lưu và phục hồi
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-005 / Sao lưu và phục hồi; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Storage đọc được; Idle không draft |
+| Trigger | Export hoặc chọn file Import |
+| Main Flow | Export snapshot; ở nơi nhập validate → preview → resolve → confirm → atomic merge |
+| Alternative Flow | Keep-local mặc định; clone remap theo lựa chọn |
+| Exception Flow | Invalid/oversize/abort/stale preview không thay DB |
+| Postconditions / Acceptance Criteria | File round-trip hoặc merge summary có kiểm chứng; AC chi tiết tại FR-EXPORT-001, FR-IMPORT-001, FR-IMPORT-002 |
+| Dependencies | US-09; FR-EXPORT-001, FR-IMPORT-001, FR-IMPORT-002 |
+
+### UC-006 — Cứu lỗi lưu
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-006 / Cứu lỗi lưu; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Có pending draft Error |
+| Trigger | Retry hoặc tải Recovery |
+| Main Flow | Giữ cùng UUID → thử commit; nếu cần export recovery chứa session+solve |
+| Alternative Flow | Discard có confirm không xóa solve đã commit |
+| Exception Flow | Reload/kill trước cứu có thể mất RAM, không khẳng định khôi phục |
+| Postconditions / Acceptance Criteria | Một solve lưu thành công hoặc recovery file, không trùng; AC chi tiết tại FR-STORAGE-002, FR-TIMER-002 |
+| Dependencies | US-08; FR-STORAGE-002, FR-TIMER-002 |
+
+### UC-007 — Luyện offline và cập nhật
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-007 / Luyện offline và cập nhật; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Assets đầy đủ đã cache |
+| Trigger | Offline reload; update prompt |
+| Main Flow | Chạy offline core; update waiting tới mọi tab safe và user confirm |
+| Alternative Flow | Browser không install dùng web |
+| Exception Flow | Cache thiếu cần online setup; không reload active solve |
+| Postconditions / Acceptance Criteria | Offline data đúng, update không cắt lượt; AC chi tiết tại FR-PWA-001, FR-PWA-002 |
+| Dependencies | US-11; FR-PWA-001, FR-PWA-002 |
+
+### UC-008 — Đọc thống kê và cá nhân hóa
+
+| Trường | Nội dung |
+|---|---|
+| ID / Name / Description | UC-008 / Đọc thống kê và cá nhân hóa; hành trình của người chơi |
+| Priority | P0; riêng nhánh settings P1 |
+| Preconditions | Có session, có thể chưa đủ solves |
+| Trigger | Mở Statistics/Settings bằng navigation |
+| Main Flow | Xem metric và cửa sổ; chỉnh settings validated; quay Timer |
+| Alternative Flow | Không đủ → “—”; DNF riêng; theme system |
+| Exception Flow | Storage error giữ setting cũ rõ ràng |
+| Postconditions / Acceptance Criteria | Metric giải thích được, settings áp dụng lượt sau; AC chi tiết tại FR-STAT-001, FR-STAT-002, FR-PB-001, FR-SETTINGS-001, FR-SETTINGS-002 |
+| Dependencies | US-07, US-10, US-12; FR-STAT-001, FR-STAT-002, FR-PB-001, FR-SETTINGS-001, FR-SETTINGS-002 |
+
+## 7. Phạm vi WCA và các sai khác có chủ ý
+
+Nguồn truy cập **2026-12-22**:
+
+- [WCA Regulations bản được site công bố](https://www.worldcubeassociation.org/regulations/guidelines/), Version April 1, 2026, official 415be08.
+- [Nguồn cố định official-2026-04-01](https://github.com/thewca/wca-regulations/blob/official-2026-04-01/wca-regulations.md). Nhánh master đã ghi January 2, 2027 tại thời điểm đọc nên không dùng làm chuẩn hiện hành; release tag cần đọc lại trước triển khai.
+
+Đã đối chiếu: A3a1 strictly less than15s; A3b3/A3b4 cảnh báo8/12; A4d1+ và A4d2+ làm rõ đúng15/17 bị phạt; 9f8/9f9 Ao5 trim và DNF; 9f10/9f11 mean3; 9f1 single dưới10 phút truncate centisecond và average round nearest. 9f2 quy định lượt từ10 phút ghi giây; MVP dùng profile luyện tập centisecond mọi lượt (BR-008), do đó không tuyên bố kết quả tương đương đầy đủ WCA. WCA dùng thiết bị/quy trình thi đấu và phạt tích lũy; web input, một penalty enum, sliding averages, Ao12/Ao100, hold300, interrupted review, Undo10s là quy tắc riêng app.
+
+## 8. Quyết định mở
+
+[OQ-003…OQ-009 và OQ-016](../management/OPEN_QUESTIONS.md) chứa hold/precision/rounding/stop/interruption/Undo/PB/clock. Mọi bản đặc tả đang dùng một phương án đề xuất duy nhất; khi người dùng chốt khác phải cập nhật SRS, diagram, data nếu cần, fixtures và RTM trong cùng thay đổi. Targets không phải hard guarantee thiết bị. Các test chưa chạy, xem [Test Plan](../testing/TEST_PLAN.md).
+
+
+## 9. Guard cho export và cách nghiệm thu round-trip
+
+FR-EXPORT-001 dùng cùng giới hạn 128 MiB/100000 solves như BR-018; kiểm trước download, báo chưa tạo được backup nếu vượt, không tạo file ngoài khả năng import rồi báo thành công. Không xóa bớt dữ liệu. Hỗ trợ backup lớn hơn là phần cần chốt ở OQ-017 trước M13. Round-trip kiểm các entity theo IDs trong payload và stats của session được nhập; một default session local có sẵn được giữ theo merge, không phải lỗi hoặc lý do để tự xóa.

@@ -1,0 +1,76 @@
+# Cubision — Core Timer
+
+Ứng dụng luyện tập Rubik 3×3 local-first. **TASK 05C** đã triển khai timer, scramble 333, cube 2D, inspection, phiên, nhập tay, chỉnh phạt, lịch sử, thống kê, cài đặt, sao lưu và PWA; chưa phải toàn bộ MVP. Không backend, cloud, camera hoặc deployment.
+
+## Chạy local
+
+Đã kiểm trên Windows, Node **20.20.2**, pnpm **10.34.5**. Node hỗ trợ: ^20.19.0 / ^22.13.0 / >=24; chọn Node LTS mới cho môi trường mới.
+
+```sh
+pnpm install
+pnpm dev
+```
+
+Mở http://127.0.0.1:5173. Giữ Space/chạm 300 ms, thả khi READY để bắt đầu; Space/chạm dừng. Chỉ primary pointer trong vùng timer được nhận, không phải mọi phím đều dừng.
+
+Đợi scramble sẵn sàng. Nếu bật Inspection, nhấn Space hoặc vùng timer một lần để bắt đầu inspection; sau đó giữ/thả để bắt đầu giải. Âm báo 8/12 giây tùy chọn. Nhấn thời gian trong lịch sử để xem scramble và sửa phạt. Scramble và SVG 2D dùng cubing.js 0.54.5 (MPL-2.0 OR GPL-3.0-or-later).
+
+**Dexie/IndexedDB lưu lịch sử và cài đặt trên trình duyệt này.** Xóa dữ liệu trang sẽ mất lịch sử. Lượt gián đoạn cần chọn giữ có cờ hoặc xác nhận bỏ. Không dùng dữ liệu mẫu.
+
+## Sao lưu và offline
+
+Trong **Cài đặt → Dữ liệu và sao lưu**, xuất JSON đầy đủ hoặc theo phiên, xuất CSV, nhập backup Cubision và csTimer 3×3. Nhập có xem trước và ba chế độ: hợp nhất giữ dữ liệu hiện có, sao chép sang phiên mới, hoặc thay toàn bộ với xác nhận riêng. Thời điểm tạo tệp không chứng minh tệp đã lưu thành công; kiểm tra mục tải xuống và giữ bản sao riêng.
+
+PWA chỉ hoạt động ở production trên HTTPS hoặc localhost:
+
+```sh
+pnpm build
+pnpm preview
+```
+
+Mở http://127.0.0.1:4173 và chờ trạng thái **Sẵn sàng ngoại tuyến** trước khi ngắt mạng. Timer, scramble, cube, lịch sử, thống kê, Dashboard và nhập/xuất hoạt động offline sau khi cache hoàn tất. Cập nhật có xác nhận; cần đóng các tab Cubision khác trước khi áp dụng. Dev server không đăng ký service worker.
+
+Dữ liệu thuộc từng origin/profile trình duyệt: bản dev ở cổng 5173 và preview ở cổng 4173 có IndexedDB riêng. Dùng JSON để chuyển dữ liệu giữa hai bản.
+
+## Scripts
+
+| Lệnh          | Chức năng                                       |
+| ------------- | ----------------------------------------------- |
+| pnpm dev      | Vite local server                               |
+| pnpm check    | Svelte/TypeScript strict, gồm tests/config      |
+| pnpm lint     | ESLint và Prettier                              |
+| pnpm test     | Unit tests Node, injected clock                 |
+| pnpm build    | Typecheck và production build                   |
+| pnpm preview  | Preview production build                        |
+| pnpm test:e2e | Chromium desktop/mobile, tự mở server port 4173 |
+
+Trước E2E lần đầu: `pnpm exec playwright install chromium`. Sandbox Windows có thể cần approval để tạo workers/browser processes.
+
+## Mã nguồn chính
+
+- [TimerEngine](src/core/timer/timer-engine.ts): pure TS FSM, clock injection, stable attempt UUID, ownership và stop latch.
+- [Input adapter](src/adapters/input/browser-timer.ts): DISPATCH cố định, performance.now() tại đầu handler cho cả endpoints; Event.timeStamp chưa xác minh nên không dùng. rAF chỉ hiển thị; cleanup listeners/capture/frame.
+- [App](src/App.svelte), [TimerSurface](src/ui/TimerSurface.svelte), [SolveHistory](src/features/solves/SolveHistory.svelte), [tokens](src/app.css): Svelte Runes, dark/light, responsive, history thật và Single tốt nhất phiên.
+- [Backup](src/data/backup/), [DataPanel](src/ui/DataPanel.svelte): schema v1, validation, adapter csTimer, snapshot, conflict resolution và transaction qua worker.
+- [Service worker](src/sw.ts), [offline](src/ui/offline.svelte.ts): precache, trạng thái mạng và cập nhật PWA.
+- [Unit](tests/unit/timer-engine.test.ts), [E2E](tests/e2e/timer.spec.ts).
+
+## Dependencies và quyết định
+
+Svelte5/Vite8/TypeScript5.9 strict, Tailwind4, shadcn-svelte Button source local, Lucide Svelte; Vitest4, Playwright, ESLint10, Prettier. [Manifest](package.json)/lockfile pin exact versions, theo Node/peer compatibility. `@lucide/svelte` là tên kế nhiệm gói `lucide-svelte` deprecated. Không cài cả UI kit; [Button](src/ui/button/Button.svelte) là primitive theo recipe, [license](THIRD_PARTY_NOTICES.md).
+
+Một app modular, không cần workspace/monorepo. Font Geist/Geist Mono đóng gói nội bộ; không runtime CDN. Dexie lưu cục bộ, Zod kiểm tra backup, vite-plugin-pwa/Workbox phục vụ offline.
+
+Tab **Thống kê** tải ECharts khi mở. Xem Mo3, Ao5/12/50/100, PB liên phiên và Sub-X. Lọc biểu đồ hay lịch sử không thay đổi kỷ lục.
+
+## Chưa triển khai
+
+Multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth, recording/splits, cloud và camera. UI tương ứng disabled/empty. Chưa kiểm tra trên thiết bị thật, Safari/Firefox; không claim hardware precision hoặc chuẩn thi đấu WCA đầy đủ.
+
+## Tài liệu và kiểm thử
+
+[AGENTS](AGENTS.md), [Mục lục](docs/README.md), [PRD](docs/product/PRD.md), [SRS](docs/requirements/SRS.md), [UX](docs/design/UI_UX_DESIGN.md), [SDD](docs/architecture/SDD.md), [Data Model](docs/architecture/DATA_MODEL.md), [Roadmap](docs/product/ROADMAP.md#task-01--core-timer-2026-12-23), [Test Plan](docs/testing/TEST_PLAN.md), [Cases](docs/testing/TEST_CASES.md), [RTM](docs/management/REQUIREMENTS_TRACEABILITY.md), [Open Questions](docs/management/OPEN_QUESTIONS.md), [Review](docs/management/DOCUMENTATION_REVIEW.md).
+
+Xem kết quả theo từng nhiệm vụ trong [Roadmap](docs/product/ROADMAP.md).
+
+[Nguồn gốc](Rubik_Timer_Vision_App.md) giữ nguyên. Chỉ khởi tạo Git, commit hoặc push khi được giao rõ ràng; không đưa backup cá nhân, dependencies, bản build, ảnh và kết quả kiểm thử local vào commit.

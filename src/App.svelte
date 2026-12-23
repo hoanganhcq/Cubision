@@ -1,0 +1,787 @@
+<script lang="ts">
+  import { t, locale } from './ui/i18n.svelte';
+  import { offline, connectOffline, applyUpdate } from './ui/offline.svelte';
+  import {
+    Box,
+    CloudCheck,
+    CloudOff,
+    CloudAlert,
+    LoaderCircle,
+    ChevronLeft,
+    ChevronRight,
+    Copy,
+    Maximize,
+    Minimize,
+    Crosshair,
+    Expand,
+    Shrink,
+    Trash2,
+    MessageSquare,
+    Info,
+    History,
+    Moon,
+    Settings2,
+    Shuffle,
+    Sun,
+    Timer,
+    TrendingUp,
+  } from '@lucide/svelte';
+  import TimerSurface from './ui/TimerSurface.svelte';
+  import SolveHistory from './features/solves/SolveHistory.svelte';
+  import Button from './ui/button/Button.svelte';
+  import Brand from './ui/Brand.svelte';
+  import Settings from './ui/Settings.svelte';
+  import { editPenalty } from './features/solves/practice-solve';
+  import type { TimerSnapshot } from './core/timer/timer-engine';
+  import { onMount } from 'svelte';
+  import CubePreview from './features/cube/CubePreview.svelte';
+  import { ScrambleQueue, type ScrambleView } from './features/cube/scramble';
+  import { recordSolve, draft } from './features/solves/practice-solve';
+
+  import { Practice } from './features/practice.svelte';
+  import Sessions from './features/Sessions.svelte';
+  import {
+    breakdown,
+    label,
+    score,
+    type Detail,
+    type Point,
+  } from './core/statistics';
+  import { display } from './features/stats/display';
+  let tab = $state('timer');
+  let history = $state<SolveHistory>();
+  let details = $state.raw<Detail>();
+  let dialog: HTMLDialogElement;
+  let copied = $state('');
+  const store = new Practice();
+  const options = $derived(store.options);
+  const networkStatus = $derived(
+    [
+      t(offline.online ? 'Online' : 'Offline'),
+      t(
+        offline.failed
+          ? 'Offline cache unavailable'
+          : offline.ready
+            ? 'Offline ready'
+            : 'Preparing offline access',
+      ),
+    ].join(' · '),
+  );
+  let settings: Settings;
+  let manualFocus = $state(false);
+  let dismissed = $state(false);
+  let checkedAt = $state(Date.now());
+  const reminder = $derived(
+    options.reminderDays > 0 &&
+      !dismissed &&
+      checkedAt -
+        Date.parse(offline.fullExport || store.current?.createdAt || '') >=
+        options.reminderDays * 86400000,
+  );
+  let previewDialog = $state<HTMLDialogElement>();
+  let previewOpen = $state(false);
+  let full = $state(false);
+  let dark = $state(true);
+  let supportsFull = $state(false);
+  function toggleFocus() {
+    manualFocus = !manualFocus;
+    focusTimer();
+  }
+  function shortcuts(e: KeyboardEvent) {
+    if (
+      e.repeat ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.isComposing ||
+      e.defaultPrevented ||
+      document.querySelector('dialog[open]') ||
+      (e.target instanceof Element &&
+        e.target.closest(
+          'input,textarea,select,[contenteditable],[role=combobox],[role=menu]',
+        ))
+    )
+      return;
+    if (active) return;
+    const key = e.key.toLowerCase();
+    if (key === 's' || key === '?') settings.open(key === '?');
+    else if (key === 'm' && tab !== 'stats') history?.enter();
+    else if (tab === 'timer' && key === 'f') toggleFocus();
+    else if (key === 'escape' && manualFocus) toggleFocus();
+    else if (tab === 'timer' && key === 'n' && view.current) {
+      void queue.next();
+      focusTimer();
+    } else return;
+    e.preventDefault();
+  }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      feedback = t('Fullscreen unavailable');
+    }
+    focusTimer();
+  }
+  $effect(() => {
+    locale.language = options.language;
+    document.documentElement.lang = options.language;
+  });
+
+  const entries = $derived(details ? breakdown(details.rows, details.n) : []);
+  const title = $derived(
+    details ? label(details.n) + ': ' + display(details.ms) : '',
+  );
+  function show(d: Detail) {
+    details = d;
+    copied = '';
+    dialog.showModal();
+  }
+  function rowText(r: ReturnType<typeof breakdown>[number], i: number) {
+    const value = display(score(r.p));
+    return (
+      i +
+      1 +
+      '. ' +
+      (r.removed ? '(' + value + ')' : value) +
+      ' · ' +
+      r.p.penalty +
+      ' · ' +
+      new Date(r.p.solvedAt).toLocaleString(locale.language)
+    );
+  }
+  async function inspectPoint(p: Point) {
+    if (p.sessionId !== store.current?.id) {
+      const row = await store.readSolve(p.id);
+      if (row) {
+        dialog.close();
+        history?.open(row);
+      }
+      return;
+    }
+    const solve = solves.find((s) => s.id === p.id);
+    if (solve) {
+      dialog.close();
+      history?.open(solve);
+    }
+  }
+
+  let sessionId = '';
+  let savedId = '';
+  let view = $state.raw<ScrambleView>({
+    current: null,
+    status: 'loading',
+    canBack: false,
+  });
+  let feedback = $state('');
+  const inspection = $derived(store.prefs?.inspectionEnabled ?? false);
+  const sound = $derived(store.prefs?.inspectionSoundEnabled ?? false);
+  let armed = '';
+  const queue = new ScrambleQueue((next) => {
+    view = next;
+    feedback = '';
+  });
+  onMount(() => {
+    const disconnect = connectOffline();
+    const refresh = () => {
+      checkedAt = Date.now();
+    };
+    window.addEventListener('focus', refresh);
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => {
+      dark = media.matches;
+      full = !!document.fullscreenElement;
+      supportsFull = !!document.fullscreenEnabled;
+    };
+    sync();
+    media.addEventListener('change', sync);
+    document.addEventListener('fullscreenchange', sync);
+    void store.run(() => store.load());
+    void queue.next();
+    return () => {
+      media.removeEventListener('change', sync);
+      document.removeEventListener('fullscreenchange', sync);
+      store.destroy();
+      disconnect();
+      window.removeEventListener('focus', refresh);
+      queue.destroy();
+    };
+  });
+  function focusTimer() {
+    document
+      .querySelector<HTMLButtonElement>('.timer-surface')
+      ?.focus({ preventScroll: true });
+  }
+  async function copy() {
+    const selected = view;
+    if (!selected.current) return;
+    try {
+      await navigator.clipboard.writeText(selected.current);
+      if (view === selected) feedback = t('Copied');
+    } catch {
+      if (view === selected)
+        feedback = t('Copy failed. Select the text instead.');
+    }
+  }
+  const theme = $derived(
+    options.theme === 'system' ? (dark ? 'dark' : 'light') : options.theme,
+  );
+  let snapshot = $state<TimerSnapshot>({
+    state: 'IDLE',
+    durationMs: 0,
+    interrupted: false,
+    clockInvalid: false,
+    needsReview: false,
+    result: null,
+  });
+  const auto = $derived(options.autoFocus && snapshot.state === 'RUNNING');
+  const solves = $derived(store.solves);
+  let stoppedId: string | null = null;
+  let stoppedAt = '';
+  const active = $derived(
+    offline.applying ||
+      store.busy ||
+      !!store.error ||
+      !store.current ||
+      snapshot.state === 'INSPECTING' ||
+      snapshot.state === 'RUNNING' ||
+      snapshot.state === 'HOLDING' ||
+      snapshot.state === 'READY' ||
+      snapshot.needsReview,
+  );
+  const bestCs = $derived.by(() => {
+    const pb = store.stats.metric(1).best;
+    return pb ? pb.ms / 10 : null;
+  });
+  const result = $derived.by(() => {
+    if (!snapshot.result) return;
+    const index = store.stats.index.get(snapshot.result.id);
+    return index === undefined ? undefined : solves[index];
+  });
+  function changePenalty(p: 'DNF' | 'PLUS2') {
+    if (!result || active) return;
+    const value = result.penalty === p ? 'NONE' : p;
+    if (result.penaltyReason === 'INSPECTION') {
+      history?.open(result, false, value);
+      return;
+    }
+    void store
+      .save({ ...result, ...editPenalty(result, value) }, 'edit')
+      .then(focusTimer);
+  }
+  function keepResult(): void {
+    const result = snapshot.result;
+    if (!result || savedId === result.id) return;
+    savedId = result.id;
+    void store.save(
+      draft(recordSolve(result, armed, stoppedAt), sessionId),
+      'create',
+      () => {
+        void queue.advanceAfterSolve();
+      },
+    );
+  }
+  function receiveSnapshot(next: TimerSnapshot): void {
+    if (
+      (snapshot.state === 'IDLE' || snapshot.state === 'STOPPED') &&
+      (next.state === 'INSPECTING' ||
+        next.state === 'HOLDING' ||
+        next.state === 'READY') &&
+      view.current
+    ) {
+      armed = view.current;
+      sessionId = store.current?.id ?? '';
+    }
+    if (
+      next.state === 'STOPPED' &&
+      next.result &&
+      next.result.id !== stoppedId
+    ) {
+      stoppedId = next.result.id;
+      stoppedAt = new Date().toISOString();
+    }
+    snapshot = next;
+    if (next.state === 'STOPPED' && !next.needsReview) keepResult();
+  }
+</script>
+
+<svelte:head>
+  <meta name="theme-color" content={theme === 'dark' ? '#090b10' : '#f8fafc'} />
+</svelte:head>
+
+<svelte:window onkeydown={shortcuts} />
+<div
+  class={[
+    'app-shell',
+    {
+      compact: options.compact,
+      reduce: options.reduced,
+      focused: manualFocus,
+      auto,
+      'no-history': !options.left,
+      'no-stats': !options.right,
+      'no-scramble': manualFocus && !options.focusScramble,
+    },
+  ]}
+  data-theme={theme}
+  data-accent={options.accent}
+  data-font={options.font}
+  style:--scale={options.scale / 100}
+  style:--moves={options.scrambleSize + 'px'}
+>
+  <Settings bind:this={settings} {store} focus={focusTimer} />
+  {#if offline.applying}
+    <div class="updating" role="status">{t('Updating…')}</div>
+  {:else if !active && !store.undo && offline.waiting && !offline.later}
+    <div class="notice update" role="status">
+      {offline.blocked
+        ? t('Close other Cubision tabs and retry.')
+        : offline.updateError
+          ? t('Update failed')
+          : t('Update available')}
+      <button
+        onclick={() => {
+          if (!active) void applyUpdate();
+        }}
+      >
+        {t('Update now')}
+      </button>
+      <button onclick={() => (offline.later = true)}>{t('Later')}</button>
+    </div>
+  {:else if !active && !store.undo && reminder}
+    <div class="notice" role="status">
+      {t('Time to create a full backup')}
+      <button
+        onclick={() => {
+          dismissed = true;
+          settings.open(false, true, true);
+        }}
+      >
+        {t('Export')}
+      </button>
+      <button onclick={() => (dismissed = true)}>{t('Later')}</button>
+    </div>
+  {/if}
+  <a href="#main" class="skip-link">{t('Skip to timer')}</a>
+  <header class="app-header">
+    <Brand />
+    <nav class="main-nav" aria-label={t('Main navigation')}>
+      {#each ['timer', 'history', 'stats'] as key (key)}
+        <button
+          type="button"
+          class={['nav-item', { selected: tab === key }]}
+          aria-current={tab === key ? 'page' : undefined}
+          disabled={active}
+          onclick={() => {
+            tab = key;
+            window.scrollTo(0, 0);
+            if (key === 'timer') requestAnimationFrame(focusTimer);
+          }}
+        >
+          {#if key === 'timer'}<Timer
+              size={17}
+            />Timer{:else if key === 'history'}<History size={17} />{t(
+              'History',
+            )}{:else}<TrendingUp size={17} />{t('Statistics')}{/if}
+        </button>
+      {/each}
+    </nav>
+    <div class="header-actions">
+      {#if offline.enabled}
+        <button
+          class="offline-state"
+          disabled={active}
+          data-ready={offline.ready}
+          data-online={offline.online}
+          title={networkStatus}
+          aria-label={networkStatus}
+          onclick={() => settings.open(false, true)}
+        >
+          {#if !offline.online}<CloudOff
+              size={17}
+            />{:else if offline.failed}<CloudAlert
+              size={17}
+            />{:else if offline.ready}<CloudCheck
+              size={17}
+            />{:else}<LoaderCircle size={17} />{/if}
+        </button>
+      {/if}
+      <Button
+        variant="ghost"
+        size="icon"
+        disabled={active}
+        title={theme === 'dark'
+          ? t('Switch to light theme')
+          : t('Switch to dark theme')}
+        aria-label={theme === 'dark'
+          ? t('Switch to light theme')
+          : t('Switch to dark theme')}
+        onclick={() =>
+          store.preferences({ theme: theme === 'dark' ? 'light' : 'dark' })}
+      >
+        {#if theme === 'dark'}<Sun />{:else}<Moon />{/if}
+      </Button>{#if tab === 'timer'}
+        <Button
+          variant="ghost"
+          size="icon"
+          class="focus-control"
+          disabled={active}
+          aria-label={manualFocus ? t('Exit Focus Mode') : 'Focus Mode'}
+          title="Focus Mode (F)"
+          onclick={toggleFocus}
+        >
+          {#if manualFocus}<Shrink />{:else}<Crosshair />{/if}
+        </Button>
+      {/if}
+      {#if supportsFull}<Button
+          variant="ghost"
+          size="icon"
+          disabled={active}
+          title={full ? t('Exit fullscreen') : t('Fullscreen')}
+          aria-label={full ? t('Exit fullscreen') : t('Fullscreen')}
+          onclick={fullscreen}
+        >
+          {#if full}<Minimize />{:else}<Maximize />{/if}
+        </Button>{/if}
+      <Button
+        variant="ghost"
+        size="icon"
+        disabled={active}
+        aria-label={t('Settings')}
+        title={t('Settings') + ' (S)'}
+        onclick={() => settings.open()}
+      >
+        <Settings2 />
+      </Button>
+    </div>
+  </header>
+
+  <div class="practice-toolbar">
+    <div class="toolbar-selectors">
+      <div class="select-wrap">
+        <Box size={17} /> 3×3×3
+      </div>
+      <span class="toolbar-divider"></span>
+      <Sessions {store} {active} focus={focusTimer} />
+    </div>
+    <div class="inspection-options">
+      <label>
+        <input
+          type="checkbox"
+          disabled={active}
+          checked={inspection}
+          onchange={(e) => {
+            void store.preferences({
+              inspectionEnabled: e.currentTarget.checked,
+            });
+            focusTimer();
+          }}
+        /> Inspection 15s
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          disabled={active || !inspection}
+          checked={sound}
+          onchange={(e) => {
+            void store.preferences({
+              inspectionSoundEnabled: e.currentTarget.checked,
+            });
+            focusTimer();
+          }}
+        />
+        {t('Sound at 8 / 12s')}
+      </label>
+    </div>
+  </div>
+
+  {#if store.error}<div class="notice" role="alert">
+      {store.error} <button onclick={() => store.retry()}>{t('Retry')}</button>
+    </div>{/if}
+  {#if store.undo}<div class="notice" role="status">
+      {t('Solve deleted')} ·
+      <button disabled={active} onclick={() => store.restore()}>
+        {t('Undo')}
+      </button>
+    </div>{/if}
+  <dialog
+    class="panel solve-dialog"
+    aria-label={t('Statistics details')}
+    bind:this={dialog}
+  >
+    {#if details}
+      <h2>{title}</h2>
+      <p>
+        {store.sessions.find((s) => s.id === details?.end.sessionId)?.name} · {t(
+          'Parentheses mark excluded solves',
+        )}
+      </p>
+      {#each entries as r, i (r.p.id)}
+        <button
+          class="break-row"
+          disabled={store.busy}
+          onclick={() => inspectPoint(r.p)}
+        >
+          {rowText(r, i)}
+        </button>
+      {/each}
+      <button
+        onclick={async () => {
+          try {
+            await navigator.clipboard.writeText(
+              [title, ...entries.map(rowText)].join('\n'),
+            );
+            copied = t('Copied');
+          } catch {
+            copied = t('Copy failed');
+          }
+        }}
+      >
+        {t('Copy')}
+      </button>{copied}
+      <button onclick={() => dialog.close()}>{t('Close')}</button>
+    {/if}
+  </dialog>
+  <main id="main" class={tab === 'timer' ? 'workspace' : 'page ' + tab}>
+    {#key store.current?.id}<SolveHistory
+        bind:this={history}
+        full={tab === 'history'}
+        {show}
+        {solves}
+        {bestCs}
+        {active}
+        {store}
+        scramble={view.current}
+        focus={focusTimer}
+        advance={() => {
+          void queue.advanceAfterSolve();
+        }}
+      />{/key}
+    {#if tab === 'stats'}
+      {#await import('./features/stats/Dashboard.svelte')}<p>
+          {t('Loading statistics…')}
+        </p>{:then module}<module.default {store} {show} />{:catch}<p>
+          {t('Unable to load statistics.')}
+        </p>{/await}
+    {:else if tab === 'timer'}<div class="center-column">
+        <section class="scramble-panel panel" aria-labelledby="scramble-title">
+          <div class="scramble-top">
+            <div class="section-title">
+              <Shuffle size={16} />
+              <h2 id="scramble-title">Scramble</h2>
+            </div>
+            <div class="scramble-actions">
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('Previous scramble')}
+                aria-label={t('Previous scramble')}
+                disabled={active || !view.canBack}
+                onclick={() => {
+                  queue.previous();
+                  focusTimer();
+                }}
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('Copy scramble')}
+                aria-label={t('Copy scramble')}
+                disabled={active || !view.current}
+                onclick={() => {
+                  void copy();
+                  focusTimer();
+                }}
+              >
+                <Copy />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('Next scramble')}
+                aria-label={t('Next scramble')}
+                disabled={active || !view.current}
+                onclick={() => {
+                  void queue.next();
+                  focusTimer();
+                }}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          </div>
+          {#if view.current}<p class="algorithm" data-testid="scramble">
+              {view.current}
+            </p>
+          {:else if view.status === 'error'}<p role="alert">
+              {t('Unable to generate scramble.')}
+              <Button
+                variant="outline"
+                onclick={() => {
+                  void queue.next();
+                  focusTimer();
+                }}
+              >
+                {t('Retry')}
+              </Button>
+            </p>
+          {:else}<p role="status">{t('Generating scramble…')}</p>{/if}
+          {#if feedback}<small role="status">{feedback}</small>{/if}
+        </section>
+
+        {#key (store.current?.id ?? '') + options.holdDurationMs}<TimerSurface
+            {options}
+            ready={!offline.applying &&
+              !!view.current &&
+              !!store.current &&
+              !store.busy &&
+              !store.error}
+            {inspection}
+            {sound}
+            stopped={result}
+            cleared={snapshot.state === 'STOPPED' &&
+              !!snapshot.result &&
+              !snapshot.needsReview &&
+              !store.busy &&
+              !store.error &&
+              !result}
+            notice={options.pb && !active ? store.notice : ''}
+            {snapshot}
+            onSnapshot={receiveSnapshot}
+            onKeep={keepResult}
+            hasMemoryData={() => store.busy || !!store.error}
+          />{/key}
+
+        <div class="quick-actions">
+          {#if options.quick && result && snapshot.state === 'STOPPED' && !snapshot.needsReview}
+            <button
+              disabled={active}
+              aria-pressed={result.penalty === 'PLUS2'}
+              title="+2"
+              onclick={() => changePenalty('PLUS2')}
+            >
+              +2
+            </button>
+            <button
+              disabled={active}
+              aria-pressed={result.penalty === 'DNF'}
+              title="DNF"
+              onclick={() => changePenalty('DNF')}
+            >
+              DNF
+            </button>
+            <button
+              disabled={active}
+              title={t('Comment')}
+              aria-label={t('Comment')}
+              onclick={() => result && history?.open(result, true)}
+            >
+              <MessageSquare />
+            </button>
+            <button
+              disabled={active}
+              title={t('Solve details')}
+              aria-label={t('Solve details')}
+              onclick={() => result && history?.open(result)}
+            >
+              <Info />
+            </button>
+            <button
+              disabled={active}
+              title={t('Delete solve')}
+              aria-label={t('Delete solve')}
+              onclick={() =>
+                result && store.save(result, 'delete').then(focusTimer)}
+            >
+              <Trash2 />
+            </button>
+          {/if}
+        </div>
+        <section class="metrics-panel" aria-label={t('Session statistics')}>
+          {#each options.metrics.map( (n) => store.stats.metric(n) ) as series (series.n)}
+            <button
+              class="metric"
+              disabled={active || series.current === undefined}
+              onclick={() => show(series.at(solves, solves.length - 1)!)}
+            >
+              <span>{label(series.n)}</span><strong>
+                {display(series.current)}
+              </strong>
+            </button>
+          {/each}
+        </section>
+      </div>
+      <aside class="detail-column">
+        {#if options.preview}<section class="preview-panel panel">
+            <div class="panel-heading">
+              <h2>{t('Cube preview')}</h2>
+              <button
+                title={t('Expand preview')}
+                aria-label={t('Expand preview')}
+                disabled={active || !view.current}
+                onclick={() => {
+                  previewOpen = true;
+                  previewDialog?.showModal();
+                }}
+              >
+                <Expand size={17} />
+              </button>
+            </div>
+            {#if view.current}<CubePreview scramble={view.current} />{:else}<p>
+                {t('Waiting for scramble')}
+              </p>{/if}
+          </section>
+          <dialog
+            bind:this={previewDialog}
+            onclose={() => (previewOpen = false)}
+            class="cube-dialog"
+            aria-label={t('Cube preview')}
+          >
+            <div class="panel-heading">
+              <h2>{t('Cube preview')}</h2>
+              <button
+                aria-label={t('Close')}
+                onclick={() => previewDialog?.close()}
+              >
+                <Shrink size={19} />
+              </button>
+            </div>
+            {#if view.current && previewOpen}<CubePreview
+                scramble={view.current}
+              />{/if}
+          </dialog>{/if}
+        <section class="pb-panel panel">
+          <h2>{t('Session statistics')}</h2>
+          <table>
+            <thead>
+              <tr><th></th><th>{t('Current')}</th><th>{t('Best')}</th></tr>
+            </thead>
+            <tbody>
+              {#each store.stats.series as s (s.n)}
+                <tr>
+                  <th>{label(s.n)}</th><td>
+                    <button
+                      disabled={active || s.current === undefined}
+                      onclick={() => show(s.at(solves, solves.length - 1)!)}
+                    >
+                      {display(s.current)}
+                    </button>
+                  </td>
+                  <td class={{ 'pb-value': s.n === 1 }}>
+                    <button
+                      disabled={active || !s.best}
+                      onclick={() => s.best && show(s.best)}
+                    >
+                      {display(s.best?.ms)}
+                    </button>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </section>
+      </aside>{/if}
+  </main>
+</div>

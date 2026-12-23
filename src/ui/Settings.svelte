@@ -1,0 +1,279 @@
+<script lang="ts">
+  import {
+    X,
+    SlidersHorizontal,
+    Timer,
+    Eye,
+    Shuffle,
+    ChartNoAxesColumn,
+    Palette,
+    Keyboard,
+    Database,
+  } from '@lucide/svelte';
+  import { holds, initial, type Preferences } from '../data/database';
+  import type { Practice } from '../features/practice.svelte';
+  import { t, type Message } from './i18n.svelte';
+  import { label } from '../core/statistics';
+  import DataPanel from './DataPanel.svelte';
+  let { store, focus }: { store: Practice; focus: () => void } = $props();
+  let dialog: HTMLDialogElement;
+  let draft = $state<Preferences>({ ...initial });
+  let reset = $state(false);
+  let working = $state(false);
+  let startExport = $state(false);
+  const tabs = [
+    ['General', SlidersHorizontal],
+    ['Data & backup', Database],
+    ['Timer', Timer],
+    ['Inspection', Eye],
+    ['Scramble', Shuffle],
+    ['Statistics', ChartNoAxesColumn],
+    ['Appearance', Palette],
+    ['Shortcuts', Keyboard],
+  ] as const;
+  let section = $state<string>('General');
+  const metrics = [3, 5, 12, 50, 100] as const;
+  const modes = ['Full precision', 'Tenths', 'Seconds', 'Hidden'] as const;
+  const shortcuts = [
+    ['Space', 'Hold and release · stop'],
+    ['F', 'Focus Mode'],
+    ['N', 'Next scramble'],
+    ['M', 'Manual entry'],
+    ['S', 'Settings'],
+    ['?', 'Shortcuts'],
+    ['Esc', 'Close or exit focus'],
+  ] as const;
+  type Flag = {
+    [K in keyof Preferences]: Preferences[K] extends boolean ? K : never;
+  }[keyof Preferences];
+  function syncDraft() {
+    const options = store.options;
+    draft = { ...initial };
+    for (const k of Object.keys(initial) as (keyof Preferences)[])
+      Object.assign(draft, { [k]: options[k] });
+    draft.metrics = [...options.metrics];
+  }
+  export function open(help = false, data = false, exportBackup = false) {
+    startExport = exportBackup;
+    syncDraft();
+    reset = false;
+    section = help ? 'Shortcuts' : data ? 'Data & backup' : 'General';
+    dialog.showModal();
+    requestAnimationFrame(() =>
+      dialog
+        .querySelector('nav [aria-pressed=true]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+    );
+  }
+  function apply(clear = false) {
+    const changes: Partial<Preferences> = {};
+    const current = store.options;
+    const values = $state.snapshot(draft);
+    for (const k of Object.keys(initial) as (keyof Preferences)[]) {
+      if (
+        k === 'metrics'
+          ? values.metrics.join() !== current.metrics.join()
+          : values[k] !== current[k]
+      )
+        Object.assign(changes, { [k]: values[k] });
+    }
+    void store.preferences(clear ? {} : changes, clear).then(focus);
+    dialog.close();
+  }
+</script>
+
+{#snippet toggle(key: Flag, text: Message | 'Inspection')}
+  <label class="setting">
+    {text === 'Inspection' ? text : t(text)}<input
+      type="checkbox"
+      bind:checked={draft[key]}
+    />
+  </label>
+{/snippet}
+<dialog
+  class="settings"
+  aria-label={t('Settings')}
+  bind:this={dialog}
+  oncancel={(e) => {
+    if (working) e.preventDefault();
+  }}
+  onclose={() => (section = 'General')}
+>
+  <header>
+    <h2>{t('Settings')}</h2>
+    <button
+      disabled={working}
+      aria-label={t('Close')}
+      onclick={() => dialog.close()}
+    >
+      <X size={19} />
+    </button>
+  </header>
+  {#if reset}<div class="confirm">
+      {t('Restore defaults? Solves and sessions will be kept.')}
+    </div>
+    <footer>
+      <button onclick={() => (reset = false)}>{t('Cancel')}</button><button
+        class="primary"
+        onclick={() => apply(true)}
+      >
+        {t('Reset')}
+      </button>
+    </footer>
+  {:else}
+    <div class="settings-content">
+      <nav>
+        {#each tabs as [name, Icon] (name)}<button
+            aria-pressed={section === name}
+            disabled={working}
+            onclick={() => (section = name)}
+          >
+            <Icon size={17} />{name === 'Timer' ||
+            name === 'Inspection' ||
+            name === 'Scramble'
+              ? name
+              : t(name)}
+          </button>{/each}
+      </nav>
+      <div class="options">
+        {#if section === 'Data & backup'}
+          <DataPanel
+            {startExport}
+            {store}
+            bind:working
+            bind:days={draft.reminderDays}
+            {syncDraft}
+          />
+        {:else if section === 'General'}
+          <label class="setting">
+            {t('Theme')}<select bind:value={draft.theme}>
+              <option value="dark">{t('Dark')}</option><option value="light">
+                {t('Light')}
+              </option><option value="system">{t('System')}</option>
+            </select>
+          </label>
+          <label class="setting">
+            {t('Language')}<select bind:value={draft.language}>
+              <option value="vi">Tiếng Việt</option><option value="en">
+                English
+              </option>
+            </select>
+          </label>
+          {@render toggle('hints', 'Show hints')}{@render toggle(
+            'pb',
+            'PB notifications',
+          )}{@render toggle('reduced', 'Reduce motion')}
+        {:else if section === 'Timer'}
+          <label class="setting">
+            {t('Hold duration')}<select bind:value={draft.holdDurationMs}>
+              {#each holds as n (n)}<option value={n}>{n} ms</option>{/each}
+            </select>
+          </label>
+          <label class="setting">
+            {t('Precision')}<select bind:value={draft.precision}>
+              <option value={2}>0.01s</option><option value={3}>0.001s</option>
+            </select>
+          </label>
+          <label class="setting">
+            {t('Timer scale')} · {draft.scale}%<input
+              type="range"
+              min="70"
+              max="125"
+              step="5"
+              bind:value={draft.scale}
+            />
+          </label>
+          <label class="setting">
+            {t('Timer font')}<select bind:value={draft.font}>
+              <option value="mono">Geist Mono</option><option value="sans">
+                Geist
+              </option>
+            </select>
+          </label>
+          <label class="setting">
+            {t('While solving')}<select bind:value={draft.mode}>
+              {#each ['full', 'tenths', 'seconds', 'hidden'] as mode, i (mode)}<option
+                  value={mode}
+                >
+                  {t(modes[i]!)}
+                </option>{/each}
+            </select>
+          </label>
+          {@render toggle('autoFocus', 'Auto Focus')}{@render toggle(
+            'quick',
+            'Quick actions',
+          )}
+        {:else if section === 'Inspection'}
+          {@render toggle('inspectionEnabled', 'Inspection')}{@render toggle(
+            'inspectionSoundEnabled',
+            'Sound at 8 / 12s',
+          )}
+          <label class="setting">
+            {t('Volume')} · {draft.volume}%<input
+              type="range"
+              min="0"
+              max="100"
+              bind:value={draft.volume}
+            />
+          </label>
+          {@render toggle('visual', 'Visual warnings')}{@render toggle(
+            'countdown',
+            'Countdown',
+          )}
+        {:else if section === 'Scramble'}
+          <label class="setting">
+            {t('Move size')} · {draft.scrambleSize}px<input
+              type="range"
+              min="16"
+              max="32"
+              bind:value={draft.scrambleSize}
+            />
+          </label>
+          {@render toggle('preview', 'Cube preview')}{@render toggle(
+            'focusScramble',
+            'Show scramble in Focus Mode',
+          )}
+        {:else if section === 'Statistics'}
+          <h3>{t('Below the timer')}</h3>
+          {#each metrics as n (n)}<label class="setting">
+              {label(n)}<input
+                type="checkbox"
+                value={n}
+                bind:group={draft.metrics}
+              />
+            </label>{/each}
+          {@render toggle('pb', 'PB notifications')}
+        {:else if section === 'Appearance'}
+          <label class="setting">
+            {t('Accent')}<select bind:value={draft.accent}>
+              <option value="lavender">{t('Lavender')}</option><option
+                value="mint"
+              >
+                {t('Mint')}
+              </option><option value="blue">{t('Blue')}</option>
+            </select>
+          </label>
+          {@render toggle('compact', 'Compact layout')}{@render toggle(
+            'left',
+            'History panel',
+          )}{@render toggle('right', 'Right panel')}
+        {:else}
+          {#each shortcuts as [key, action] (key)}<div class="setting">
+              {action === 'Focus Mode' ? action : t(action)}<kbd>{key}</kbd>
+            </div>{/each}
+        {/if}
+      </div>
+    </div>
+    <footer>
+      <button disabled={working} onclick={() => (reset = true)}>
+        {t('Reset settings')}
+      </button><button
+        disabled={working}
+        class="primary"
+        onclick={() => apply()}
+      >
+        {t('Save')}
+      </button>
+    </footer>
+  {/if}
+</dialog>
