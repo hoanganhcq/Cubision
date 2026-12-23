@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 44" fill="#a78bfa"><path d="M20 1 38 11 30 15.5 20 10 10 15.5 2 11Z"/><path d="M1 13 9 17.5V28l10 5.5v9L1 32Z"/><path d="m21 33.5 18-10v9l-18 10zM12 19l8-4.5 7 4-8 4.5v8l-7-4zM21 24l18-11v8L21 31z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <style>
+    .s { stroke: #b19aff; }
+    .f { fill: #b19aff; }
+    @media (prefers-color-scheme: light) {
+      .s { stroke: #7042cf; }
+      .f { fill: #7042cf; }
+    }
+  </style>
+  <path
+    class="s"
+    d="M32 13L20 6L8 13V27L20 34L32 27"
+    stroke-width="5.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle class="f" cx="20" cy="20" r="4.6" />
+</svg>

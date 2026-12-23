@@ -141,7 +141,7 @@
       </select>
       <span>{filtered.length} {t('results')}</span>
     </div>{/if}
-  {#if filtered.length > 30}<div class="review-actions">
+  {#if filtered.length > 30}<div class="history-pager">
       <button disabled={!offset} onclick={() => (page = offset / 30 - 1)}>
         {t('Newer')}
       </button><button

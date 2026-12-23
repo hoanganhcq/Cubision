@@ -311,418 +311,437 @@
         </p>{/if}
     </div>{/if}
   <fieldset disabled={working}>
-    {#if tab === 'Overview'}
-      <div class="totals">
-        <span>{t('Sessions')}<b>{store.sessions.length}</b></span>
-        <span>{t('Solves')}<b>{total}</b></span>
-        <span>
-          {t('Archived')}<b>
-            {store.sessions.filter((s) => s.archivedAt).length}
-          </b>
-        </span>
-      </div>
-      <label>
-        {t('Backup reminder')}<select bind:value={days}>
-          <option value={0}>{t('Off')}</option>{#each [7, 30] as n (n)}<option
-              value={n}
+    {#key tab}
+      <div class="tab-panel">
+        {#if tab === 'Overview'}
+          <div class="totals">
+            <span>{t('Sessions')}<b>{store.sessions.length}</b></span>
+            <span>{t('Solves')}<b>{total}</b></span>
+            <span>
+              {t('Archived')}<b>
+                {store.sessions.filter((s) => s.archivedAt).length}
+              </b>
+            </span>
+          </div>
+          <label>
+            {t('Backup reminder')}<select bind:value={days}>
+              <option value={0}>
+                {t('Off')}
+              </option>{#each [7, 30] as n (n)}<option value={n}>
+                  {n}
+                  {t('days')}
+                </option>{/each}
+            </select>
+          </label>
+          <p>
+            {t('Last export created')}: {latest ? date(latest) : t('Never')}
+          </p>
+          <h3>{t('Storage')}</h3>
+          {#if estimate}<p>{t('Estimated usage / quota')}: {estimate}</p>{/if}
+          {#if persisted !== undefined}<p>
+              {t('Persistent storage')}: {t(
+                persisted ? 'Granted' : 'Not granted',
+              )}
+            </p>{/if}
+          {#if !persisted && typeof navigator.storage?.persist === 'function'}<button
+              onclick={async () => {
+                persisted = await navigator.storage
+                  .persist()
+                  .catch(() => false);
+              }}
             >
-              {n}
-              {t('days')}
-            </option>{/each}
-        </select>
-      </label>
-      <p>{t('Last export created')}: {latest ? date(latest) : t('Never')}</p>
-      <h3>{t('Storage')}</h3>
-      {#if estimate}<p>{t('Estimated usage / quota')}: {estimate}</p>{/if}
-      {#if persisted !== undefined}<p>
-          {t('Persistent storage')}: {t(persisted ? 'Granted' : 'Not granted')}
-        </p>{/if}
-      {#if !persisted && typeof navigator.storage?.persist === 'function'}<button
-          onclick={async () => {
-            persisted = await navigator.storage.persist().catch(() => false);
-          }}
-        >
-          {t('Request persistence')}
-        </button>{/if}
-      <p>{t('Storage may still be cleared. Keep a backup file.')}</p>
-      <h3>Cubision · {offline.online ? t('Online') : t('Offline')}</h3>
-      {#if offline.enabled}<p>
-          {offline.ready
-            ? t('Offline ready')
-            : offline.failed
-              ? t('Offline cache unavailable')
-              : t('Preparing offline access')}
-        </p>{/if}
-      {#if offline.updateError}<p role="alert">{t('Update failed')}</p>{/if}
-      {#if offline.waiting}<button
-          onclick={() => {
-            offline.later = false;
-            container.closest('dialog')?.close();
-          }}
-        >
-          {t('Update available')}
-        </button>{/if}
-      {#if offline.standalone || offline.installed}<p>
-          {offline.standalone ? t('Standalone mode') : t('Installed')}
-        </p>
-      {:else if offline.install}<button onclick={installApp}>
-          {t('Install Cubision')}
-        </button>
-      {:else}<p>
-          {t(
-            'If supported, choose Install or Add to Home Screen in your browser menu.',
-          )}
-        </p>{/if}
-    {:else if tab === 'Export'}
-      <div class="sections">
-        <button
-          aria-pressed={format === 'json'}
-          onclick={() => (format = 'json')}
-        >
-          <FileJson size={17} /> Cubision JSON
-        </button>
-        <button
-          aria-pressed={format === 'csv'}
-          onclick={() => (format = 'csv')}
-        >
-          <FileSpreadsheet size={17} /> CSV
-        </button>
-      </div>
-      <label>
-        {t('Scope')}<select bind:value={scope}>
-          <option value="all">{t('All sessions')}</option><option
-            value="current"
-          >
-            {t('Current session')}
-          </option><option value="selected">{t('Selected sessions')}</option>
-        </select>
-      </label>
-      {#if scope !== 'current'}<label>
-          {t('Include archived sessions')}<input
-            type="checkbox"
-            bind:checked={archived}
-          />
-        </label>{/if}
-      {#if scope === 'selected'}<div class="list">
-          {#each available as s (s.id)}<label>
-              {s.name} · {s.count}
-              {s.archivedAt ? t('Archived') : ''}<input
+              {t('Request persistence')}
+            </button>{/if}
+          <p>{t('Storage may still be cleared. Keep a backup file.')}</p>
+          <h3>Cubision · {offline.online ? t('Online') : t('Offline')}</h3>
+          {#if offline.enabled}<p>
+              {offline.ready
+                ? t('Offline ready')
+                : offline.failed
+                  ? t('Offline cache unavailable')
+                  : t('Preparing offline access')}
+            </p>{/if}
+          {#if offline.updateError}<p role="alert">{t('Update failed')}</p>{/if}
+          {#if offline.waiting}<button
+              onclick={() => {
+                offline.later = false;
+                container.closest('dialog')?.close();
+              }}
+            >
+              {t('Update available')}
+            </button>{/if}
+          {#if offline.standalone || offline.installed}<p>
+              {offline.standalone ? t('Standalone mode') : t('Installed')}
+            </p>
+          {:else if offline.install}<button onclick={installApp}>
+              {t('Install Cubision')}
+            </button>
+          {:else}<p>
+              {t(
+                'If supported, choose Install or Add to Home Screen in your browser menu.',
+              )}
+            </p>{/if}
+        {:else if tab === 'Export'}
+          <div class="sections">
+            <button
+              aria-pressed={format === 'json'}
+              onclick={() => (format = 'json')}
+            >
+              <FileJson size={17} /> Cubision JSON
+            </button>
+            <button
+              aria-pressed={format === 'csv'}
+              onclick={() => (format = 'csv')}
+            >
+              <FileSpreadsheet size={17} /> CSV
+            </button>
+          </div>
+          <label>
+            {t('Scope')}<select bind:value={scope}>
+              <option value="all">{t('All sessions')}</option><option
+                value="current"
+              >
+                {t('Current session')}
+              </option><option value="selected">
+                {t('Selected sessions')}
+              </option>
+            </select>
+          </label>
+          {#if scope !== 'current'}<label>
+              {t('Include archived sessions')}<input
                 type="checkbox"
-                value={s.id}
-                bind:group={ids}
+                bind:checked={archived}
               />
-            </label>{/each}
-        </div>{/if}
-      {#if format === 'json'}<label>
-          {t('Include settings')}<input
-            type="checkbox"
-            bind:checked={settings}
-          />
-        </label>{/if}
-      <p>
-        {t('JSON includes deleted records. CSV only includes visible solves.')}
-      </p>
-      <button
-        class="primary"
-        disabled={scope === 'selected' &&
-          !available.some((s) => ids.includes(s.id))}
-        onclick={() => download()}
-      >
-        <Download size={15} />{t('Create file')}
-      </button>
-    {:else if success}
-      <h3 role="status">{t('Import complete')}</h3>
-      <p>
-        {t('Sessions')}: {success.sessions} · {t('Solves')}: {success.solves} · {t(
-          'Skipped',
-        )}: {success.skipped}
-      </p>
-      <p>
-        {t('Merged sessions')}: {success.merged} · {t('Duplicate solves')}: {success.duplicates}
-        · {t('Conflicting solves')}: {success.conflicts} · {t('Invalid')}: 0 · {t(
-          'Unsupported sessions',
-        )}: {success.unsupported}
-      </p>
-      <div class="actions">
-        <button onclick={() => openImported('timer')}>
-          {t('Open imported session')}
-        </button>
-        <button onclick={() => openImported('history')}>
-          {t('View history')}
-        </button>
-        <button onclick={() => openImported('stats')}>
-          {t('View statistics')}
-        </button>
-      </div>
-      <button onclick={clear}>{t('Choose another file')}</button>
-    {:else if report}
-      <h3>
-        {t('Preview')} · {report.format === 'CUBISION_JSON'
-          ? 'Cubision v' + report.summary.version + ' · ' + report.summary.app
-          : sourceName}
-      </h3>
-      <p>
-        {t('Exported')}: {report.format !== 'CUBISION_JSON'
-          ? t('Not provided')
-          : date(report.summary.date)}
-      </p>
-      <div class="totals">
-        <span>{t('Sessions')}<b>{report.summary.sessions}</b></span><span>
-          {t('Solves')}<b>{report.summary.solves}</b>
-        </span><span>{t('Archived')}<b>{report.summary.archived}</b></span>
-        <span>
-          {t('Valid')}<b>{report.summary.solves}</b>
-        </span><span>
-          {t('Duplicates')}<b>{report.summary.duplicateSolves}</b>
-        </span><span>{t('Conflicts')}<b>{report.summary.conflicts}</b></span>
-      </div>
-      <p>
-        {t('Invalid')}: 0 · {t('Unsupported sessions')}: {report.unsupported}
-      </p>
-      <button onclick={() => send({ action: 'choose' })}>
-        {t('Choose sessions')}
-      </button>
-      {#if report.summary.conflicts}<details>
-          <summary>
-            {t('Conflicts')} · {report.summary.conflicts}
-          </summary>{#each report.summary.examples as row, i (i)}<p>
-              {row}
-            </p>{/each}
-        </details>{/if}
-      <label>
-        {t('Method')}<select
-          bind:value={mode}
-          onchange={() => {
-            replace = false;
-            applySettings = false;
-          }}
-        >
-          <option value="merge">{t('Merge · keep local')}</option><option
-            value="clone"
-          >
-            {t('Copy as new sessions')}
-          </option>{#if report.summary.replaceable}<option value="replace">
-              {t('Replace all')}
-            </option>{/if}
-        </select>
-      </label>
-      {#if mode === 'merge'}
-        <p>
-          {t('New')}: {report.summary.addedSessions}
-          {t('Sessions')} · {report.summary.addedSolves}
-          {t('solves')}. {t(
-            'Local versions win. New solves join existing sessions with matching IDs.',
-          )}
-        </p>
-        {#if report.summary.hasSettings}<label>
-            {t('Import settings')}<input
-              type="checkbox"
-              bind:checked={applySettings}
-            />
-          </label>{/if}
-      {:else if mode === 'clone'}<p class="warning">
-          {t('New IDs will be assigned. Repeating this creates extra copies.')}
-        </p>
-      {:else}
-        <p class="warning">
-          {t('All local data and settings will be replaced.')}
-          {t('Sessions')}: {report.summary.oldSessions} · {t('Solves')}: {report
-            .summary.oldSolves}
-        </p>
-        <button onclick={() => download(true)}>
-          {t('Download current backup')}
-        </button>
-        <label>
-          {t('I agree to replace all local data')}<input
-            type="checkbox"
-            bind:checked={replace}
-          />
-        </label>
-      {/if}
-      <div class="actions">
-        <button onclick={clear}>{t('Cancel')}</button>
-        <button
-          class="primary"
-          disabled={mode === 'replace' && !replace}
-          onclick={() =>
-            send({
-              action: 'commit',
-              decision: {
-                mode,
-                applySettings,
-                confirmed: mode !== 'replace' || replace,
-              },
-            })}
-        >
-          {t('Confirm import')}
-        </button>
-      </div>
-    {:else if choices.length}
-      <h3>{t('Choose sessions')}</h3>
-      <p>
-        {t('Sessions')}: {choices.length} · {t('Solves')}: {choices.reduce(
-          (n, c) => n + c.count,
-          0,
-        )} · {t('Valid')}: {choices.reduce(
-          (n, c) => n + c.count - c.invalid,
-          0,
-        )} · {t('Invalid')}: {choices.reduce((n, c) => n + c.invalid, 0)} · {t(
-          'Unsupported sessions',
-        )}: {choices.filter((c) => c.support === 'no').length}
-      </p>
-      <div class="actions">
-        <button onclick={() => chooseAll(true)}>
-          {t('Select compatible sessions')}
-        </button><button onclick={() => chooseAll(false)}>
-          {t('Deselect all')}
-        </button><button
-          disabled={!selected.some((c) => c.support === 'unknown')}
-          onclick={() => {
-            for (const c of selected)
-              if (c.support === 'unknown') c.confirmed = true;
-          }}
-        >
-          {t('Confirm selected as 3×3')}
-        </button>
-      </div>
-      <p>{t('Check event and names. Only 3×3 is supported.')}</p>
-      <div class="session-table">
-        <table aria-label={t('Choose sessions')}>
-          <thead>
-            <tr>
-              <th scope="col">{t('Session name')}</th><th scope="col">
-                {t('Event')} / {t('Solves')}
-              </th><th scope="col">
-                {t('Best Single')} / {t('Date range')}
-              </th><th scope="col">{t('Import status')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each choices as c (c.key)}<tr>
-                <td class="session-name">
-                  <label>
-                    {c.key}<input
-                      type="checkbox"
-                      disabled={c.support === 'no'}
-                      bind:checked={c.selected}
-                    />
-                  </label>
-                  <input
-                    aria-label={t('Session name') + ' ' + c.key}
-                    disabled={!c.selected}
-                    maxlength="80"
-                    bind:value={c.name}
+            </label>{/if}
+          {#if scope === 'selected'}<div class="list">
+              {#each available as s (s.id)}<label>
+                  {s.name} · {s.count}
+                  {s.archivedAt ? t('Archived') : ''}<input
+                    type="checkbox"
+                    value={s.id}
+                    bind:group={ids}
                   />
-                </td>
-                <td>
-                  <span>{c.event || t('Unknown event')}</span>
-                  <p>{c.count} {t('solves')}</p>
-                </td>
-                <td>
-                  <strong>
-                    {c.bestMs === null ? '—' : formatDuration(c.bestMs)}
-                  </strong>
-                  <p class="session-facts">
-                    {c.from ? date(c.from) + ' – ' + date(c.to) : '—'}
-                  </p>
-                </td>
-                <td>
-                  <p>
-                    {t('Valid')}: {c.count - c.invalid} · {t('Invalid')}: {c.invalid}
-                  </p>
-                  {#if c.errors.length}<details>
-                      <summary>
-                        {t('Error details')}
-                      </summary>{#each c.errors as reason, i (i)}<p
-                          class="warning"
-                        >
-                          {explain(reason)}
-                        </p>{/each}
-                    </details>{/if}
-                  {#if c.support === 'no'}<p>
-                      {t('Unsupported puzzle')}
-                    </p>{:else if c.support === 'unknown' && c.selected}<label>
-                      {t('Confirm 3×3')}<input
-                        type="checkbox"
-                        bind:checked={c.confirmed}
-                      />
-                    </label>{/if}
-                </td>
-              </tr>{/each}
-          </tbody>
-        </table>
-      </div>
-      <label>
-        {t('Destination session')}<select bind:value={targetId}>
-          <option value="">
-            {t('Keep source sessions')}
-          </option>{#each store.sessions.filter((s) => !s.archivedAt) as session (session.id)}<option
-              value={session.id}
-            >
-              {session.name}
-            </option>{/each}
-        </select>
-      </label>
-      {#if targetId}<p>
-          {t(
-            'Selected solves will join this session. Source session grouping will not be retained.',
-          )}
-        </p>{/if}
-      <div class="actions">
-        <button onclick={clear}>{t('Cancel')}</button>
-        <button
-          class="primary"
-          disabled={!selected.length ||
-            selected.some(
-              (c) =>
-                !c.name.trim() ||
-                c.invalid > 0 ||
-                (c.support === 'unknown' && !c.confirmed),
+                </label>{/each}
+            </div>{/if}
+          {#if format === 'json'}<label>
+              {t('Include settings')}<input
+                type="checkbox"
+                bind:checked={settings}
+              />
+            </label>{/if}
+          <p>
+            {t(
+              'JSON includes deleted records. CSV only includes visible solves.',
             )}
-          onclick={() =>
-            send({
-              action: 'map',
-              ...(targetId ? { targetId } : {}),
-              selection: selected.map(({ key, name, confirmed }) => ({
-                key,
-                name,
-                confirmed,
-              })),
-            })}
-        >
-          {t('Preview')}
-        </button>
+          </p>
+          <button
+            class="primary"
+            disabled={scope === 'selected' &&
+              !available.some((s) => ids.includes(s.id))}
+            onclick={() => download()}
+          >
+            <Download size={15} />{t('Create file')}
+          </button>
+        {:else if success}
+          <h3 role="status">{t('Import complete')}</h3>
+          <p>
+            {t('Sessions')}: {success.sessions} · {t('Solves')}: {success.solves}
+            · {t('Skipped')}: {success.skipped}
+          </p>
+          <p>
+            {t('Merged sessions')}: {success.merged} · {t('Duplicate solves')}: {success.duplicates}
+            · {t('Conflicting solves')}: {success.conflicts} · {t('Invalid')}: 0
+            · {t('Unsupported sessions')}: {success.unsupported}
+          </p>
+          <div class="actions">
+            <button onclick={() => openImported('timer')}>
+              {t('Open imported session')}
+            </button>
+            <button onclick={() => openImported('history')}>
+              {t('View history')}
+            </button>
+            <button onclick={() => openImported('stats')}>
+              {t('View statistics')}
+            </button>
+          </div>
+          <button onclick={clear}>{t('Choose another file')}</button>
+        {:else if report}
+          <h3>
+            {t('Preview')} · {report.format === 'CUBISION_JSON'
+              ? 'Cubision v' +
+                report.summary.version +
+                ' · ' +
+                report.summary.app
+              : sourceName}
+          </h3>
+          <p>
+            {t('Exported')}: {report.format !== 'CUBISION_JSON'
+              ? t('Not provided')
+              : date(report.summary.date)}
+          </p>
+          <div class="totals">
+            <span>{t('Sessions')}<b>{report.summary.sessions}</b></span><span>
+              {t('Solves')}<b>{report.summary.solves}</b>
+            </span><span>{t('Archived')}<b>{report.summary.archived}</b></span>
+            <span>
+              {t('Valid')}<b>{report.summary.solves}</b>
+            </span><span>
+              {t('Duplicates')}<b>{report.summary.duplicateSolves}</b>
+            </span><span>
+              {t('Conflicts')}<b>{report.summary.conflicts}</b>
+            </span>
+          </div>
+          <p>
+            {t('Invalid')}: 0 · {t('Unsupported sessions')}: {report.unsupported}
+          </p>
+          <button onclick={() => send({ action: 'choose' })}>
+            {t('Choose sessions')}
+          </button>
+          {#if report.summary.conflicts}<details>
+              <summary>
+                {t('Conflicts')} · {report.summary.conflicts}
+              </summary>{#each report.summary.examples as row, i (i)}<p>
+                  {row}
+                </p>{/each}
+            </details>{/if}
+          <label>
+            {t('Method')}<select
+              bind:value={mode}
+              onchange={() => {
+                replace = false;
+                applySettings = false;
+              }}
+            >
+              <option value="merge">{t('Merge · keep local')}</option><option
+                value="clone"
+              >
+                {t('Copy as new sessions')}
+              </option>{#if report.summary.replaceable}<option value="replace">
+                  {t('Replace all')}
+                </option>{/if}
+            </select>
+          </label>
+          {#if mode === 'merge'}
+            <p>
+              {t('New')}: {report.summary.addedSessions}
+              {t('Sessions')} · {report.summary.addedSolves}
+              {t('solves')}. {t(
+                'Local versions win. New solves join existing sessions with matching IDs.',
+              )}
+            </p>
+            {#if report.summary.hasSettings}<label>
+                {t('Import settings')}<input
+                  type="checkbox"
+                  bind:checked={applySettings}
+                />
+              </label>{/if}
+          {:else if mode === 'clone'}<p class="warning">
+              {t(
+                'New IDs will be assigned. Repeating this creates extra copies.',
+              )}
+            </p>
+          {:else}
+            <p class="warning">
+              {t('All local data and settings will be replaced.')}
+              {t('Sessions')}: {report.summary.oldSessions} · {t('Solves')}: {report
+                .summary.oldSolves}
+            </p>
+            <button onclick={() => download(true)}>
+              {t('Download current backup')}
+            </button>
+            <label>
+              {t('I agree to replace all local data')}<input
+                type="checkbox"
+                bind:checked={replace}
+              />
+            </label>
+          {/if}
+          <div class="actions">
+            <button onclick={clear}>{t('Cancel')}</button>
+            <button
+              class="primary"
+              disabled={mode === 'replace' && !replace}
+              onclick={() =>
+                send({
+                  action: 'commit',
+                  decision: {
+                    mode,
+                    applySettings,
+                    confirmed: mode !== 'replace' || replace,
+                  },
+                })}
+            >
+              {t('Confirm import')}
+            </button>
+          </div>
+        {:else if choices.length}
+          <h3>{t('Choose sessions')}</h3>
+          <p>
+            {t('Sessions')}: {choices.length} · {t('Solves')}: {choices.reduce(
+              (n, c) => n + c.count,
+              0,
+            )} · {t('Valid')}: {choices.reduce(
+              (n, c) => n + c.count - c.invalid,
+              0,
+            )} · {t('Invalid')}: {choices.reduce((n, c) => n + c.invalid, 0)} · {t(
+              'Unsupported sessions',
+            )}: {choices.filter((c) => c.support === 'no').length}
+          </p>
+          <div class="actions">
+            <button onclick={() => chooseAll(true)}>
+              {t('Select compatible sessions')}
+            </button><button onclick={() => chooseAll(false)}>
+              {t('Deselect all')}
+            </button><button
+              disabled={!selected.some((c) => c.support === 'unknown')}
+              onclick={() => {
+                for (const c of selected)
+                  if (c.support === 'unknown') c.confirmed = true;
+              }}
+            >
+              {t('Confirm selected as 3×3')}
+            </button>
+          </div>
+          <p>{t('Check event and names. Only 3×3 is supported.')}</p>
+          <div class="session-table">
+            <table aria-label={t('Choose sessions')}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('Session name')}</th><th scope="col">
+                    {t('Event')} / {t('Solves')}
+                  </th><th scope="col">
+                    {t('Best Single')} / {t('Date range')}
+                  </th><th scope="col">{t('Import status')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each choices as c (c.key)}<tr>
+                    <td class="session-name">
+                      <label>
+                        {c.key}<input
+                          type="checkbox"
+                          disabled={c.support === 'no'}
+                          bind:checked={c.selected}
+                        />
+                      </label>
+                      <input
+                        aria-label={t('Session name') + ' ' + c.key}
+                        disabled={!c.selected}
+                        maxlength="80"
+                        bind:value={c.name}
+                      />
+                    </td>
+                    <td>
+                      <span>{c.event || t('Unknown event')}</span>
+                      <p>{c.count} {t('solves')}</p>
+                    </td>
+                    <td>
+                      <strong>
+                        {c.bestMs === null ? '—' : formatDuration(c.bestMs)}
+                      </strong>
+                      <p class="session-facts">
+                        {c.from ? date(c.from) + ' – ' + date(c.to) : '—'}
+                      </p>
+                    </td>
+                    <td>
+                      <p>
+                        {t('Valid')}: {c.count - c.invalid} · {t('Invalid')}: {c.invalid}
+                      </p>
+                      {#if c.errors.length}<details>
+                          <summary>
+                            {t('Error details')}
+                          </summary>{#each c.errors as reason, i (i)}<p
+                              class="warning"
+                            >
+                              {explain(reason)}
+                            </p>{/each}
+                        </details>{/if}
+                      {#if c.support === 'no'}<p>
+                          {t('Unsupported puzzle')}
+                        </p>{:else if c.support === 'unknown' && c.selected}<label>
+                          {t('Confirm 3×3')}<input
+                            type="checkbox"
+                            bind:checked={c.confirmed}
+                          />
+                        </label>{/if}
+                    </td>
+                  </tr>{/each}
+              </tbody>
+            </table>
+          </div>
+          <label>
+            {t('Destination session')}<select bind:value={targetId}>
+              <option value="">
+                {t('Keep source sessions')}
+              </option>{#each store.sessions.filter((s) => !s.archivedAt) as session (session.id)}<option
+                  value={session.id}
+                >
+                  {session.name}
+                </option>{/each}
+            </select>
+          </label>
+          {#if targetId}<p>
+              {t(
+                'Selected solves will join this session. Source session grouping will not be retained.',
+              )}
+            </p>{/if}
+          <div class="actions">
+            <button onclick={clear}>{t('Cancel')}</button>
+            <button
+              class="primary"
+              disabled={!selected.length ||
+                selected.some(
+                  (c) =>
+                    !c.name.trim() ||
+                    c.invalid > 0 ||
+                    (c.support === 'unknown' && !c.confirmed),
+                )}
+              onclick={() =>
+                send({
+                  action: 'map',
+                  ...(targetId ? { targetId } : {}),
+                  selection: selected.map(({ key, name, confirmed }) => ({
+                    key,
+                    name,
+                    confirmed,
+                  })),
+                })}
+            >
+              {t('Preview')}
+            </button>
+          </div>
+        {:else}
+          <h3>{t('Import data')}</h3>
+          <p>{t('Supported formats: JSON, CSV, TXT (csTimer)')} · 128 MiB</p>
+          <label
+            class={['picker', { dragging }]}
+            ondragover={(e) => {
+              e.preventDefault();
+              if (!working) dragging = true;
+            }}
+            ondragleave={() => (dragging = false)}
+            ondrop={(e) => {
+              e.preventDefault();
+              dragging = false;
+              if (working) return;
+              const files = e.dataTransfer?.files;
+              if (files?.length === 1) openFile(files[0]!);
+              else error = t('Choose one file at a time.');
+            }}
+          >
+            <Upload size={24} />{t('Drop a file or click to choose')}<input
+              type="file"
+              accept=".json,.txt,.csv,.JSON,.TXT,.CSV,application/json,text/plain,text/csv,application/octet-stream"
+              onchange={(e) => {
+                const f = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (f) openFile(f);
+              }}
+            />
+          </label>
+        {/if}
       </div>
-    {:else}
-      <h3>{t('Import data')}</h3>
-      <p>{t('Supported formats: JSON, CSV, TXT (csTimer)')} · 128 MiB</p>
-      <label
-        class={['picker', { dragging }]}
-        ondragover={(e) => {
-          e.preventDefault();
-          if (!working) dragging = true;
-        }}
-        ondragleave={() => (dragging = false)}
-        ondrop={(e) => {
-          e.preventDefault();
-          dragging = false;
-          if (working) return;
-          const files = e.dataTransfer?.files;
-          if (files?.length === 1) openFile(files[0]!);
-          else error = t('Choose one file at a time.');
-        }}
-      >
-        <Upload size={24} />{t('Drop a file or click to choose')}<input
-          type="file"
-          accept=".json,.txt,.csv,.JSON,.TXT,.CSV,application/json,text/plain,text/csv,application/octet-stream"
-          onchange={(e) => {
-            const f = e.currentTarget.files?.[0];
-            e.currentTarget.value = '';
-            if (f) openFile(f);
-          }}
-        />
-      </label>
-    {/if}
+    {/key}
   </fieldset>
 </div>
 
@@ -733,6 +752,9 @@
   }
   fieldset {
     min-width: 0;
+  }
+  .tab-panel {
+    animation: panel-enter 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .sections,
   .actions,

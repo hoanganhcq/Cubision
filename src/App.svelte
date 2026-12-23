@@ -32,6 +32,7 @@
   import Brand from './ui/Brand.svelte';
   import Settings from './ui/Settings.svelte';
   import { revealTheme, stopThemeTransition } from './ui/theme-transition';
+  import { keepScreenAwake } from './adapters/wake-lock';
   import { editPenalty } from './features/solves/practice-solve';
   import type { TimerSnapshot } from './core/timer/timer-engine';
   import { onMount } from 'svelte';
@@ -245,6 +246,10 @@
   $effect(() => {
     if (snapshot.state !== 'IDLE' && snapshot.state !== 'STOPPED')
       stopThemeTransition();
+  });
+  $effect(() => {
+    if (!options.keepAwake) return;
+    return keepScreenAwake();
   });
   const solves = $derived(store.solves);
   let stoppedId: string | null = null;

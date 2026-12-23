@@ -230,13 +230,24 @@ input:disabled {
   gap: 10px;
 }
 .brand {
-  gap: 9px;
+  gap: 8px;
 }
-.brand svg {
-  width: 112px;
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
 }
-.brand img {
-  width: 31px;
+.brand-wordmark {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  color: var(--foreground);
+  user-select: none;
+  white-space: nowrap;
+}
+.brand-dot {
+  color: var(--accent);
 }
 .main-nav {
   align-self: stretch;
@@ -263,6 +274,7 @@ input:disabled {
   height: 3px;
   background: var(--accent);
   border-radius: 4px;
+  animation: nav-indicator 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .header-actions {
   justify-self: end;
@@ -284,25 +296,13 @@ input:disabled {
   z-index: 100;
   background: var(--background);
 }
-.settings:has(.data-panel) {
-  width: min(820px, 96vw);
-}
-.settings:has(.data-panel) .settings-content {
-  height: min(600px, 68dvh);
-}
-.settings:has(.data-panel) .options {
-  padding: 14px 18px;
-}
 @media (max-width: 520px) {
   .app-shell .header-actions button {
     width: 35px;
     min-width: 0;
   }
-  .app-shell:has(.offline-state) .brand svg {
-    width: 74px;
-  }
-  .app-shell .settings:has(.data-panel) {
-    width: 100%;
+  .app-shell:has(.offline-state) .brand-wordmark {
+    font-size: 16px;
   }
 }
 .header-actions button {
@@ -332,7 +332,8 @@ input:disabled {
 }
 .session-select select {
   max-width: 26vw;
-  padding: 7px 8px;
+  min-height: 36px;
+  padding: 6px 10px;
   background: var(--surface);
   border-color: var(--border);
 }
@@ -341,6 +342,20 @@ input:disabled {
   font-size: 13px;
   font-weight: 550;
   min-height: 36px;
+}
+.toolbar-selectors .manage {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.toolbar-selectors .manage:not(:disabled):hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--wash);
 }
 .inspection-options {
   gap: 24px;
@@ -358,12 +373,17 @@ input:disabled {
   gap: var(--gap);
   height: calc(100dvh - 168px);
   min-height: 565px;
+  animation: panel-enter 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .panel {
   min-width: 0;
   border-radius: var(--radius);
   background: var(--surface);
+  border-top: 1px solid color-mix(in srgb, #fff 6%, transparent);
   padding: var(--pad);
+}
+.app-shell[data-theme='light'] .panel {
+  border-top-color: color-mix(in srgb, #000 5%, transparent);
 }
 .panel-heading {
   justify-content: space-between;
@@ -478,10 +498,36 @@ tbody tr:hover {
   background: var(--muted);
 }
 .history-panel tr.latest {
-  background: var(--wash);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .latest td:first-child {
   box-shadow: inset 3px 0 var(--accent);
+}
+.history-pager {
+  display: inline-flex;
+  align-self: center;
+  margin: 0 auto 10px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--control);
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.history-pager button {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 11px;
+  min-height: 26px;
+  border-radius: calc(var(--control) - 2px);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.history-pager button:not(:disabled):hover {
+  background: var(--surface);
+  color: var(--foreground);
+}
+.history-pager button:disabled {
+  opacity: 0.4;
 }
 .solve-time {
   color: var(--foreground);
@@ -522,6 +568,7 @@ sup {
 }
 .scramble-panel {
   background: none;
+  border-top: 0;
   padding: 8px 0 0;
   position: relative;
   min-height: clamp(118px, 18dvh, 196px);
@@ -563,6 +610,8 @@ sup {
   margin: auto;
 }
 .timer-stage {
+  --glow: var(--accent);
+  --glow-strength: 0.08;
   flex: 1;
   min-height: 210px;
   position: relative;
@@ -571,7 +620,29 @@ sup {
   align-items: center;
   justify-items: center;
 }
+.app-shell[data-theme='light'] .timer-stage {
+  --glow-strength: 0.06;
+}
+.timer-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: min(82cqw, 86cqh, 520px);
+  height: min(82cqw, 86cqh, 520px);
+  margin: auto;
+  border-radius: 50%;
+  background-color: var(--glow);
+  opacity: var(--glow-strength);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 70%);
+  pointer-events: none;
+  transition:
+    background-color var(--fast),
+    opacity var(--fast);
+}
 .timer-surface {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: grid;
@@ -618,6 +689,11 @@ sup {
   padding-right: 0.065em;
   transform: translateX(var(--shift));
   white-space: nowrap;
+  text-shadow: 0 0 28px color-mix(in srgb, var(--glow) 22%, transparent);
+  transition: none;
+}
+.app-shell[data-theme='light'] .timer-digits {
+  text-shadow: 0 0 24px color-mix(in srgb, var(--glow) 12%, transparent);
 }
 [data-font='sans'] .timer-digits {
   font-family: 'Geist Variable', sans-serif;
@@ -629,6 +705,31 @@ sup {
   color: var(--muted-foreground);
   align-self: start;
 }
+.timer-guide .keycap {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-inline: 2px;
+  font: 500 0.85em/1.35 var(--mono);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--surface) 75%, var(--muted));
+  border: 1px solid color-mix(in srgb, var(--border) 90%, var(--foreground) 10%);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  vertical-align: baseline;
+}
+.timer-stage[data-state='INSPECTING'] {
+  --glow: var(--gold);
+  --glow-strength: 0.1;
+}
+.app-shell[data-theme='light'] .timer-stage[data-state='INSPECTING'] {
+  --glow-strength: 0.07;
+}
+.timer-stage[data-state='RUNNING'] {
+  --glow-strength: 0.05;
+}
+.app-shell[data-theme='light'] .timer-stage[data-state='RUNNING'] {
+  --glow-strength: 0.04;
+}
 [data-state='INSPECTING'] .timer-digits {
   color: var(--accent);
 }
@@ -636,16 +737,40 @@ sup {
 [data-warning='8'] .timer-state {
   color: var(--gold);
 }
+.timer-stage[data-state='INSPECTING']:where([data-warning='12']) {
+  --glow: var(--red);
+  --glow-strength: 0.12;
+}
 [data-state='INSPECTING']:where([data-warning='12']) .timer-digits,
 [data-warning='12'] .timer-state,
 [data-penalty='DNF'] .timer-digits {
   color: var(--red);
 }
+[data-penalty='DNF'] {
+  --glow: var(--red);
+}
+[data-penalty='PLUS2'] {
+  --glow: var(--orange);
+}
 [data-penalty='PLUS2'] .timer-digits {
   color: var(--orange);
 }
+.timer-stage[data-state='HOLDING'] {
+  --glow: var(--red);
+  --glow-strength: 0.13;
+}
+.app-shell[data-theme='light'] .timer-stage[data-state='HOLDING'] {
+  --glow-strength: 0.08;
+}
 [data-state='HOLDING'] :is(.timer-digits, .timer-state, .timer-state svg) {
   color: var(--red);
+}
+.timer-stage[data-state='READY'] {
+  --glow: var(--green);
+  --glow-strength: 0.14;
+}
+.app-shell[data-theme='light'] .timer-stage[data-state='READY'] {
+  --glow-strength: 0.09;
 }
 [data-state='READY'] :is(.timer-digits, .timer-state, .timer-state svg) {
   color: var(--green);
@@ -833,6 +958,7 @@ sup {
 }
 .page {
   max-width: 1390px;
+  animation: panel-enter 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .page .panel {
   padding: 22px;
@@ -945,12 +1071,17 @@ sup {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--surface);
+  border-top: 1px solid color-mix(in srgb, #fff 6%, transparent);
   border-radius: var(--radius);
   padding: 8px;
+}
+.app-shell[data-theme='light'] .overview {
+  border-top-color: color-mix(in srgb, #000 5%, transparent);
 }
 .overview .panel {
   padding: 12px 16px;
   background: none;
+  border-top: 0;
 }
 .overview span {
   font-size: 13px;
@@ -987,17 +1118,65 @@ dialog::backdrop {
 dialog[open],
 .pb-toast,
 .notice {
-  animation: appear 170ms ease-out;
+  animation: appear 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+dialog[open]::backdrop {
+  animation: backdrop-fade 220ms ease-out;
 }
 @keyframes appear {
   from {
     opacity: 0;
-    translate: 0 5px;
+    translate: 0 14px;
+    scale: 0.95;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.99;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes settings-slide {
+  from {
+    opacity: 0;
+    translate: 14px 0;
   }
   to {
     opacity: 1;
     translate: 0 0;
   }
+}
+@keyframes nav-indicator {
+  from {
+    opacity: 0.3;
+    scale: 0.25 1;
+  }
+  to {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+.settings-section-body {
+  animation: settings-slide 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 dialog h2 {
   font-weight: 620;
@@ -1099,10 +1278,19 @@ dialog h2 {
   color: var(--muted-foreground);
   padding: 11px;
   margin-bottom: 3px;
+  transition:
+    background-color var(--fast),
+    color var(--fast),
+    translate 140ms ease;
+}
+.settings nav button:not(:disabled):not([aria-pressed='true']):hover {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  color: var(--foreground);
 }
 .settings nav button[aria-pressed='true'] {
   background: var(--wash);
   color: var(--accent);
+  translate: 3px 0;
 }
 .options {
   padding: 12px 24px;
@@ -1332,11 +1520,12 @@ kbd {
   .brand {
     gap: 6px;
   }
-  .brand img {
+  .brand-mark {
     width: 26px;
+    height: 26px;
   }
-  .brand svg {
-    width: 92px;
+  .brand-wordmark {
+    font-size: 18px;
   }
   .header-actions {
     gap: 0;
@@ -1529,11 +1718,12 @@ kbd {
   .app-header {
     height: 46px;
   }
-  .brand svg {
-    width: 86px;
-  }
-  .brand img {
+  .brand-mark {
     width: 24px;
+    height: 24px;
+  }
+  .brand-wordmark {
+    font-size: 17px;
   }
   .main-nav {
     position: static;
@@ -1648,6 +1838,196 @@ kbd {
   }
   to {
     clip-path: circle(var(--reveal-radius) at var(--reveal-origin));
+  }
+}
+@supports (appearance: base-select) {
+  .app-shell select,
+  .app-shell select::picker(select) {
+    appearance: base-select;
+  }
+  .app-shell select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition:
+      border-color var(--fast),
+      background-color var(--fast),
+      color var(--fast);
+  }
+  .app-shell select:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+  .app-shell select::picker-icon {
+    color: var(--muted-foreground);
+    margin-left: auto;
+    transition:
+      rotate 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      color var(--fast);
+  }
+  .app-shell select:open::picker-icon {
+    rotate: 180deg;
+    color: var(--accent);
+  }
+  .app-shell select::picker(select) {
+    background: var(--surface);
+    color: var(--foreground);
+    border: 1px solid
+      color-mix(in srgb, var(--border) 88%, var(--foreground) 12%);
+    border-radius: 12px;
+    padding: 5px;
+    margin-top: 6px;
+    min-width: anchor-size(width);
+    box-shadow: var(--shadow);
+    transform-origin: top center;
+    opacity: 0;
+    translate: 0 -10px;
+    scale: 0.96;
+    transition:
+      opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      translate 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      scale 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      display 220ms allow-discrete,
+      overlay 220ms allow-discrete;
+  }
+  .app-shell select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  @starting-style {
+    .app-shell select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -10px;
+      scale: 0.96;
+    }
+  }
+  .app-shell select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 500;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .app-shell select option + option {
+    margin-top: 2px;
+  }
+  .app-shell select option:hover,
+  .app-shell select option:focus-visible {
+    background: var(--muted);
+    color: var(--foreground);
+    outline: none;
+  }
+  .app-shell select option:checked {
+    background: var(--wash);
+    color: var(--accent);
+  }
+  .app-shell select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent);
+    font-size: 12px;
+  }
+}
+@supports (appearance: base-select) {
+  .app-shell select,
+  .app-shell select::picker(select) {
+    appearance: base-select;
+  }
+  .app-shell select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition:
+      border-color var(--fast),
+      background-color var(--fast),
+      color var(--fast);
+  }
+  .app-shell select:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+  .app-shell select::picker-icon {
+    color: var(--muted-foreground);
+    margin-left: auto;
+    transition:
+      rotate 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      color var(--fast);
+  }
+  .app-shell select:open::picker-icon {
+    rotate: 180deg;
+    color: var(--accent);
+  }
+  .app-shell select::picker(select) {
+    background: var(--surface);
+    color: var(--foreground);
+    border: 1px solid
+      color-mix(in srgb, var(--border) 88%, var(--foreground) 12%);
+    border-radius: 12px;
+    padding: 5px;
+    margin-top: 6px;
+    min-width: anchor-size(width);
+    box-shadow: var(--shadow);
+    transform-origin: top center;
+    opacity: 0;
+    translate: 0 -10px;
+    scale: 0.96;
+    transition:
+      opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      translate 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      scale 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      display 220ms allow-discrete,
+      overlay 220ms allow-discrete;
+  }
+  .app-shell select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  @starting-style {
+    .app-shell select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -10px;
+      scale: 0.96;
+    }
+  }
+  .app-shell select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 500;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .app-shell select option + option {
+    margin-top: 2px;
+  }
+  .app-shell select option:hover,
+  .app-shell select option:focus-visible {
+    background: var(--muted);
+    color: var(--foreground);
+    outline: none;
+  }
+  .app-shell select option:checked {
+    background: var(--wash);
+    color: var(--accent);
+  }
+  .app-shell select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent);
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

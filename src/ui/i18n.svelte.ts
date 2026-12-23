@@ -148,6 +148,9 @@ const vi = {
   'Show hints': 'Hiện hướng dẫn',
   'PB notifications': 'Thông báo PB',
   'Reduce motion': 'Giảm chuyển động',
+  'Keep screen awake': 'Giữ màn hình luôn bật',
+  'Screen Wake Lock is not supported in this browser.':
+    'Trình duyệt này không hỗ trợ giữ màn hình luôn bật.',
   'Hold duration': 'Thời gian giữ',
   Precision: 'Độ chính xác',
   'Timer scale': 'Cỡ đồng hồ',

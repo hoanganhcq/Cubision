@@ -17,8 +17,9 @@
     "allowJs": true,
     "checkJs": true,
     "skipLibCheck": true,
-    "baseUrl": ".",
-    "paths": { "$lib/*": ["src/*"] }
+    "paths": {
+      "$lib/*": ["./src/*"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.svelte"]
 }

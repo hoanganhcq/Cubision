@@ -99,6 +99,7 @@
         ? t('Press Space or tap to inspect')
         : t('Hold Space or touch to start'),
   );
+  const hintParts = $derived(hint.split('Space'));
   onMount(() => {
     controller = connectBrowserTimer(
       surface,
@@ -169,13 +170,13 @@
       {value}
     </span>
     <span class="timer-guide" id="timer-instruction">
-      {#if notice}<span class="pb-toast" role="status">{notice}</span>{:else}
-        {options.hints &&
-        snapshot.state !== 'READY' &&
-        snapshot.state !== 'HOLDING' &&
-        !snapshot.needsReview
-          ? hint
-          : ''}{/if}
+      {#if notice}<span class="pb-toast" role="status">
+          {notice}
+        </span>{:else if options.hints && snapshot.state !== 'READY' && snapshot.state !== 'HOLDING' && !snapshot.needsReview}{#if hintParts.length === 2}{hintParts[0]}<kbd
+            class="keycap"
+          >
+            Space
+          </kbd>{hintParts[1]}{:else}{hint}{/if}{/if}
     </span>
   </button>
   {#if elapsed != null}<Button

@@ -18,6 +18,7 @@ export interface Preferences {
   hints: boolean;
   pb: boolean;
   reduced: boolean;
+  keepAwake: boolean;
   inspectionEnabled: boolean;
   inspectionSoundEnabled: boolean;
   volume: number;
@@ -46,6 +47,7 @@ export const initial: Preferences = {
   hints: true,
   pb: true,
   reduced: false,
+  keepAwake: false,
   inspectionEnabled: false,
   inspectionSoundEnabled: false,
   volume: 70,

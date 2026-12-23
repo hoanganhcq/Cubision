@@ -16,6 +16,8 @@
   import { label } from '../core/statistics';
   import DataPanel from './DataPanel.svelte';
   import { revealTheme } from './theme-transition';
+  import { supportsWakeLock } from '../adapters/wake-lock';
+  const wakeLockSupported = supportsWakeLock();
   let {
     store,
     focus,
@@ -157,137 +159,155 @@
           </button>{/each}
       </nav>
       <div class="options">
-        {#if section === 'Data & backup'}
-          <DataPanel
-            {startExport}
-            onImported={(view) => {
-              dialog.close();
-              navigate(view);
-              focus();
-            }}
-            {store}
-            bind:working
-            bind:days={draft.reminderDays}
-            {syncDraft}
-          />
-        {:else if section === 'General'}
-          <label class="setting">
-            {t('Theme')}<select bind:value={draft.theme}>
-              <option value="dark">{t('Dark')}</option><option value="light">
-                {t('Light')}
-              </option><option value="system">{t('System')}</option>
-            </select>
-          </label>
-          <label class="setting">
-            {t('Language')}<select bind:value={draft.language}>
-              <option value="vi">Tiếng Việt</option><option value="en">
-                English
-              </option>
-            </select>
-          </label>
-          {@render toggle('hints', 'Show hints')}{@render toggle(
-            'pb',
-            'PB notifications',
-          )}{@render toggle('reduced', 'Reduce motion')}
-        {:else if section === 'Timer'}
-          <label class="setting">
-            {t('Hold duration')}<select bind:value={draft.holdDurationMs}>
-              {#each holds as n (n)}<option value={n}>{n} ms</option>{/each}
-            </select>
-          </label>
-          <label class="setting">
-            {t('Precision')}<select bind:value={draft.precision}>
-              <option value={2}>0.01s</option><option value={3}>0.001s</option>
-            </select>
-          </label>
-          <label class="setting">
-            {t('Timer scale')} · {draft.scale}%<input
-              type="range"
-              min="70"
-              max="125"
-              step="5"
-              bind:value={draft.scale}
-            />
-          </label>
-          <label class="setting">
-            {t('Timer font')}<select bind:value={draft.font}>
-              <option value="mono">Geist Mono</option><option value="sans">
-                Geist
-              </option>
-            </select>
-          </label>
-          <label class="setting">
-            {t('While solving')}<select bind:value={draft.mode}>
-              {#each ['full', 'tenths', 'seconds', 'hidden'] as mode, i (mode)}<option
-                  value={mode}
-                >
-                  {t(modes[i]!)}
-                </option>{/each}
-            </select>
-          </label>
-          {@render toggle('autoFocus', 'Auto Focus')}{@render toggle(
-            'quick',
-            'Quick actions',
-          )}
-        {:else if section === 'Inspection'}
-          {@render toggle('inspectionEnabled', 'Inspection')}{@render toggle(
-            'inspectionSoundEnabled',
-            'Sound at 8 / 12s',
-          )}
-          <label class="setting">
-            {t('Volume')} · {draft.volume}%<input
-              type="range"
-              min="0"
-              max="100"
-              bind:value={draft.volume}
-            />
-          </label>
-          {@render toggle('visual', 'Visual warnings')}{@render toggle(
-            'countdown',
-            'Countdown',
-          )}
-        {:else if section === 'Scramble'}
-          <label class="setting">
-            {t('Move size')} · {draft.scrambleSize}px<input
-              type="range"
-              min="16"
-              max="32"
-              bind:value={draft.scrambleSize}
-            />
-          </label>
-          {@render toggle('preview', 'Cube preview')}{@render toggle(
-            'focusScramble',
-            'Show scramble in Focus Mode',
-          )}
-        {:else if section === 'Statistics'}
-          <h3>{t('Below the timer')}</h3>
-          {#each metrics as n (n)}<label class="setting">
-              {label(n)}<input
-                type="checkbox"
-                value={n}
-                bind:group={draft.metrics}
+        {#key section}
+          <div class="settings-section-body">
+            {#if section === 'Data & backup'}
+              <DataPanel
+                {startExport}
+                onImported={(view) => {
+                  dialog.close();
+                  navigate(view);
+                  focus();
+                }}
+                {store}
+                bind:working
+                bind:days={draft.reminderDays}
+                {syncDraft}
               />
-            </label>{/each}
-          {@render toggle('pb', 'PB notifications')}
-        {:else if section === 'Appearance'}
-          <label class="setting">
-            {t('Accent')}<select bind:value={draft.accent}>
-              <option value="lavender">{t('Lavender')}</option><option
-                value="mint"
-              >
-                {t('Mint')}
-              </option><option value="blue">{t('Blue')}</option>
-            </select>
-          </label>
-          {@render toggle('compact', 'Compact layout')}{@render toggle(
-            'left',
-            'History panel',
-          )}{@render toggle('right', 'Right panel')}
-        {:else}
-          {#each shortcuts as [key, action] (key)}<div class="setting">
-              {action === 'Focus Mode' ? action : t(action)}<kbd>{key}</kbd>
-            </div>{/each}
-        {/if}
+            {:else if section === 'General'}
+              <label class="setting">
+                {t('Theme')}<select bind:value={draft.theme}>
+                  <option value="dark">{t('Dark')}</option><option
+                    value="light"
+                  >
+                    {t('Light')}
+                  </option><option value="system">{t('System')}</option>
+                </select>
+              </label>
+              <label class="setting">
+                {t('Language')}<select bind:value={draft.language}>
+                  <option value="vi">Tiếng Việt</option><option value="en">
+                    English
+                  </option>
+                </select>
+              </label>
+              {@render toggle('hints', 'Show hints')}{@render toggle(
+                'pb',
+                'PB notifications',
+              )}{@render toggle('reduced', 'Reduce motion')}
+              <label class="setting">
+                {t('Keep screen awake')}<input
+                  type="checkbox"
+                  disabled={!wakeLockSupported}
+                  title={wakeLockSupported
+                    ? undefined
+                    : t('Screen Wake Lock is not supported in this browser.')}
+                  bind:checked={draft.keepAwake}
+                />
+              </label>
+            {:else if section === 'Timer'}
+              <label class="setting">
+                {t('Hold duration')}<select bind:value={draft.holdDurationMs}>
+                  {#each holds as n (n)}<option value={n}>{n} ms</option>{/each}
+                </select>
+              </label>
+              <label class="setting">
+                {t('Precision')}<select bind:value={draft.precision}>
+                  <option value={2}>0.01s</option><option value={3}>
+                    0.001s
+                  </option>
+                </select>
+              </label>
+              <label class="setting">
+                {t('Timer scale')} · {draft.scale}%<input
+                  type="range"
+                  min="70"
+                  max="125"
+                  step="5"
+                  bind:value={draft.scale}
+                />
+              </label>
+              <label class="setting">
+                {t('Timer font')}<select bind:value={draft.font}>
+                  <option value="mono">Geist Mono</option><option value="sans">
+                    Geist
+                  </option>
+                </select>
+              </label>
+              <label class="setting">
+                {t('While solving')}<select bind:value={draft.mode}>
+                  {#each ['full', 'tenths', 'seconds', 'hidden'] as mode, i (mode)}<option
+                      value={mode}
+                    >
+                      {t(modes[i]!)}
+                    </option>{/each}
+                </select>
+              </label>
+              {@render toggle('autoFocus', 'Auto Focus')}{@render toggle(
+                'quick',
+                'Quick actions',
+              )}
+            {:else if section === 'Inspection'}
+              {@render toggle(
+                'inspectionEnabled',
+                'Inspection',
+              )}{@render toggle('inspectionSoundEnabled', 'Sound at 8 / 12s')}
+              <label class="setting">
+                {t('Volume')} · {draft.volume}%<input
+                  type="range"
+                  min="0"
+                  max="100"
+                  bind:value={draft.volume}
+                />
+              </label>
+              {@render toggle('visual', 'Visual warnings')}{@render toggle(
+                'countdown',
+                'Countdown',
+              )}
+            {:else if section === 'Scramble'}
+              <label class="setting">
+                {t('Move size')} · {draft.scrambleSize}px<input
+                  type="range"
+                  min="16"
+                  max="32"
+                  bind:value={draft.scrambleSize}
+                />
+              </label>
+              {@render toggle('preview', 'Cube preview')}{@render toggle(
+                'focusScramble',
+                'Show scramble in Focus Mode',
+              )}
+            {:else if section === 'Statistics'}
+              <h3>{t('Below the timer')}</h3>
+              {#each metrics as n (n)}<label class="setting">
+                  {label(n)}<input
+                    type="checkbox"
+                    value={n}
+                    bind:group={draft.metrics}
+                  />
+                </label>{/each}
+              {@render toggle('pb', 'PB notifications')}
+            {:else if section === 'Appearance'}
+              <label class="setting">
+                {t('Accent')}<select bind:value={draft.accent}>
+                  <option value="lavender">{t('Lavender')}</option><option
+                    value="mint"
+                  >
+                    {t('Mint')}
+                  </option><option value="blue">{t('Blue')}</option>
+                </select>
+              </label>
+              {@render toggle('compact', 'Compact layout')}{@render toggle(
+                'left',
+                'History panel',
+              )}{@render toggle('right', 'Right panel')}
+            {:else}
+              {#each shortcuts as [key, action] (key)}<div class="setting">
+                  {action === 'Focus Mode' ? action : t(action)}<kbd>{key}</kbd>
+                </div>{/each}
+            {/if}
+          </div>
+        {/key}
       </div>
     </div>
     <footer>
