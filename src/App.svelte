@@ -32,6 +32,7 @@
   import Brand from './ui/Brand.svelte';
   import Settings from './ui/Settings.svelte';
   import { revealTheme, stopThemeTransition } from './ui/theme-transition';
+  import { spotlight } from './ui/spotlight';
   import { keepScreenAwake } from './adapters/wake-lock';
   import { editPenalty } from './features/solves/practice-solve';
   import type { TimerSnapshot } from './core/timer/timer-engine';
@@ -346,6 +347,7 @@
       reduce: options.reduced,
       focused: manualFocus,
       auto,
+      inspecting: snapshot.inspectingMs != null,
       'no-history': !options.left,
       'no-stats': !options.right,
       'no-scramble': manualFocus && !options.focusScramble,
@@ -656,9 +658,12 @@
               </Button>
             </div>
           </div>
-          {#if view.current}<p class="algorithm" data-testid="scramble">
-              {view.current}
-            </p>
+          {#if view.current}{#key view.current}<p
+                class="algorithm scramble-enter"
+                data-testid="scramble"
+              >
+                {view.current}
+              </p>{/key}
           {:else if view.status === 'error'}<p role="alert">
               {t('Unable to generate scramble.')}
               <Button
@@ -746,7 +751,10 @@
         <section class="metrics-panel" aria-label={t('Session statistics')}>
           {#each options.metrics.map( (n) => store.stats.metric(n) ) as series (series.n)}
             <button
-              class="metric"
+              class={[
+                'metric',
+                { 'pb-fresh': !active && store.pbWins.includes(series.n) },
+              ]}
               disabled={active || series.current === undefined}
               onclick={() => show(series.at(solves, solves.length - 1)!)}
             >
@@ -798,14 +806,18 @@
           </dialog>{/if}
         <section class="pb-panel panel">
           <h2>{t('Session statistics')}</h2>
-          <table>
+          <table {@attach spotlight}>
             <thead>
               <tr><th></th><th>{t('Current')}</th><th>{t('Best')}</th></tr>
             </thead>
             <tbody>
               {#each store.stats.series as s (s.n)}
-                <tr>
-                  <th>{label(s.n)}</th><td>
+                <tr
+                  class={{
+                    'pb-fresh': !active && store.pbWins.includes(s.n),
+                  }}
+                >
+                  <th><span class="pb-label">{label(s.n)}</span></th><td>
                     <button
                       disabled={active || s.current === undefined}
                       onclick={() => show(s.at(solves, solves.length - 1)!)}

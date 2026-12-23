@@ -12,7 +12,10 @@ import type { Solve } from './solves/practice-solve';
 export class Practice {
   stats = $state.raw(new Statistics());
   notice = $state('');
+  pbWins = $state.raw<readonly number[]>([]);
+  freshSolveId = $state('');
   private noticeTimer?: ReturnType<typeof setTimeout>;
+  private freshTimer?: ReturnType<typeof setTimeout>;
   readSolve(id: string) {
     return this.repo.solves.getById(id);
   }
@@ -94,6 +97,8 @@ export class Practice {
     this.sessions = counts;
     this.stats = new Statistics(solves);
     this.notice = '';
+    this.pbWins = [];
+    this.freshSolveId = '';
     this.solves = solves;
     this.prefs = prefs;
   }
@@ -166,27 +171,44 @@ export class Practice {
         this.stats = Object.assign(new Statistics(), this.stats);
       } else this.stats = new Statistics(list);
       this.notice = '';
+      this.pbWins = [];
+      if (action === 'create' || action === 'undo') {
+        this.freshSolveId = row.id;
+        clearTimeout(this.freshTimer);
+        this.freshTimer = setTimeout(() => {
+          if (this.freshSolveId === row.id) this.freshSolveId = '';
+        }, 900);
+      }
       if (action === 'create') {
+        const wonSizes: number[] = [];
         const wins = this.stats.series.flatMap((s, i) => {
           const pb = s.best,
             prev = old[i];
-          return pb &&
+          if (
+            pb &&
             pb.end.id === row.id &&
             (prev === undefined || pb.ms < prev)
-            ? [
-                label(s.n) +
-                  ' ' +
-                  formatDuration(pb.ms) +
-                  (prev === undefined
-                    ? ''
-                    : ' (−' + formatDuration(prev - pb.ms) + ')'),
-              ]
-            : [];
+          ) {
+            wonSizes.push(s.n);
+            return [
+              label(s.n) +
+                ' ' +
+                formatDuration(pb.ms) +
+                (prev === undefined
+                  ? ''
+                  : ' (−' + formatDuration(prev - pb.ms) + ')'),
+            ];
+          }
+          return [];
         });
         if (this.options.pb && wins.length) {
           this.notice = t('Session PB') + ' · ' + wins.join(' · ');
+          this.pbWins = wonSizes;
           clearTimeout(this.noticeTimer);
-          this.noticeTimer = setTimeout(() => (this.notice = ''), 4000);
+          this.noticeTimer = setTimeout(() => {
+            this.notice = '';
+            this.pbWins = [];
+          }, 4000);
         }
       }
       this.solves = list;
@@ -214,6 +236,7 @@ export class Practice {
   destroy() {
     clearTimeout(this.timeout);
     clearTimeout(this.noticeTimer);
+    clearTimeout(this.freshTimer);
     this.channel?.close();
     this.repo.close();
   }

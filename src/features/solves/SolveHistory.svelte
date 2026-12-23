@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, locale } from '../../ui/i18n.svelte';
-  import { Plus, Timer, TriangleAlert } from '@lucide/svelte';
+  import { spotlight } from '../../ui/spotlight';
+  import { Plus, Timer, Trash2, TriangleAlert } from '@lucide/svelte';
   import type { Penalty } from '../../core/timer/inspection';
   import { formatDuration } from '../../core/timer/format-duration';
   import {
@@ -79,6 +80,15 @@
     }
   }
 
+  function quickPenalty(solve: Solve, p: 'PLUS2' | 'DNF') {
+    if (active) return;
+    const next = solve.penalty === p ? 'NONE' : p;
+    if (solve.penaltyReason === 'INSPECTION') {
+      open(solve, false, next);
+      return;
+    }
+    void store.save({ ...solve, ...editPenalty(solve, next) }, 'edit');
+  }
   let choice = $state<Penalty>('NONE');
   export function enter() {
     choice = 'NONE';
@@ -155,14 +165,14 @@
       {t('No matching solves')}
     </p>{:else}
     <div class="history-table-wrap">
-      <table>
+      <table {@attach spotlight}>
         <thead>
           <tr>
             <th>#</th><th>{t('Time')}</th><th>Ao5</th><th>
               Ao12
             </th>{#if full}<th>{t('Date and time')}</th><th>
                 {t('Comment')}
-              </th>{/if}
+              </th>{/if}<th class="row-actions-head" aria-hidden="true"></th>
           </tr>
         </thead>
         <tbody>
@@ -172,9 +182,16 @@
             .map( (solve) => ({ solve, index: store.stats.index.get(solve.id) ?? 0 }) ) as { solve, index } (solve.id)}
             <tr
               data-testid="solve-row"
-              class={{ latest: index === solves.length - 1 }}
+              class={{
+                latest: index === solves.length - 1,
+                'just-added': solve.id === store.freshSolveId,
+                'pb-fresh':
+                  index === solves.length - 1 &&
+                  !active &&
+                  store.pbWins.includes(1),
+              }}
             >
-              <td>{index + 1}</td>
+              <td><span class="row-index">{index + 1}</span></td>
               <td>
                 <button
                   disabled={active}
@@ -210,6 +227,41 @@
               {#if full}<td>
                   {new Date(solve.solvedAt).toLocaleString(locale.language)}
                 </td><td>{solve.comment}</td>{/if}
+              {#if solve.sessionId === store.current?.id}<td
+                  class="row-actions-cell"
+                >
+                  <div class="row-actions" role="group">
+                    <button
+                      type="button"
+                      disabled={active}
+                      aria-pressed={solve.penalty === 'PLUS2'}
+                      title="+2"
+                      onclick={() => quickPenalty(solve, 'PLUS2')}
+                    >
+                      +2
+                    </button>
+                    <button
+                      type="button"
+                      disabled={active}
+                      aria-pressed={solve.penalty === 'DNF'}
+                      title="DNF"
+                      onclick={() => quickPenalty(solve, 'DNF')}
+                    >
+                      DNF
+                    </button>
+                    <button
+                      type="button"
+                      class="row-delete"
+                      disabled={active}
+                      title={t('Delete solve')}
+                      aria-label={t('Delete solve')}
+                      onclick={() =>
+                        void store.save(solve, 'delete').then(focus)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </td>{/if}
             </tr>{/each}
         </tbody>
       </table>
