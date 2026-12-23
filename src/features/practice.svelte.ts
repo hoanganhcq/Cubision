@@ -1,7 +1,7 @@
 import { t } from '../ui/i18n.svelte';
 import { Series, Statistics, label, type RecordPB } from '../core/statistics';
 import { formatDuration } from '../core/timer/format-duration';
-import { repositories } from '../data/repositories';
+import { repositories, UnavailableSession } from '../data/repositories';
 import {
   initial,
   type Preferences,
@@ -40,6 +40,21 @@ export class Practice {
   private timeout?: ReturnType<typeof setTimeout>;
   private retryJob: (() => Promise<void>) | undefined;
   constructor(private repo = repositories()) {}
+  private channel?: BroadcastChannel;
+  remoteChange = $state(false);
+  recover = $state<(() => Promise<void>) | undefined>();
+  watchChanges() {
+    if (typeof BroadcastChannel === 'undefined') return;
+    this.channel = new BroadcastChannel(
+      'cubision:committed:' + this.databaseName,
+    );
+    this.channel.onmessage = () => {
+      this.remoteChange = true;
+    };
+  }
+  notifyCommit() {
+    this.channel?.postMessage('changed');
+  }
   get databaseName() {
     return this.repo.databaseName;
   }
@@ -87,6 +102,7 @@ export class Practice {
     return this.run(async () => {
       if (!committed) {
         await job(this.repo);
+        this.notifyCommit();
         committed = true;
       }
       await this.load();
@@ -95,6 +111,7 @@ export class Practice {
   preferences(patch: Partial<Preferences>, reset = false) {
     return this.run(async () => {
       const saved = await this.repo.settings.update(patch, reset);
+      this.notifyCommit();
       this.prefs = {
         ...saved,
         activeSessionId: this.prefs?.activeSessionId ?? saved.activeSessionId,
@@ -107,7 +124,28 @@ export class Practice {
     after?: () => void,
   ) {
     return this.run(async () => {
-      const row = await this.repo.solves.write(input, action);
+      let row: Solve;
+      try {
+        row = await this.repo.solves.write(input, action);
+      } catch (error) {
+        if (error instanceof UnavailableSession) {
+          this.recover = () => {
+            let replacement: Solve | undefined;
+            return this.run(async () => {
+              const prefs = await this.repo.sessions.initialize();
+              replacement ??= { ...input, sessionId: prefs.activeSessionId };
+              await this.repo.solves.create(replacement);
+              this.notifyCommit();
+              await this.load();
+              this.recover = undefined;
+              after?.();
+            });
+          };
+        }
+        throw error;
+      }
+      this.recover = undefined;
+      this.notifyCommit();
       const list = this.solves.filter((s) => s.id !== row.id);
       if (!row.deletedAt) list.push(row);
       if (
@@ -176,6 +214,7 @@ export class Practice {
   destroy() {
     clearTimeout(this.timeout);
     clearTimeout(this.noticeTimer);
+    this.channel?.close();
     this.repo.close();
   }
 }

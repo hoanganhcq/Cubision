@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [SRS](../requirements/SRS.md), [Test Plan](TEST_PLAN.md), [Data Model](../architecture/DATA_MODEL.md), [RTM](../management/REQUIREMENTS_TRACEABILITY.md) |
 
+## TASK 05C.1 — Universal Import (2026-12-23)
+
+[Universal unit/integration](../../tests/unit/universal-import.test.ts): TXT/JSON, BOM, MIME rỗng/octet-stream, phiên không liên tục/rỗng/thiếu metadata, raw 2011002 ms, PLUS2/DNF/splits, ties, lặp và nối 100 lượt; CSV comma/semicolon, reorder/optional columns, quote/newline/tiếng Việt, ID và timestamps, formula marker, legacy ambiguity, validation và statistics. [E2E](../../tests/e2e/universal-import.spec.ts): picker và drop TXT, xác nhận event hàng loạt, map phiên đích, persistence, không trùng, CSV vào context độc lập; cùng ca chạy production offline với PREVIEW_BUILD=1.
+
 ## TASK 05C — 2026-12-23
 
 M13: [unit/integration](../../tests/unit/backup.test.ts) và [E2E](../../tests/e2e/backup.spec.ts) kiểm round-trip, thống kê, trùng/xung đột, clone, replace, quota/rollback, CSV và csTimer. M15: chạy Playwright với PREVIEW_BUILD=1 sau build; [offline](../../tests/e2e/production.spec.ts) mở Dashboard lần đầu khi mất mạng, 10 lượt, đổi phiên, xuất/nhập và reload. [Update](../../tests/e2e/update.spec.ts) dùng bản trước tại playwright-report/release-a và bản mới tại dist; thiếu bản trước thì skip. Benchmark riêng: BACKUP_BENCH=1, Playwright desktop trên dev, DB thử UUID.

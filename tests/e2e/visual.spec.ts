@@ -33,6 +33,8 @@ test('visual verification of timer, pages and settings', async ({
   }
   if (isMobile) {
     await size(360, 800);
+    await size(375, 812);
+    await size(430, 932);
     await size(412, 915);
     await size(768, 1024);
     await size(844, 390);
@@ -60,6 +62,9 @@ test('visual verification of timer, pages and settings', async ({
     return;
   }
   for (const [w, h] of [
+    [1280, 720],
+    [1440, 900],
+    [1024, 768],
     [1366, 768],
     [1536, 864],
     [1920, 1080],

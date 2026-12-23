@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Test Plan](../testing/TEST_PLAN.md) |
 
+## TASK 05C.1 — Universal Import (2026-12-23)
+
+Dữ liệu và sao lưu → Nhập dữ liệu: một vùng kéo-thả/chọn JSON, CSV, TXT; tên/kích thước/nguồn sau nhận diện. Danh sách phiên có tên sửa được, event, số lượt, Single tốt nhất, khoảng ngày, chi tiết lỗi; chọn tất cả/bỏ chọn/xác nhận 3×3 hàng loạt. Có thể giữ nhóm phiên nguồn hoặc chọn một phiên đích. Sau commit hiển thị số tạo/hợp nhất/lượt/trùng/xung đột, mở phiên, lịch sử hoặc thống kê. Preview không ghi DB; dữ liệu cũ không phát thông báo PB.
+
 ## TASK 05C — 2026-12-23
 
 Cài đặt → Dữ liệu và sao lưu: Tổng quan (dung lượng, lưu bền, cài ứng dụng, nhắc tắt/7/30 ngày), Xuất (JSON/CSV), Nhập (Cubision/csTimer). Tạo tệp không đồng nghĩa đã lưu thành công trên thiết bị. Xem trước trước khi xác nhận; mặc định giữ bản hiện có. Thay toàn bộ phải tích xác nhận riêng, có nút tải bản hiện tại trước. Trạng thái mạng/cache tách khỏi lỗi ghi. Không nhắc giữa lượt; cập nhật ngay hoặc để sau.
@@ -139,6 +143,7 @@ Chưa đo contrast render thực tế. Text trên accent button dùng màu đã 
 - Body16px, nhãn14px, heading20/24/32px; timer clamp khoảng64…144px tùy viewport. Cho zoom, không disable pinch.
 - Spacing base4px; mức4/8/12/16/24/32/48. Control min-height44px; radius8px button,12px panel; border rõ trong focus/high-contrast.
 - Transition120…180ms cho panel,0ms trên số timer; không animation width/height timer. reduced-motion tắt celebratory motion; New PB có text/icon, không confetti bắt buộc.
+- Đổi sáng/tối: giao diện mới lan tròn từ tâm nút chuyển hoặc nút lưu trong 520ms ở cả hai chiều. Đổi ngay nếu bật giảm chuyển động hoặc thiếu View Transitions; dừng hiệu ứng khi bắt đầu chuẩn bị lượt giải.
 
 ### Component Inventory và data ownership
 

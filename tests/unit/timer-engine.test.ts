@@ -29,6 +29,17 @@ describe('TimerEngine — pure Node / injected monotonic clock', () => {
     expect(state().state).toBe('RUNNING');
   }
 
+  it('measures 1000 consecutive solves without rendering frames', () => {
+    for (let i = 0; i < 1000; i++) {
+      const begin = nowMs + 1000;
+      start(begin);
+      nowMs += i % 2 ? 61000.25 : 3600001.75;
+      engine.dispatch(down);
+      expect(state().result?.durationMs).toBe(nowMs - begin);
+      engine.dispatch(up);
+    }
+  });
+
   it('starts IDLE without a fabricated result', () => {
     expect(state()).toEqual({
       state: 'IDLE',
@@ -79,14 +90,14 @@ describe('TimerEngine — pure Node / injected monotonic clock', () => {
     },
   );
 
-  it('freezes raw floor(stop-start) and a stable result exactly once (TC-001/002)', () => {
+  it('freezes raw stop-start and a stable result exactly once (TC-001/002)', () => {
     start(1000.2);
     nowMs = 13_345.9;
     engine.dispatch(down);
     const result = state().result;
     expect(result).toEqual({
       id: 'attempt-1',
-      durationMs: 12_345,
+      durationMs: nowMs - 1000.2,
       source: 'KEYBOARD',
       clockSource: 'DISPATCH',
       interrupted: false,
@@ -140,7 +151,7 @@ describe('TimerEngine — pure Node / injected monotonic clock', () => {
     expect(state().durationMs).toBe(3999);
     nowMs = 22_345.9;
     engine.dispatch(down);
-    expect(state().result?.durationMs).toBe(21_345);
+    expect(state().result?.durationMs).toBe(nowMs - 1000.2);
   });
 
   it('supports consecutive solves without stop-up rearming', () => {

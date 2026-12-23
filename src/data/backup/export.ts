@@ -1,3 +1,4 @@
+import { CSV_ENCODING, formula } from './csv';
 import { initial, type Database } from '../database';
 import { formatDuration } from '../../core/timer/format-duration';
 import { MAX_BYTES, validate, type Backup, type Snapshot } from './schema';
@@ -69,16 +70,15 @@ export function jsonFile(b: Backup) {
 }
 function escapeCell(value: string | number) {
   if (typeof value === 'number') return String(value);
-  const safe = /^[\s\p{Cc}]*[=+@\-＝＋＠－]|^[\t\r\n]/u.test(value)
-    ? "'" + value
-    : value;
+  const safe =
+    formula.test(value) || value.startsWith("'") ? "'" + value : value;
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 export function csvFile(data: Snapshot) {
   const names = new Map(data.sessions.map((s) => [s.id, s.name]));
   const count = new Map<string, number>();
   const rows = [
-    'solveId,sessionId,sessionName,puzzleType,solveNumber,durationMs,originalTime,penalty,effectiveTimeMs,formattedResult,inspectionMs,scramble,comment,source,solvedAt',
+    'solveId,sessionId,sessionName,puzzleType,solveNumber,durationMs,originalTime,penalty,effectiveTimeMs,formattedResult,inspectionMs,scramble,comment,source,solvedAt,csvTextEncoding',
   ];
   for (const s of data.solves.filter((s) => !s.deletedAt).sort(compareSolves)) {
     const n = (count.get(s.sessionId) ?? 0) + 1;
@@ -92,7 +92,7 @@ export function csvFile(data: Snapshot) {
         s.puzzleType,
         n,
         s.durationMs,
-        formatDuration(s.durationMs) + (s.durationMs % 10),
+        formatDuration(s.durationMs) + (Math.floor(s.durationMs) % 10),
         s.penalty,
         s.penalty === 'DNF' ? '' : ms,
         s.penalty === 'DNF' ? 'DNF' : formatDuration(ms),
@@ -101,6 +101,7 @@ export function csvFile(data: Snapshot) {
         s.comment,
         s.source,
         s.solvedAt,
+        CSV_ENCODING,
       ]
         .map(escapeCell)
         .join(','),

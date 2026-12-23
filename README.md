@@ -19,7 +19,7 @@ Mở http://127.0.0.1:5173. Giữ Space/chạm 300 ms, thả khi READY để b�
 
 ## Sao lưu và offline
 
-Trong **Cài đặt → Dữ liệu và sao lưu**, xuất JSON đầy đủ hoặc theo phiên, xuất CSV, nhập backup Cubision và csTimer 3×3. Nhập có xem trước và ba chế độ: hợp nhất giữ dữ liệu hiện có, sao chép sang phiên mới, hoặc thay toàn bộ với xác nhận riêng. Thời điểm tạo tệp không chứng minh tệp đã lưu thành công; kiểm tra mục tải xuống và giữ bản sao riêng.
+Trong **Cài đặt → Dữ liệu và sao lưu**, chọn hoặc kéo-thả JSON, CSV, TXT. Nội dung tự nhận diện, không cần đổi đuôi file csTimer. Có thể chọn/đổi tên phiên, xác nhận hàng loạt phiên chưa rõ event là 3×3, hoặc chọn phiên đích. Nhập có xem trước, hợp nhất giữ dữ liệu hiện có hoặc sao chép sang phiên mới. Chỉ JSON backup đầy đủ mới được thay toàn bộ với xác nhận riêng; CSV không chứa settings, phiên rỗng hoặc toàn bộ metadata. Thời điểm tạo tệp không chứng minh tệp đã lưu thành công; kiểm tra mục tải xuống và giữ bản sao riêng.
 
 PWA chỉ hoạt động ở production trên HTTPS hoặc localhost:
 

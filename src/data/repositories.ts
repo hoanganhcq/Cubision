@@ -9,6 +9,7 @@ import {
 } from './database';
 import type { Solve } from '../features/solves/practice-solve';
 const now = () => new Date().toISOString();
+export class UnavailableSession extends Error {}
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error('Dữ liệu không hợp lệ hoặc đã thay đổi ở tab khác.');
 }
@@ -232,6 +233,8 @@ export class SolveRepository {
     const db = this.db;
     return db.transaction('rw', db.sessions, db.solves, async () => {
       const parent = await db.sessions.get(input.sessionId);
+      if (action === 'create' && (!parent || parent.archivedAt))
+        throw new UnavailableSession('Session no longer available');
       check(
         parent &&
           parent.archivedAt === null &&
@@ -244,7 +247,7 @@ export class SolveRepository {
           input.id &&
             input.revision === 1 &&
             !input.deletedAt &&
-            Number.isInteger(input.durationMs) &&
+            Number.isFinite(input.durationMs) &&
             input.durationMs >= 0 &&
             input.durationMs <= 86400000 &&
             Number.isFinite(Date.parse(input.solvedAt)),

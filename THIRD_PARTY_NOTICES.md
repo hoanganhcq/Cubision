@@ -24,4 +24,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Other installed packages retain their own license files in `node_modules`.
+Papa Parse 5.7.2 (MIT) is used for CSV parsing; official documentation:
+https://www.papaparse.com/docs. Its license is included with the installed package.
 No remote fonts, runtime CDNs, or third-party image assets are loaded.

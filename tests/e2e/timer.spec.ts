@@ -40,6 +40,69 @@ test('keyboard: real history, stable stop, repeats, consecutive solves', async (
   await expect(page.getByTestId('solve-row')).toHaveCount(2);
 });
 
+test('another tab observes committed solves without interrupting a running timer', async ({
+  page,
+  context,
+}) => {
+  const peer = await context.newPage();
+  await peer.goto('/');
+  await keyboardStart(peer);
+  await keyboardStart(page);
+  await page.keyboard.press('Space');
+  await expect(count(page)).toHaveText('1');
+  await expect(stage(peer)).toHaveAttribute('data-state', 'RUNNING');
+  await peer.keyboard.press('Space');
+  await expect(count(peer)).toHaveText('2');
+  await expect(count(page)).toHaveText('2');
+  await peer.locator('.solve-time').first().click();
+  const dialog = peer.getByRole('dialog');
+  await dialog.getByRole('combobox').selectOption('DNF');
+  await dialog.getByText('Lưu mức phạt').click();
+  await expect(page.locator('.solve-time').first()).toHaveText('DNF');
+  await peer.locator('.solve-time').first().click();
+  await dialog.getByText('Xóa lượt giải').click();
+  await expect(count(page)).toHaveText('1');
+  await peer.getByText('Hoàn tác').click();
+  await expect(count(page)).toHaveText('2');
+  // The originating session can disappear while this tab is still timing.
+  const manage = () =>
+    peer.getByText('Quản lý phiên', { exact: true }).first().click();
+  const selector = page.getByLabel('Session', { exact: true });
+  const originalId = await selector.inputValue();
+  await manage();
+  await dialog
+    .getByRole('button', { name: /^Đổi tên:/ })
+    .first()
+    .click();
+  await dialog.locator('input').fill('MVP sync');
+  await dialog.getByRole('button', { name: 'Lưu tên' }).click();
+  await expect(selector.locator('option:checked')).toContainText('MVP sync');
+  await manage();
+  await dialog.getByRole('button', { name: 'Lưu trữ: MVP sync' }).click();
+  await expect(selector).not.toHaveValue(originalId);
+  await manage();
+  await dialog.getByRole('button', { name: 'Khôi phục: MVP sync' }).click();
+  await expect(selector.locator('option', { hasText: 'MVP sync' })).toHaveCount(
+    1,
+  );
+  await selector.selectOption(originalId);
+  await expect(peer.getByLabel('Session', { exact: true })).toHaveValue(
+    originalId,
+  );
+  await keyboardStart(page);
+  await peer.getByText('Quản lý phiên', { exact: true }).first().click();
+  await dialog.getByRole('button', { name: 'Xóa: MVP sync' }).click();
+  await dialog.getByText('Xóa vĩnh viễn', { exact: true }).click();
+  await expect(count(peer)).toHaveText('0');
+  await expect(stage(page)).toHaveAttribute('data-state', 'RUNNING');
+  await page.keyboard.press('Space');
+  await page
+    .getByRole('button', { name: 'Lưu lượt đang giữ vào phiên hiện hành' })
+    .click();
+  await expect(count(page)).toHaveText('1');
+  await expect(count(peer)).toHaveText('1');
+});
+
 test('Space is not intercepted on a UI control or editable field', async ({
   page,
 }) => {
@@ -259,6 +322,11 @@ test('cancel keeps scramble; blocked clipboard does not break timer', async ({
   await expect(page.getByText(/Không thể sao chép/)).toBeVisible();
   await inspect(page);
   await page.getByText('Hủy inspection').click();
+  await inspect(page);
+  await page.keyboard.down('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'READY');
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('Space');
   await expect(stage(page)).toHaveAttribute('data-state', 'IDLE');
   await expect(count(page)).toHaveText('0');
   await expect(page.getByTestId('scramble')).toHaveText(original);

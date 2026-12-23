@@ -7,6 +7,12 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [SRS](../requirements/SRS.md), [SDD](SDD.md), [Database ADR](adr/0003-local-database.md), [Vision Research](../research/VISION_RESEARCH.md) |
 
+## TASK 05C.1 — Universal Import (2026-12-23)
+
+Không đổi IndexedDB hoặc native JSON v1. CSV xuất thêm csvTextEncoding=cubision-apostrophe-v1: prefix thêm một dấu nháy cho văn bản nguy cơ công thức **và** văn bản vốn bắt đầu bằng dấu nháy; nhập chỉ bỏ prefix khi marker xác nhận. CSV cũ thiếu marker giữ nguyên dấu nháy và cảnh báo, không đoán ký tự gốc. CSV tạo createdAt/updatedAt từ solvedAt vì nguồn không có metadata này, không thay solvedAt, không có Settings/phiên rỗng; không được Replace All.
+
+csTimer giữ chiến lược UUID cũ (identity phiên từ key+lượt đầu, solve theo vị trí dòng). Nhập cùng tệp và bản có lượt nối thêm không tạo UUID mới cho lượt cũ; chỉnh/sắp xếp lại hay cắt đầu file có thể thành conflict hoặc nguồn khác, không hứa đối sánh tùy ý. Phiên rỗng dùng mốc metadata 1970-01-01 UTC ổn định, UI không coi đó là ngày giải. Solves thiếu timestamp bị từ chối. Các split nguồn chỉ đọc hai phần tử đầu cho penalty/duration, chưa lưu split.
+
 ## TASK 05C — 2026-12-23
 
 Định dạng triển khai ưu tiên hơn các bảng đề xuất bên dưới: [schema](../../src/data/backup/schema.ts) UTF-8, các khóa gốc format="cubision-backup", schemaVersion=1, appVersion, exportedAt (ISO UTC), scope=all|selected, counts={sessions,solves}, sessions[], solves[], settings (object global hoặc null). Full mặc định gồm cả phiên lưu trữ, bản ghi xóa mềm và settings; không có thống kê. Chỉ full có settings và phiên hoạt động mới được thay thế toàn bộ. CSV chỉ gồm lượt chưa xóa, UTF-8 BOM. Thời điểm tạo tệp lưu cục bộ, không phải bằng chứng đã lưu tệp.
@@ -33,7 +39,7 @@ PracticeSolve trong RAM bổ sung scramble, puzzleType 333, generator, orientati
 
 - PK: UUIDv4 string lower-case theo API chuẩn `crypto.randomUUID()` khi môi trường hỗ trợ; fallback thư viện đã kiểm nếu thật cần, không tự dùng Math.random làm UUID. Import validate UUIDv4; không dùng UUID làm thời điểm.
 - Timestamp: UTC ISO8601 chính xác millisecond dạng `2026-12-22T03:00:00.000Z`; giờ local chỉ ở UI. Trong DB dùng string fixed-width để index sort. `updatedAt` audit không dùng thứ tự solve; `revision` integer tăng trong transaction để guard edits, kể cả đồng hồ wall bị lùi.
-- durationMs integer 0…86.400.000ms, quantize floor từ delta monotonic, không phụ thuộc Date.now. inspectionMs integer cùng miền hoặc null khi tắt. Raw không cộng penalty; điểm derive ở BR-008. Không lưu NaN/Infinity hay DNF như số.
+- durationMs number 0…86.400.000ms, giữ nguyên delta monotonic, không phụ thuộc Date.now. inspectionMs integer cùng miền hoặc null khi tắt. Raw không cộng penalty; điểm derive ở BR-008. Không lưu NaN/Infinity hay DNF như số.
 - `null` là không áp dụng, khác field thiếu. Các field có Required nghĩa là luôn tồn tại (có thể nullable theo kiểu). `Optional` phải có quy tắc bỏ qua/không có mặc định mơ hồ.
 - Chuỗi người dùng plain text, trim tên session, không diễn giải HTML. Mọi object import được đọc theo allowlist; không spread/merge dữ liệu tùy ý vào objects app.
 
@@ -110,7 +116,7 @@ BackupMetadata→entity là quan hệ **snapshot mô tả**, không FK bắt bu�
 | scramble | string | Có | Current snapshot |1…2048 chars, canonical valid333 notation từ adapter; không code | `R U R' U'` |
 | scrambleGenerator | string | Có | Installed cubing package version |1…100 chars, version thật lúc generate, không đoán version | `cubing@VERSION` là dạng mô tả; JSON dưới dùng `manual-fixture-v1` vì fixture không được generator chạy |
 | orientation | enum string | Có | `U_WHITE_F_GREEN` | Chỉ enum này ở MVP | Chuẩn đặt khối khi đọc preview |
-| durationMs | integer | Có | Không có; từ stop-start |0…86400000, không cộng phạt | `12345` |
+| durationMs | number | Có | Không có; từ stop-start |0…86400000, không cộng phạt | `12345` |
 | penalty | enum | Có | Inspection result hoặc NONE | NONE / PLUS2 / DNF | `PLUS2` |
 | penaltyReason | string hoặc null | Có | null | ≤500 chars; override inspection cần lý do UI hoặc mã `MANUAL_OVERRIDE` | `MANUAL_OVERRIDE` |
 | inspectionMs | integer hoặc null | Có | null nếu tắt |0…86400000 nếu inspection; null khác0 | `15000` |

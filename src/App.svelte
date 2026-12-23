@@ -31,6 +31,7 @@
   import Button from './ui/button/Button.svelte';
   import Brand from './ui/Brand.svelte';
   import Settings from './ui/Settings.svelte';
+  import { revealTheme, stopThemeTransition } from './ui/theme-transition';
   import { editPenalty } from './features/solves/practice-solve';
   import type { TimerSnapshot } from './core/timer/timer-engine';
   import { onMount } from 'svelte';
@@ -182,6 +183,11 @@
     feedback = '';
   });
   onMount(() => {
+    store.watchChanges();
+    const closeDialog = () => {
+      dialogEpoch++;
+    };
+    document.addEventListener('close', closeDialog, true);
     const disconnect = connectOffline();
     const refresh = () => {
       checkedAt = Date.now();
@@ -201,6 +207,7 @@
     return () => {
       media.removeEventListener('change', sync);
       document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('close', closeDialog, true);
       store.destroy();
       disconnect();
       window.removeEventListener('focus', refresh);
@@ -235,6 +242,10 @@
     result: null,
   });
   const auto = $derived(options.autoFocus && snapshot.state === 'RUNNING');
+  $effect(() => {
+    if (snapshot.state !== 'IDLE' && snapshot.state !== 'STOPPED')
+      stopThemeTransition();
+  });
   const solves = $derived(store.solves);
   let stoppedId: string | null = null;
   let stoppedAt = '';
@@ -249,6 +260,18 @@
       snapshot.state === 'READY' ||
       snapshot.needsReview,
   );
+  let dialogEpoch = $state(0);
+  $effect(() => {
+    void dialogEpoch;
+    if (
+      store.remoteChange &&
+      !active &&
+      !document.querySelector('dialog[open]')
+    ) {
+      store.remoteChange = false;
+      void store.run(() => store.load());
+    }
+  });
   const bestCs = $derived.by(() => {
     const pb = store.stats.metric(1).best;
     return pb ? pb.ms / 10 : null;
@@ -329,7 +352,14 @@
   style:--scale={options.scale / 100}
   style:--moves={options.scrambleSize + 'px'}
 >
-  <Settings bind:this={settings} {store} focus={focusTimer} />
+  <Settings
+    bind:this={settings}
+    {store}
+    focus={focusTimer}
+    navigate={(view) => {
+      tab = view;
+    }}
+  />
   {#if offline.applying}
     <div class="updating" role="status">{t('Updating…')}</div>
   {:else if !active && !store.undo && offline.waiting && !offline.later}
@@ -416,8 +446,12 @@
         aria-label={theme === 'dark'
           ? t('Switch to light theme')
           : t('Switch to dark theme')}
-        onclick={() =>
-          store.preferences({ theme: theme === 'dark' ? 'light' : 'dark' })}
+        onclick={(event) => {
+          const next = theme === 'dark' ? 'light' : 'dark';
+          void revealTheme(event.currentTarget, options.reduced, () =>
+            store.preferences({ theme: next }),
+          );
+        }}
       >
         {#if theme === 'dark'}<Sun />{:else}<Moon />{/if}
       </Button>{#if tab === 'timer'}
@@ -497,6 +531,11 @@
 
   {#if store.error}<div class="notice" role="alert">
       {store.error} <button onclick={() => store.retry()}>{t('Retry')}</button>
+      {#if store.recover}
+        <button disabled={store.busy} onclick={store.recover}>
+          {t('Save draft to current session')}
+        </button>
+      {/if}
     </div>{/if}
   {#if store.undo}<div class="notice" role="status">
       {t('Solve deleted')} ·

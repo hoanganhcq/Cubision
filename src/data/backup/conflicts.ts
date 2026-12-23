@@ -17,27 +17,62 @@ export function unchanged(previous: Snapshot, current: Snapshot) {
     sameRows(previous.solves, current.solves)
   );
 }
-export function compare(local: Snapshot, incoming: Snapshot) {
+export function compare(local: Snapshot, incoming: Snapshot, portable = false) {
   let duplicates = 0,
     conflicts = 0;
   const examples: string[] = [];
-  function missing<T extends { id: string }>(existing: T[], rows: T[]) {
+  let duplicateSolves = 0,
+    conflictSolves = 0;
+  function missing<T extends { id: string }>(
+    existing: T[],
+    rows: T[],
+    keys?: string[],
+  ) {
     const index = new Map(existing.map((s) => [s.id, s]));
     return rows.filter((s) => {
       const old = index.get(s.id);
       if (!old) return true;
-      if (equal(old, s)) duplicates++;
-      else {
+      const same =
+        portable && keys
+          ? keys.every((k) => Reflect.get(old, k) === Reflect.get(s, k))
+          : equal(old, s);
+      if (same) {
+        duplicates++;
+        if ('durationMs' in s) duplicateSolves++;
+      } else {
         conflicts++;
+        if ('durationMs' in s) conflictSolves++;
         if (examples.length < 8)
           examples.push('name' in s ? String(s.name) + ' · ' + s.id : s.id);
       }
       return false;
     });
   }
-  const sessions = missing(local.sessions, incoming.sessions);
-  const solves = missing(local.solves, incoming.solves);
-  return { sessions, solves, duplicates, conflicts, examples };
+  const sessions = missing(local.sessions, incoming.sessions, [
+    'id',
+    'name',
+    'puzzleType',
+  ]);
+  const solves = missing(local.solves, incoming.solves, [
+    'id',
+    'sessionId',
+    'solvedAt',
+    'durationMs',
+    'penalty',
+    'inspectionMs',
+    'scramble',
+    'comment',
+    'source',
+  ]);
+  return {
+    sessions,
+    solves,
+    duplicates,
+    conflicts,
+    examples,
+    duplicateSolves,
+    conflictSolves,
+  };
 }
 export function clone(data: Snapshot) {
   const ids = new Map<string, string>();

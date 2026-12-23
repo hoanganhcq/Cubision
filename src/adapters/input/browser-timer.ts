@@ -127,17 +127,21 @@ export function connectBrowserTimer(
     (event) => {
       const atMs = performance.now();
       if (
-        event.code !== 'Space' ||
         document.querySelector('dialog[open]') ||
         event.repeat ||
         event.isComposing ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.shiftKey ||
-        protectedTarget(event.target)
+        event.shiftKey
       )
         return;
+      if (event.key === 'Escape' && engine.getSnapshot().inspectingMs != null) {
+        event.preventDefault();
+        send({ type: 'CANCEL_INSPECTION' }, atMs);
+        return;
+      }
+      if (event.code !== 'Space' || protectedTarget(event.target)) return;
       event.preventDefault();
       spaceHeld = true;
       send({ type: 'DOWN', input: 'space', source: 'KEYBOARD' }, atMs);

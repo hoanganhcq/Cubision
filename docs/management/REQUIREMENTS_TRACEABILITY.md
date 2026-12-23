@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Data Model](../architecture/DATA_MODEL.md), [Test Cases](../testing/TEST_CASES.md), [Roadmap](../product/ROADMAP.md) |
 
+## TASK 05C.1 — Universal Import (2026-12-23)
+
+FR-IMPORT-001/002 → [detect](../../src/data/backup/detect.ts), [CSV](../../src/data/backup/csv.ts), [selection](../../src/data/backup/selection.ts) → [unit/integration](../../tests/unit/universal-import.test.ts), [E2E](../../tests/e2e/universal-import.spec.ts). FR-EXPORT-001 → CSV text-escape marker. FR-PWA-001 → chạy lại Universal Import trong production offline.
+
 ## TASK 05C — 2026-12-23
 
 FR-IMPORT-001/002, FR-EXPORT-001 → M13 → [backup](../../src/data/backup/) → [unit](../../tests/unit/backup.test.ts), [trình duyệt](../../tests/e2e/backup.spec.ts). FR-PWA-001/002 → M15 → [SW](../../src/sw.ts) → [offline](../../tests/e2e/production.spec.ts), [hai phiên bản](../../tests/e2e/update.spec.ts).

@@ -34,7 +34,7 @@ const solve = z
     sessionId: id,
     solvedAt: date,
     deletedAt: date.nullable(),
-    durationMs: ms,
+    durationMs: z.number().min(0).max(86400000),
     source: z.enum(['MANUAL', 'CSTIMER', 'KEYBOARD', 'TOUCH', 'MOUSE']),
     clockSource: z.literal('DISPATCH').nullable(),
     interrupted: z.boolean(),

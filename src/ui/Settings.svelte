@@ -15,7 +15,16 @@
   import { t, type Message } from './i18n.svelte';
   import { label } from '../core/statistics';
   import DataPanel from './DataPanel.svelte';
-  let { store, focus }: { store: Practice; focus: () => void } = $props();
+  import { revealTheme } from './theme-transition';
+  let {
+    store,
+    focus,
+    navigate,
+  }: {
+    store: Practice;
+    focus: () => void;
+    navigate: (view: 'timer' | 'history' | 'stats') => void;
+  } = $props();
   let dialog: HTMLDialogElement;
   let draft = $state<Preferences>({ ...initial });
   let reset = $state(false);
@@ -65,7 +74,7 @@
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
     );
   }
-  function apply(clear = false) {
+  function apply(button: HTMLElement, clear = false) {
     const changes: Partial<Preferences> = {};
     const current = store.options;
     const values = $state.snapshot(draft);
@@ -77,7 +86,19 @@
       )
         Object.assign(changes, { [k]: values[k] });
     }
-    void store.preferences(clear ? {} : changes, clear).then(focus);
+    const next = clear ? initial : values;
+    const resolveTheme = (theme: Preferences['theme']) =>
+      theme === 'system'
+        ? matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
+        : theme;
+    const save = () => store.preferences(clear ? {} : changes, clear);
+    const saved =
+      resolveTheme(current.theme) === resolveTheme(next.theme)
+        ? save()
+        : revealTheme(button, current.reduced || next.reduced, save);
+    void saved.then(focus);
     dialog.close();
   }
 </script>
@@ -115,7 +136,7 @@
     <footer>
       <button onclick={() => (reset = false)}>{t('Cancel')}</button><button
         class="primary"
-        onclick={() => apply(true)}
+        onclick={(event) => apply(event.currentTarget, true)}
       >
         {t('Reset')}
       </button>
@@ -139,6 +160,11 @@
         {#if section === 'Data & backup'}
           <DataPanel
             {startExport}
+            onImported={(view) => {
+              dialog.close();
+              navigate(view);
+              focus();
+            }}
             {store}
             bind:working
             bind:days={draft.reminderDays}
@@ -270,7 +296,7 @@
       </button><button
         disabled={working}
         class="primary"
-        onclick={() => apply()}
+        onclick={(event) => apply(event.currentTarget)}
       >
         {t('Save')}
       </button>

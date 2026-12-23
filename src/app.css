@@ -1,6 +1,14 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
+/* Numeric timer, scores and scramble notation use the Latin mono subset. */
+@font-face {
+  font-family: 'Geist Mono Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2')
+    format('woff2');
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -621,9 +629,14 @@ sup {
   color: var(--muted-foreground);
   align-self: start;
 }
+[data-state='INSPECTING'] .timer-digits {
+  color: var(--accent);
+}
+[data-state='INSPECTING']:where([data-warning='8']) .timer-digits,
 [data-warning='8'] .timer-state {
   color: var(--gold);
 }
+[data-state='INSPECTING']:where([data-warning='12']) .timer-digits,
 [data-warning='12'] .timer-state,
 [data-penalty='DNF'] .timer-digits {
   color: var(--red);
@@ -1615,6 +1628,26 @@ kbd {
   .settings header,
   .settings footer {
     padding: 6px 14px;
+  }
+}
+.theme-reveal .app-shell,
+.theme-reveal .app-shell * {
+  transition: none !important;
+}
+.theme-reveal::view-transition-old(root),
+.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-reveal::view-transition-new(root) {
+  animation: reveal-theme 520ms ease-in-out both;
+}
+@keyframes reveal-theme {
+  from {
+    clip-path: circle(0px at var(--reveal-origin));
+  }
+  to {
+    clip-path: circle(var(--reveal-radius) at var(--reveal-origin));
   }
 }
 @media (prefers-reduced-motion: reduce) {

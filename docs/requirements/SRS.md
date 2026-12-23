@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SDD](../architecture/SDD.md), [Data Model](../architecture/DATA_MODEL.md), [Test Cases](../testing/TEST_CASES.md), [RTM](../management/REQUIREMENTS_TRACEABILITY.md) |
 
+## TASK 05C.1 — Universal Import (2026-12-23)
+
+TASK 05C.1 mở rộng FR-IMPORT-001/002: nhận diện CUBISION_JSON, CSTIMER_JSON, CUBISION_CSV theo nội dung (UNKNOWN báo lỗi), nhận .json/.txt/.csv, UTF-8 BOM, MIME rỗng/octet-stream, CRLF/LF. Preview chọn phiên và xác nhận event chưa rõ, không suy OH/BLD thành 333. CSV thiếu trường từ chối, legacy formula escapes bảo toàn nguyên văn; replace chỉ native full backup. Không bỏ qua dòng lỗi ngầm. csTimer thiếu metadata vẫn chọn được từng phiên; thiếu timestamp có chỉ số lượt và chặn xác nhận phiên lỗi.
+
 ## TASK 05C — 2026-12-23
 
 FR-IMPORT-001/002 và FR-EXPORT-001: hỗ trợ JSON Cubision v1, CSV chỉ xuất, nhập csTimer 333 có timestamp, chọn/đổi tên phiên và xác nhận nếu thiếu event. Không nhập puzzle khác. FR-PWA-001/002: tách trạng thái cache, mạng và ghi dữ liệu; không tự tải lại. Cập nhật thủ công khi không có lượt đang diễn ra, thao tác ghi, hộp thoại hoặc tab khác.
@@ -783,7 +787,7 @@ Attempt = chu kỳ đang thao tác; draft = kết quả chưa commit; Solve = b�
 
 ### BR-004 — Clock và time origin
 
-**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Chọn clock mode trước khi arm: EVENT nếu browser đã xác minh Event.timeStamp cùng origin với performance.now(), hữu hạn/monotonic; nếu không DISPATCH dùng performance.now() ngay đầu handler cho cả start/stop. Không trộn hai mode giữa lượt. Nếu EVENT xuất hiện timestamp không hợp lệ sau start: bỏ số đo nghi ngờ, đánh dấu clock-invalid, yêu cầu discard, không âm thầm đổi mode. durationMs=floor(stop-start), miền 0…86.400.000 ms. rAF chỉ render; Date.now chỉ calendar.
+**Nguồn/Priority:** REQ+PROP/P0. **Rule / Acceptance Criteria:** Chọn clock mode trước khi arm: EVENT nếu browser đã xác minh Event.timeStamp cùng origin với performance.now(), hữu hạn/monotonic; nếu không DISPATCH dùng performance.now() ngay đầu handler cho cả start/stop. Không trộn hai mode giữa lượt. Nếu EVENT xuất hiện timestamp không hợp lệ sau start: bỏ số đo nghi ngờ, đánh dấu clock-invalid, yêu cầu discard, không âm thầm đổi mode. durationMs=stop-start, miền 0…86.400.000 ms. rAF chỉ render; Date.now chỉ calendar.
 
 ### BR-005 — Inspection threshold
 

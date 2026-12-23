@@ -566,3 +566,10 @@ Mỗi milestone là một phạm vi có thể giao riêng cho coding agent sau k
 |1.000|19,9|6,8|11,3|56,6|9,3|565.970 / 259.926|
 |10.000|139,9|47,4|74,4|450,4|79,1|5.651.262 / 2.607.768|
 |50.000|719,2|274,9|371,8|5.355,9|412,3|28.252.553 / 13.082.609|
+
+## TASK 05C.1 — Universal Import & csTimer (2026-12-23)
+
+- Mở rộng M13, không đổi Timer/Statistics Engine/IndexedDB v1. Picker và kéo-thả JSON/TXT/CSV cùng nhận diện nội dung; .TXT, MIME rỗng/octet-stream, BOM và CRLF/LF. Tên/nguồn/kích thước, bảng chọn phiên, xác nhận 3×3 hàng loạt, phiên đích, báo kết quả và mở phiên/lịch sử/thống kê.
+- csTimer: thiếu properties vẫn đọc nhiều phiên/rank, không biến OH/BLD thành 333; raw duration 2011002 ms hợp lệ, giữ phạt và timestamp. UUID cũ giữ ổn định cho tệp lặp/nối thêm; sửa/cắt đầu/sắp xếp lại nguồn không được bảo đảm đối sánh tự động.
+- CSV: Papa Parse 5.7.2 MIT (+ typings 5.5.3); hỗ trợ dấu phẩy/chấm phẩy, quote/newline, reordered/optional columns, giữ IDs/raw/penalty, không Replace All. Text-escape marker mới bảo toàn cả dấu nháy gốc; CSV cũ giữ nguyên dấu nháy mơ hồ và cảnh báo.
+- Kiểm tra Windows: check/lint/build đạt, Vitest 88 đạt; E2E dev 46 đạt và 2 ca chỉ dành cho touch bỏ qua trên desktop (đã chạy ở mobile). Production 10 đạt, gồm TXT picker/drop, CSV vào context độc lập, persistence, nhập lặp và offline cùng hồi quy PWA/update. Đã xem ảnh desktop/mobile và sửa kế thừa kiểu bảng lịch sử. Không sử dụng database thật hoặc commit/push.

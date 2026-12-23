@@ -45,6 +45,7 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       'zod',
+      'papaparse',
       'echarts/core',
       'echarts/charts',
       'echarts/components',

@@ -172,7 +172,7 @@ export class TimerEngine {
             !this.snapshot.clockInvalid &&
             nowMs - this.startedMs <= MAX_DURATION_MS;
           const durationMs = valid
-            ? Math.floor(nowMs - this.startedMs)
+            ? nowMs - this.startedMs
             : this.snapshot.durationMs;
           const result: TimerResult | null = valid
             ? Object.freeze({

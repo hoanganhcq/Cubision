@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [SRS](../requirements/SRS.md), [Data Model](DATA_MODEL.md), [UI/UX](../design/UI_UX_DESIGN.md), [ADRs](adr/0001-frontend-framework.md), [Roadmap](../product/ROADMAP.md) |
 
+## TASK 05C.1 — Universal Import (2026-12-23)
+
+[Nhận diện](../../src/data/backup/detect.ts) đọc UTF-8/BOM và nội dung, không chặn theo extension/MIME. Cùng job worker cho picker/drop; JSON hỏng không thử lại thành CSV. Adapter CSV dùng Papa Parse 5.7.2 (MIT), chỉ dấu phẩy/chấm phẩy. [Selection](../../src/data/backup/selection.ts) lọc/đổi tên và worker map phiên đích trước preview; cùng transaction và guard TASK 05C. CSV so sánh trùng trên các trường nguồn có trong CSV, không dùng metadata được suy ra để ghi đè local.
+
 ## TASK 05C — 2026-12-23
 
 Worker [backup](../../src/data/backup/) tách đọc snapshot Dexie ba bảng, schema Zod strict, adapter csTimer, đối chiếu và ghi bulk. UI nhận tóm tắt/Blob, không gửi dữ liệu lên mạng. Preview chỉ đọc; xác nhận kiểm lại nội dung DB trong transaction trước ghi; chỉ tính lại thống kê sau commit.

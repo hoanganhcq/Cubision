@@ -9,6 +9,11 @@ export interface Choice {
   count: number;
   event: string;
   support: 'yes' | 'unknown' | 'no';
+  invalid: number;
+  errors: string[];
+  bestMs: number | null;
+  from: string;
+  to: string;
 }
 export interface CsSession extends Choice {
   rows: unknown[];
@@ -48,7 +53,7 @@ export function catalog(data: unknown): CsSession[] {
       name:
         typeof m.name === 'string' && m.name.trim()
           ? m.name
-          : 'csTimer ' + index,
+          : 'csTimer Session ' + index,
       rank:
         typeof m.rank === 'number' && Number.isSafeInteger(m.rank) && m.rank > 0
           ? m.rank
@@ -57,10 +62,72 @@ export function catalog(data: unknown): CsSession[] {
       support,
       count: rows.length,
       rows,
+      ...summarize(rows, key),
     });
   }
   if (!list.length) throw Error('format');
-  return list.sort((a, b) => a.rank - b.rank);
+  return list.sort(
+    (a, b) =>
+      a.rank - b.rank || Number(a.key.slice(7)) - Number(b.key.slice(7)),
+  );
+}
+function readRow(row: unknown, path: string) {
+  if (
+    !Array.isArray(row) ||
+    !Array.isArray(row[0]) ||
+    typeof row[1] !== 'string' ||
+    typeof row[2] !== 'string'
+  )
+    throw Error('schema:' + path);
+  const [timing, scramble, comment, seconds] = row;
+  if (
+    typeof seconds !== 'number' ||
+    !Number.isSafeInteger(seconds) ||
+    seconds <= 0 ||
+    seconds > 253402300799
+  )
+    throw Error('timestamp:' + path);
+  const [penalty, durationMs] = timing;
+  if (![0, 2000, -1].includes(penalty)) throw Error('penalty:' + path);
+  if (
+    typeof durationMs !== 'number' ||
+    !Number.isSafeInteger(durationMs) ||
+    durationMs < 0 ||
+    durationMs > 86400000 ||
+    scramble.length > 4096 ||
+    comment.length > 2000
+  )
+    throw Error('schema:' + path);
+  return {
+    penalty,
+    durationMs,
+    scramble,
+    comment,
+    solvedAt: new Date(seconds * 1000).toISOString(),
+  };
+}
+function summarize(rows: unknown[], key: string) {
+  let invalid = 0,
+    bestMs: number | null = null,
+    from = '',
+    to = '';
+  const errors: string[] = [];
+  rows.forEach((row, i) => {
+    try {
+      const r = readRow(row, key + '.' + (i + 1));
+      if (!from || r.solvedAt < from) from = r.solvedAt;
+      if (r.solvedAt > to) to = r.solvedAt;
+      if (r.penalty !== -1) {
+        const ms = r.durationMs + r.penalty;
+        bestMs = bestMs === null ? ms : Math.min(bestMs, ms);
+      }
+    } catch (e) {
+      invalid++;
+      if (errors.length < 20)
+        errors.push(e instanceof Error ? e.message : 'schema:' + key);
+    }
+  });
+  return { invalid, errors, bestMs, from, to };
 }
 // UUIDv8: stable per source slot + first recorded solve. Row ordinal preserves ties.
 async function identity(seed: string) {
@@ -111,26 +178,10 @@ export async function convert(list: CsSession[], selection: Mapping[]) {
     let start = '',
       end = '';
     for (const [i, row] of rows.entries()) {
-      const path = key + '.' + i;
-      if (
-        !Array.isArray(row) ||
-        !Array.isArray(row[0]) ||
-        typeof row[1] !== 'string' ||
-        typeof row[2] !== 'string'
-      )
-        throw Error('schema:' + path);
-      const [timing, scramble, comment, seconds] = row;
-      if (
-        typeof seconds !== 'number' ||
-        !Number.isSafeInteger(seconds) ||
-        seconds <= 0 ||
-        seconds > 253402300799
-      )
-        throw Error('timestamp:' + path);
-      const [penalty, durationMs] = timing;
-      if (![0, 2000, -1].includes(penalty) || !Number.isInteger(durationMs))
-        throw Error('schema:' + path + '.time');
-      const solvedAt = new Date(seconds * 1000).toISOString();
+      const { penalty, durationMs, scramble, comment, solvedAt } = readRow(
+        row,
+        key + '.' + (i + 1),
+      );
       if (!start || solvedAt < start) start = solvedAt;
       if (solvedAt > end) end = solvedAt;
       solves.push({
@@ -155,7 +206,7 @@ export async function convert(list: CsSession[], selection: Mapping[]) {
         comment,
       });
     }
-    const createdAt = start || new Date().toISOString();
+    const createdAt = start || '1970-01-01T00:00:00.000Z';
     sessions.push({
       id: sessionId,
       importRank: rank,

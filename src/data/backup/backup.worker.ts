@@ -1,12 +1,33 @@
 import { Database } from '../database';
-import { MAX_BYTES, parse, validate, object, replaceable } from './schema';
-import { catalog, convert, type CsSession } from './cstimer';
+import { replaceable, validate } from './schema';
+import { readImport } from './detect';
+import { importChoices, selectBackup, type Loaded } from './selection';
 import { commit, prepare, type Prepared } from './import';
 import { snapshot, pack, jsonFile, csvFile } from './export';
 import type { Job, Reply } from './jobs';
 
 let pending: Prepared | undefined;
-let choices: CsSession[] = [];
+let source: Loaded | undefined;
+function catalogReply(): Reply {
+  if (!source) throw Error('confirm');
+  return {
+    kind: 'catalog',
+    format: source.format,
+    legacyEscapes: source.format === 'CUBISION_CSV' && source.legacyEscapes,
+    choices: importChoices(source),
+  };
+}
+function previewReply(): Reply {
+  if (!source || !pending) throw Error('confirm');
+  return {
+    kind: 'preview',
+    summary: pending.summary,
+    cs: source.format === 'CSTIMER_JSON',
+    format: source.format,
+    legacyEscapes: source.format === 'CUBISION_CSV' && source.legacyEscapes,
+    unsupported: importChoices(source).filter((s) => s.support === 'no').length,
+  };
+}
 async function execute(db: Database, job: Job): Promise<Reply> {
   switch (job.action) {
     case 'export': {
@@ -30,43 +51,43 @@ async function execute(db: Database, job: Job): Promise<Reply> {
     }
     case 'open': {
       pending = undefined;
-      choices = [];
-      if (job.file.size > MAX_BYTES) throw Error('size');
-      const data = parse(
-        new TextDecoder('utf-8', { fatal: true }).decode(
-          await job.file.arrayBuffer(),
-        ),
-      );
-      if (object(data) && !('format' in data)) {
-        choices = catalog(data);
-        return {
-          kind: 'catalog',
-          choices: choices.map(
-            ({ key, name, count, rank, event, support }) => ({
-              key,
-              name,
-              count,
-              rank,
-              event,
-              support,
-            }),
-          ),
-        };
-      }
-      pending = await prepare(db, validate(data));
-      return { kind: 'preview', summary: pending.summary, cs: false };
+      source = undefined;
+      source = await readImport(job.file);
+      if (source.format !== 'CUBISION_JSON') return catalogReply();
+      pending = await prepare(db, source.backup);
+      return previewReply();
     }
+    case 'choose':
+      return catalogReply();
     case 'map': {
       pending = undefined;
-      pending = await prepare(db, await convert(choices, job.selection));
-      return { kind: 'preview', summary: pending.summary, cs: true };
+      if (!source) throw Error('confirm');
+      let b = await selectBackup(source, job.selection);
+      if (job.targetId) {
+        const target = await db.sessions.get(job.targetId);
+        if (!target || target.archivedAt || target.puzzleType !== '333')
+          throw Error('selection');
+        b = validate({
+          ...b,
+          scope: 'selected',
+          settings: null,
+          sessions: [target],
+          solves: b.solves.map((s) => ({ ...s, sessionId: target.id })),
+          counts: { sessions: 1, solves: b.solves.length },
+        });
+      }
+      pending = await prepare(db, b, source.format === 'CUBISION_CSV');
+      return previewReply();
     }
     case 'commit': {
       if (!pending) throw Error('confirm');
       const result = await commit(db, pending, job.decision);
       pending = undefined;
-      choices = [];
-      return { kind: 'done', ...result };
+      const unsupported = source
+        ? importChoices(source).filter((s) => s.support === 'no').length
+        : 0;
+      source = undefined;
+      return { kind: 'done', ...result, unsupported };
     }
   }
 }

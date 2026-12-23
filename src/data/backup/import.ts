@@ -8,15 +8,21 @@ export interface Decision {
   applySettings: boolean;
   confirmed: boolean;
 }
-export async function prepare(db: Database, b: Backup) {
+export async function prepare(db: Database, b: Backup, portable = false) {
   const local = await snapshot(db);
-  const { duplicates, conflicts, examples, sessions, solves } = compare(
-    local,
-    b,
-  );
+  const {
+    duplicates,
+    conflicts,
+    examples,
+    sessions,
+    solves,
+    duplicateSolves,
+    conflictSolves,
+  } = compare(local, b, portable);
   return {
     data: b,
     local,
+    portable,
     summary: {
       version: b.schemaVersion,
       app: b.appVersion,
@@ -25,6 +31,8 @@ export async function prepare(db: Database, b: Backup) {
       solves: b.solves.length,
       archived: b.sessions.filter((s) => s.archivedAt).length,
       duplicates,
+      duplicateSolves,
+      conflictSolves,
       conflicts,
       examples,
       addedSessions: sessions.length,
@@ -54,7 +62,7 @@ export async function commit(
   return db.transaction('rw', db.sessions, db.solves, db.settings, async () => {
     const local = await readSnapshot(db);
     if (!unchanged(preview.local, local)) throw Error('stale');
-    const diff = compare(local, b);
+    const diff = compare(local, b, preview.portable);
     const rows = copies ?? (mode === 'replace' ? b : diff);
     if (mode === 'replace') {
       await db.solves.clear();
@@ -86,6 +94,19 @@ export async function commit(
       sessions: rows.sessions.length,
       solves: rows.solves.length,
       skipped: mode === 'merge' ? diff.duplicates + diff.conflicts : 0,
+      duplicates: mode === 'merge' ? diff.duplicateSolves : 0,
+      conflicts: mode === 'merge' ? diff.conflictSolves : 0,
+      merged:
+        mode === 'merge'
+          ? new Set(
+              rows.solves
+                .filter((s) => local.sessions.some((p) => p.id === s.sessionId))
+                .map((s) => s.sessionId),
+            ).size
+          : 0,
+      sessionIds: (copies ?? b).sessions
+        .filter((s) => !s.archivedAt)
+        .map((s) => s.id),
     };
   });
 }

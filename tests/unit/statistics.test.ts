@@ -122,6 +122,43 @@ it('seeded rolling oracle across page boundaries and incremental update', () => 
     stats.metric(5).current,
   );
 });
+it('matches the latest window on 1000 independent seeded sessions', () => {
+  let seed = 42;
+  function draw() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed;
+  }
+  for (let sample = 0; sample < 1000; sample++) {
+    const data = rows(
+      ...Array.from({ length: draw() % 125 }, () => (draw() % 17) / 100),
+    );
+    data.forEach((p, i) => {
+      const roll = draw() % 13;
+      data[i] = {
+        ...p,
+        penalty: roll === 0 ? 'DNF' : roll < 3 ? 'PLUS2' : 'NONE',
+      };
+    });
+    const stats = new Statistics(data);
+    for (const n of sizes) {
+      if (data.length < n) continue;
+      const trim = n <= 3 ? 0 : Math.ceil(n / 20);
+      const scores = data
+        .slice(-n)
+        .map((p) =>
+          p.penalty === 'DNF'
+            ? Infinity
+            : Math.floor(p.durationMs / 10) + (p.penalty === 'PLUS2' ? 200 : 0),
+        )
+        .sort((a, b) => a - b)
+        .slice(trim, n - trim);
+      const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+      expect(stats.metric(n).current).toBe(
+        isFinite(mean) ? Math.round(mean) * 10 : null,
+      );
+    }
+  }
+});
 it('benchmark ms: initial, rolling, append, penalty rebuild, chart', () => {
   for (const length of [100, 1000, 10000, 50000]) {
     const data = rows(

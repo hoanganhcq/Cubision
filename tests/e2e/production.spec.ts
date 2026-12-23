@@ -2,12 +2,12 @@ import { test, expect } from '@playwright/test';
 import { button, data, download } from './backup-helpers';
 import { validate, parse } from '../../src/data/backup/schema';
 
-test('production install, cold offline dashboard, 10 solves, transfer and reload', async ({
+test('production install, cold offline dashboard, 100 solves, transfer and reload', async ({
   page,
   context,
   isMobile,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(240000);
   await page.goto('/');
   const status = page.locator('.offline-state');
   await expect(status).toHaveAttribute('data-ready', 'true', {
@@ -96,7 +96,7 @@ test('production install, cold offline dashboard, 10 solves, transfer and reload
   });
   await button(page, 'Hủy inspection').click();
   await page.getByLabel('Inspection 15s').uncheck();
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= 100; i++) {
     await expect(timer).toHaveAttribute('aria-disabled', 'false');
     await timer.focus();
     await page.keyboard.down('Space');
@@ -116,17 +116,17 @@ test('production install, cold offline dashboard, 10 solves, transfer and reload
   await button(page, 'Tạo phiên').click();
   await expect(count).toHaveText('0');
   await selector.selectOption(first);
-  await expect(count).toHaveText('10');
+  await expect(count).toHaveText('100');
   await button(page, 'Lịch sử').click();
-  await expect(page.getByTestId('solve-row')).toHaveCount(10);
+  await expect(page.getByTestId('solve-row')).toHaveCount(30);
   await button(page, 'Thống kê').click();
   await expect(page.locator('.plot canvas')).toHaveCount(3);
   await data(page);
   await button(page, 'Xuất').click();
   const json = await download(page);
-  expect(validate(parse(json)).solves).toHaveLength(10);
+  expect(validate(parse(json)).solves).toHaveLength(100);
   await button(page, 'CSV').click();
-  expect((await download(page)).trim().split('\r\n')).toHaveLength(11);
+  expect((await download(page)).trim().split('\r\n')).toHaveLength(101);
   await button(page, 'Nhập').click();
   await page.locator('input[type=file]').setInputFiles({
     name: 'offline.json',
@@ -137,12 +137,12 @@ test('production install, cold offline dashboard, 10 solves, transfer and reload
   await expect(page.getByText('Nhập thành công')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.reload();
-  await expect(count).toHaveText('10');
+  await expect(count).toHaveText('100');
   await expect(page.locator('.cube-net svg')).toBeVisible();
   await page.keyboard.press('m');
   await page.getByRole('dialog').getByLabel('Thời gian').fill('12.345');
   await button(page, 'Lưu lượt giải').click();
-  await expect(count).toHaveText('11');
+  await expect(count).toHaveText('101');
   await context.setOffline(false);
   await expect(status).toHaveAttribute('data-online', 'true');
 });

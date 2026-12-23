@@ -18,6 +18,8 @@
   import type { Preferences } from '../data/database';
   import type { Job, Reply } from '../data/backup/jobs';
   import type { Choice } from '../data/backup/cstimer';
+  import { formatDuration } from '../core/timer/format-duration';
+  import type { ImportFormat } from '../data/backup/detect';
   import type { Mode } from '../data/backup/import';
 
   let {
@@ -26,12 +28,14 @@
     days = $bindable(),
     syncDraft,
     startExport,
+    onImported,
   }: {
     store: Practice;
     working: boolean;
     days: Preferences['reminderDays'];
     syncDraft: () => void;
     startExport: boolean;
+    onImported: (view: 'timer' | 'history' | 'stats') => void;
   } = $props();
   const tabs = ['Overview', 'Export', 'Import'] as const;
   let tab = $state<(typeof tabs)[number]>('Overview');
@@ -53,6 +57,37 @@
     estimate = $state(''),
     persisted = $state<boolean>();
   let latest = $state([lastExport('json'), lastExport('csv')].sort().at(-1));
+  let fileInfo = $state<{ name: string; size: number }>();
+  let detected = $state<ImportFormat>('UNKNOWN');
+  let legacyEscapes = $state(false);
+  let targetId = $state('');
+  let dragging = $state(false);
+  const sourceName = $derived(
+    detected === 'CSTIMER_JSON'
+      ? 'csTimer'
+      : detected === 'CUBISION_CSV'
+        ? 'Cubision CSV'
+        : 'Cubision JSON',
+  );
+  async function openImported(view: 'timer' | 'history' | 'stats') {
+    const id = success?.sessionIds.find((id) =>
+      store.sessions.some((s) => s.id === id && !s.archivedAt),
+    );
+    if (id)
+      await store.change((repo) =>
+        repo.settings.update({ activeSessionId: id }),
+      );
+    if (!store.error) onImported(view);
+  }
+  function openFile(file: File) {
+    if (working) return;
+    clear();
+    fileInfo = { name: file.name, size: file.size };
+    send({ action: 'open', file });
+  }
+  function chooseAll(value: boolean) {
+    for (const c of choices) c.selected = value && c.support !== 'no';
+  }
   let worker: Worker | undefined;
   let container: HTMLDivElement;
   const total = $derived(store.sessions.reduce((n, s) => n + s.count, 0));
@@ -73,9 +108,19 @@
     selection: 'Choose an active session or omit settings',
     stale: 'Data changed. Preview again.',
     quota: 'Device storage is full.',
+    'txt-format': 'TXT does not contain csTimer JSON.',
+    'csv-columns': 'CSV is missing required columns.',
+    csv: 'Invalid CSV row',
+    encoding: 'File must be UTF-8.',
+    penalty: 'Invalid penalty',
+    'no-sessions': 'No sessions found.',
+    'csv-encoding': 'Unsupported CSV text encoding',
+    confirm: 'Please preview and confirm again.',
   };
   function explain(reason: string) {
-    const [code, path, count, valid] = reason.split(':');
+    const [code, ...parts] = reason.split(':');
+    const [path, count, valid] =
+      code === 'records' ? parts : [parts.join(':'), '', ''];
     return [
       t(errors[code ?? ''] ?? 'Operation failed. No import committed.'),
       errors[code ?? ''] ? path : '',
@@ -119,6 +164,10 @@
     report = undefined;
     success = undefined;
     choices = [];
+    fileInfo = undefined;
+    detected = 'UNKNOWN';
+    legacyEscapes = false;
+    targetId = '';
     mode = 'merge';
     applySettings = replace = false;
     worker?.terminate();
@@ -141,6 +190,9 @@
           break;
         }
         case 'catalog':
+          report = undefined;
+          detected = result.format;
+          legacyEscapes = result.legacyEscapes;
           choices = result.choices.map((c) => ({
             ...c,
             selected: c.support === 'yes',
@@ -148,9 +200,12 @@
           }));
           break;
         case 'preview':
+          detected = result.format;
+          legacyEscapes = result.legacyEscapes;
           report = result;
           break;
         case 'done': {
+          store.notifyCommit();
           success = result;
           report = undefined;
           choices = [];
@@ -236,6 +291,25 @@
     <progress></progress>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
   {#if message}<p role="status">{message}</p>{/if}
+  {#if tab === 'Import' && fileInfo}<div class="file-info">
+      <b>{fileInfo.name}</b>
+      <p>
+        {(fileInfo.size / 1024).toFixed(1)} KiB · {t('Detected format')}: {detected ===
+        'UNKNOWN'
+          ? '—'
+          : sourceName}
+      </p>
+      {#if detected === 'CUBISION_CSV'}<p>
+          {t(
+            'CSV is not a full backup: no settings, empty sessions or original session metadata.',
+          )}
+        </p>{/if}
+      {#if legacyEscapes}<p class="warning">
+          {t(
+            'Legacy CSV formula escapes are ambiguous. Apostrophes are preserved; use JSON for exact recovery.',
+          )}
+        </p>{/if}
+    </div>{/if}
   <fieldset disabled={working}>
     {#if tab === 'Overview'}
       <div class="totals">
@@ -363,15 +437,32 @@
           'Skipped',
         )}: {success.skipped}
       </p>
+      <p>
+        {t('Merged sessions')}: {success.merged} · {t('Duplicate solves')}: {success.duplicates}
+        · {t('Conflicting solves')}: {success.conflicts} · {t('Invalid')}: 0 · {t(
+          'Unsupported sessions',
+        )}: {success.unsupported}
+      </p>
+      <div class="actions">
+        <button onclick={() => openImported('timer')}>
+          {t('Open imported session')}
+        </button>
+        <button onclick={() => openImported('history')}>
+          {t('View history')}
+        </button>
+        <button onclick={() => openImported('stats')}>
+          {t('View statistics')}
+        </button>
+      </div>
       <button onclick={clear}>{t('Choose another file')}</button>
     {:else if report}
       <h3>
-        {t('Preview')} · {report.cs
-          ? 'csTimer'
-          : 'Cubision v' + report.summary.version + ' · ' + report.summary.app}
+        {t('Preview')} · {report.format === 'CUBISION_JSON'
+          ? 'Cubision v' + report.summary.version + ' · ' + report.summary.app
+          : sourceName}
       </h3>
       <p>
-        {t('Exported')}: {report.cs
+        {t('Exported')}: {report.format !== 'CUBISION_JSON'
           ? t('Not provided')
           : date(report.summary.date)}
       </p>
@@ -380,12 +471,17 @@
           {t('Solves')}<b>{report.summary.solves}</b>
         </span><span>{t('Archived')}<b>{report.summary.archived}</b></span>
         <span>
-          {t('Valid')}<b>{report.summary.sessions + report.summary.solves}</b>
+          {t('Valid')}<b>{report.summary.solves}</b>
         </span><span>
-          {t('Duplicates')}<b>{report.summary.duplicates}</b>
+          {t('Duplicates')}<b>{report.summary.duplicateSolves}</b>
         </span><span>{t('Conflicts')}<b>{report.summary.conflicts}</b></span>
       </div>
-      <p>{t('Invalid')}: 0</p>
+      <p>
+        {t('Invalid')}: 0 · {t('Unsupported sessions')}: {report.unsupported}
+      </p>
+      <button onclick={() => send({ action: 'choose' })}>
+        {t('Choose sessions')}
+      </button>
       {#if report.summary.conflicts}<details>
           <summary>
             {t('Conflicts')} · {report.summary.conflicts}
@@ -462,34 +558,116 @@
         </button>
       </div>
     {:else if choices.length}
-      <h3>csTimer</h3>
+      <h3>{t('Choose sessions')}</h3>
+      <p>
+        {t('Sessions')}: {choices.length} · {t('Solves')}: {choices.reduce(
+          (n, c) => n + c.count,
+          0,
+        )} · {t('Valid')}: {choices.reduce(
+          (n, c) => n + c.count - c.invalid,
+          0,
+        )} · {t('Invalid')}: {choices.reduce((n, c) => n + c.invalid, 0)} · {t(
+          'Unsupported sessions',
+        )}: {choices.filter((c) => c.support === 'no').length}
+      </p>
+      <div class="actions">
+        <button onclick={() => chooseAll(true)}>
+          {t('Select compatible sessions')}
+        </button><button onclick={() => chooseAll(false)}>
+          {t('Deselect all')}
+        </button><button
+          disabled={!selected.some((c) => c.support === 'unknown')}
+          onclick={() => {
+            for (const c of selected)
+              if (c.support === 'unknown') c.confirmed = true;
+          }}
+        >
+          {t('Confirm selected as 3×3')}
+        </button>
+      </div>
       <p>{t('Check event and names. Only 3×3 is supported.')}</p>
-      {#each choices as c (c.key)}
-        <div class="mapping">
-          <label>
-            {c.key} · {c.event || t('Unknown event')} · {c.count}
-            {t('solves')}<input
-              type="checkbox"
-              disabled={c.support === 'no'}
-              bind:checked={c.selected}
-            />
-          </label>
-          <input
-            aria-label={t('Session name') + ' ' + c.key}
-            disabled={!c.selected}
-            maxlength="80"
-            bind:value={c.name}
-          />
-          {#if c.support === 'no'}<p>
-              {t('Unsupported puzzle')}
-            </p>{:else if c.support === 'unknown' && c.selected}<label>
-              {t('Confirm 3×3')}<input
-                type="checkbox"
-                bind:checked={c.confirmed}
-              />
-            </label>{/if}
-        </div>
-      {/each}
+      <div class="session-table">
+        <table aria-label={t('Choose sessions')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('Session name')}</th><th scope="col">
+                {t('Event')} / {t('Solves')}
+              </th><th scope="col">
+                {t('Best Single')} / {t('Date range')}
+              </th><th scope="col">{t('Import status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each choices as c (c.key)}<tr>
+                <td class="session-name">
+                  <label>
+                    {c.key}<input
+                      type="checkbox"
+                      disabled={c.support === 'no'}
+                      bind:checked={c.selected}
+                    />
+                  </label>
+                  <input
+                    aria-label={t('Session name') + ' ' + c.key}
+                    disabled={!c.selected}
+                    maxlength="80"
+                    bind:value={c.name}
+                  />
+                </td>
+                <td>
+                  <span>{c.event || t('Unknown event')}</span>
+                  <p>{c.count} {t('solves')}</p>
+                </td>
+                <td>
+                  <strong>
+                    {c.bestMs === null ? '—' : formatDuration(c.bestMs)}
+                  </strong>
+                  <p class="session-facts">
+                    {c.from ? date(c.from) + ' – ' + date(c.to) : '—'}
+                  </p>
+                </td>
+                <td>
+                  <p>
+                    {t('Valid')}: {c.count - c.invalid} · {t('Invalid')}: {c.invalid}
+                  </p>
+                  {#if c.errors.length}<details>
+                      <summary>
+                        {t('Error details')}
+                      </summary>{#each c.errors as reason, i (i)}<p
+                          class="warning"
+                        >
+                          {explain(reason)}
+                        </p>{/each}
+                    </details>{/if}
+                  {#if c.support === 'no'}<p>
+                      {t('Unsupported puzzle')}
+                    </p>{:else if c.support === 'unknown' && c.selected}<label>
+                      {t('Confirm 3×3')}<input
+                        type="checkbox"
+                        bind:checked={c.confirmed}
+                      />
+                    </label>{/if}
+                </td>
+              </tr>{/each}
+          </tbody>
+        </table>
+      </div>
+      <label>
+        {t('Destination session')}<select bind:value={targetId}>
+          <option value="">
+            {t('Keep source sessions')}
+          </option>{#each store.sessions.filter((s) => !s.archivedAt) as session (session.id)}<option
+              value={session.id}
+            >
+              {session.name}
+            </option>{/each}
+        </select>
+      </label>
+      {#if targetId}<p>
+          {t(
+            'Selected solves will join this session. Source session grouping will not be retained.',
+          )}
+        </p>{/if}
       <div class="actions">
         <button onclick={clear}>{t('Cancel')}</button>
         <button
@@ -497,11 +675,14 @@
           disabled={!selected.length ||
             selected.some(
               (c) =>
-                !c.name.trim() || (c.support === 'unknown' && !c.confirmed),
+                !c.name.trim() ||
+                c.invalid > 0 ||
+                (c.support === 'unknown' && !c.confirmed),
             )}
           onclick={() =>
             send({
               action: 'map',
+              ...(targetId ? { targetId } : {}),
               selection: selected.map(({ key, name, confirmed }) => ({
                 key,
                 name,
@@ -513,15 +694,31 @@
         </button>
       </div>
     {:else}
-      <p>{t('Cubision backup or csTimer JSON · up to 128 MiB')}</p>
-      <label class="picker">
-        <Upload size={24} />{t('Choose file')}<input
+      <h3>{t('Import data')}</h3>
+      <p>{t('Supported formats: JSON, CSV, TXT (csTimer)')} · 128 MiB</p>
+      <label
+        class={['picker', { dragging }]}
+        ondragover={(e) => {
+          e.preventDefault();
+          if (!working) dragging = true;
+        }}
+        ondragleave={() => (dragging = false)}
+        ondrop={(e) => {
+          e.preventDefault();
+          dragging = false;
+          if (working) return;
+          const files = e.dataTransfer?.files;
+          if (files?.length === 1) openFile(files[0]!);
+          else error = t('Choose one file at a time.');
+        }}
+      >
+        <Upload size={24} />{t('Drop a file or click to choose')}<input
           type="file"
-          accept=".json,.txt,application/json,text/plain"
+          accept=".json,.txt,.csv,.JSON,.TXT,.CSV,application/json,text/plain,text/csv,application/octet-stream"
           onchange={(e) => {
             const f = e.currentTarget.files?.[0];
             e.currentTarget.value = '';
-            if (f) send({ action: 'open', file: f });
+            if (f) openFile(f);
           }}
         />
       </label>
@@ -616,6 +813,89 @@
     color: var(--accent);
     cursor: pointer;
   }
+  .picker.dragging {
+    background: var(--wash);
+  }
+  .file-info {
+    margin: 12px 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .file-info b {
+    font-size: 14px;
+  }
+  .session-table {
+    max-height: 360px;
+    overflow: auto;
+    padding: 0 5px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 12px;
+  }
+  th,
+  td {
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    padding: 8px 5px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--muted-foreground);
+    font-weight: 500;
+  }
+  td p {
+    font-size: 12px;
+  }
+  .session-name input:not([type='checkbox']) {
+    min-width: 0;
+    width: 100%;
+    font-size: 13px;
+  }
+  .session-table label {
+    font-size: 12px;
+  }
+  @media (max-width: 520px) {
+    table,
+    tbody {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 10px;
+      padding: 8px;
+    }
+    td {
+      display: block;
+      border: 0;
+    }
+    .session-name {
+      grid-column: 1/-1;
+    }
+    td:last-child {
+      grid-column: 1/-1;
+    }
+  }
+  .session-facts {
+    font-size: 12px;
+  }
   .picker:focus-within {
     outline: 2px solid var(--accent);
   }
@@ -628,12 +908,8 @@
     cursor: pointer;
   }
 
-  .mapping input:not([type='checkbox']) {
+  .session-name input:not([type='checkbox']) {
     width: 100%;
-  }
-  .mapping {
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
   }
   summary {
     color: var(--accent);

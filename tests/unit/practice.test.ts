@@ -63,6 +63,8 @@ it('starts inspection on press and ignores repeat and the first release, even af
 });
 it.each([
   [14999, 'NONE'],
+  [15001, 'PLUS2'],
+  [17001, 'DNF'],
   [15000, 'PLUS2'],
   [16999, 'PLUS2'],
   [17000, 'DNF'],
@@ -82,7 +84,7 @@ it.each([
   expect(timer.dispatch(down).result).toMatchObject({
     inspectionMs: ms,
     penalty,
-    durationMs: 1234,
+    durationMs: ms + 1234.99 - ms,
   });
   timer.dispatch(up);
   timer.dispatch({ ...down, inspection: false });
