@@ -18,7 +18,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       # A distinct build is required; otherwise update.spec.ts silently skips.
-      - run: pnpm exec vite build --outDir playwright-report/release-a --define 'import.meta.env.APP_VERSION="update-baseline"'
+      - run: node scripts/build-update-baseline.mjs
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
         env:
