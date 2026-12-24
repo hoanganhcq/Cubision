@@ -302,7 +302,7 @@ test('333 preview, inspection warnings, frozen scramble and manual penalty', asy
   await row.getByRole('button').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(original);
-  await expect(dialog).toContainText('Gốc:');
+  await expect(dialog).toContainText(/Gốc\s+\d/);
   await dialog.getByRole('combobox').selectOption('DNF');
   await dialog.getByText('Lưu mức phạt').click();
   await expect(page.getByTestId('timer-value')).toHaveText('DNF');
@@ -591,7 +591,10 @@ test('statistics, breakdown, chart filters, history and PB isolation', async ({
   await page.locator('button.metric').filter({ hasText: 'Ao12' }).click();
   await expect(modal.locator('.break-row')).toHaveCount(12);
   await expect(modal).toContainText('(10.00)');
-  await click('Đóng');
+  await modal
+    .getByRole('button', { name: 'Đóng', exact: true })
+    .first()
+    .click();
   await click('Thống kê');
   await expect(page.locator('.plot canvas')).toHaveCount(3);
   await expect(page.locator('.dashboard')).toContainText('Sub-15: 5/12');
@@ -606,7 +609,9 @@ test('statistics, breakdown, chart filters, history and PB isolation', async ({
   await page.getByLabel('Lọc phạt').selectOption('DNF');
   await expect(page.getByTestId('solve-row')).toHaveCount(1);
   await page.locator('.solve-time').click();
-  await click('Xóa lượt giải');
+  await modal
+    .getByRole('button', { name: 'Xóa lượt giải', exact: true })
+    .click();
   await click('Hoàn tác');
   await expect(count(page)).toHaveText('12');
   await click('Thống kê');

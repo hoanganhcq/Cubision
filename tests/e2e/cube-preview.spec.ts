@@ -11,6 +11,15 @@ test('orbit the current scramble and switch back to its net', async ({
     'Touch drag uses Chromium input events',
   );
   await page.goto('/');
+  if (process.env.PREVIEW_BUILD) {
+    await expect(page.locator('.offline-state')).toHaveAttribute(
+      'data-ready',
+      'true',
+      { timeout: 25000 },
+    );
+    await page.context().setOffline(true);
+    await page.reload();
+  }
   await expect(page.locator('.cube-net svg use')).toHaveCount(54);
   const scramble = await page.getByTestId('scramble').innerText();
   await page.getByRole('button', { name: '3D', exact: true }).click();

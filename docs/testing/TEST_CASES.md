@@ -1086,3 +1086,7 @@ Nhiều boundary trong một case là data-driven variants của cùng hành vi,
 ## 3. Quản lý kết quả tương lai
 
 Sau triển khai ghi Run ID, build, OS/browser/device, actual, evidence và defect IDs ở báo cáo chạy riêng; không sửa expected để ép PASS. Case bị blocked do thiếu thiết bị vẫn NOT RUN với lý do, không coi là đạt. [RTM](../management/REQUIREMENTS_TRACEABILITY.md) nối mỗi requirement tới case và milestone, không thể hiện test pass rate.
+
+## TASK 06 — Hosting regression
+
+Bổ sung production offline lần đầu mở 3D/kéo xoay trong [cube-preview](../../tests/e2e/cube-preview.spec.ts); giữ oracle timer/data/stats. Headers HTML/SW/manifest/hashed worker/WASM trên Pages thật: NOT RUN tại local Vite preview. [Actual TASK 06](../product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24).

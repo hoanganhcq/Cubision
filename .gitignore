@@ -16,3 +16,17 @@ visual-results/
 *.tsbuildinfo
 cubision-backup-*.json
 cubision-solves-*.csv
+
+# Local-only data (do not exclude application icons/fonts or test fixtures).
+.wrangler/
+.dev.vars
+.dev.vars.*
+backups/
+recordings/
+screenshots/
+tmp/
+temp/
+*.tmp
+*.bak
+*.pem
+*.key

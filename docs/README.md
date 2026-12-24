@@ -79,3 +79,5 @@ Không cósrc/package manifest/database/CI/hosting hiện hữu. Cây source tro
 ## 3. Maintenance policy
 
 Metadata dùng2026-12-22 và version0.1 cho bộ docs đầu. Tài liệu thay đổi cùng requirement/test/milestone/ADR ảnh hưởng. Testreport không trộn vào expected, target không đổi thành benchmark nếu không có raw evidence. Chỉ chốt ADR/OQ khi có quyết định được dẫn chứng; không chuyển NOT STARTED/NOT RUN do mới viết docs.
+
+- [Cloudflare Pages Alpha: build, deploy, PWA và rollback](deployment/CLOUDFLARE_PAGES.md) — TASK 06, chưa deploy thật.

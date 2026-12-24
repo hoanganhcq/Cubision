@@ -53,3 +53,7 @@ Scripts hiện có: `pnpm dev`, `pnpm check`, `pnpm lint`, `pnpm test`, `pnpm bu
 ## Definition of Done và báo cáo thay đổi
 
 Hoàn tất scope/AC được giao, checks phù hợp thực chạy, không regression/data loss/extra features, docs khớp và nêu limitations/câu hỏi mở. Báo cáo ngắn: **Kết quả → files thay đổi → checks/lệnh thực chạy → chưa chạy/risks → bước kế**. Dừng ở ranh giới milestone/task được giao.
+
+## TASK 06 — Alpha hosting
+
+Đã chuẩn bị Cloudflare Pages static SPA, Node 24/pnpm 10.34.5; chưa deploy thực tế. Thay thế ghi chú “chưa thiết lập deployment/Cloudflare Pages” phía trên: cấu hình đã có, hosting chưa kiểm. [Hướng dẫn](docs/deployment/CLOUDFLARE_PAGES.md), [actual/blockers](docs/product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24). Giữ nguyên scope hiện có và IndexedDB v1.

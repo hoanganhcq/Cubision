@@ -577,3 +577,51 @@ Mỗi milestone là một phạm vi có thể giao riêng cho coding agent sau k
 ### Bổ sung M06 — Xem scramble 3D
 
 2D mặc định, chuyển sang 3D để xoay góc nhìn của cùng scramble. [Kiểm thử chuột/cảm ứng](../../tests/e2e/cube-preview.spec.ts) đạt trên Chromium desktop và mobile giả lập (Windows, 2026-12-24). Không thay schema hoặc timer.
+
+## TASK 06 — Production Readiness & Cloudflare Pages (2026-12-24)
+
+### Phạm vi và thay đổi
+
+- Trước task: Git main sạch; static SPA Svelte5/Vite8, pnpm 10.34.5; CI Ubuntu Node22 chỉ chạy production.spec desktop. PWA injectManifest, worker, lazy ECharts/3D và IndexedDB v1 đã có. Chưa có cấu hình Pages.
+- Thêm [.node-version](../../.node-version), [headers](../../public/_headers), [hướng dẫn Pages](../deployment/CLOUDFLARE_PAGES.md). Sửa [CI](../../.github/workflows/ci.yml): Node24, E2E production desktop/mobile toàn suite, baseline build riêng cho safe-update. Không Actions deployment.
+- Mở rộng [.gitignore](../../.gitignore) cho local credentials/backup/recordings/screenshots/tmp; giữ lockfile/assets/fixtures. Rà tên file tracked và mẫu private-key/token phổ biến không phát hiện ứng viên; không phải bảo đảm secret scan toàn diện.
+- Sửa test harness cũ: nhãn Gốc không còn dấu hai chấm, scope close/delete trong dialog, không finish animation vô hạn. Thêm offline cold 3D. Không sửa UI/UX, core timer/statistics/scramble, DB schema hoặc dependencies/lockfile.
+- Rà import case-sensitive bằng danh sách Git: không có unresolved import file; ứng viên `./src` trong Vite là directory alias hợp lệ. Không thấy hardcoded localhost/local Windows path runtime; localhost trong tests/config chỉ phục vụ kiểm thử. Dynamic imports/worker URLs được Vite phát ra asset hash. Lock có native packages Linux; chưa chạy Linux thật.
+- Base mặc định / giữ nguyên. Không router nên không _redirects; không CSP/COEP/COOP. Headers revalidate file không version, immutable chỉ /assets hash; hosting thật cần xác nhận response.
+
+### Actual checks
+
+Windows, Node20.20.2, pnpm10.34.5, Playwright1.66.1 Chromium desktop và Pixel7 emulation; không dùng browser profile/database người dùng.
+
+| Lệnh / bài kiểm | Kết quả thực tế |
+| --- | --- |
+| pnpm install --frozen-lockfile | PASS sau chạy CI=true ngoài sandbox và dừng Vite khóa lightningcss; lock không đổi. Lần đầu FAIL no-TTY, lần sau EPERM khóa native file. |
+| pnpm check | PASS, 0 errors / 0 warnings |
+| pnpm lint | PASS ban đầu; sau sửa tests có formatting FAIL đã format lại; kết quả cuối ghi bên dưới |
+| pnpm test | PASS 92 tests / 7 files; lần trong sandbox FAIL spawn EPERM, chạy ngoài sandbox đạt |
+| pnpm build | PASS, gồm typecheck + Vite + SW |
+| pnpm exec playwright install chromium | PASS |
+| PREVIEW_BUILD=1 CI=true pnpm test:e2e --output=test-results/production-clean | FAIL: 53 PASS, 3 FAIL, 2 skipped (desktop bỏ 2 touch-only, mobile chạy). 2 lỗi max-scale containment desktop/mobile; 1 locator delete desktop đã sửa sau lần chạy này. |
+| Offline production / safe update / 3D | PASS cả desktop/mobile trong full run: 100 solves, inspection/audio, cold scramble/2D/ECharts, settings/sessions/history, JSON/CSV import/export, reload persistence; 3D cold offline drag; update qua build baseline có sẵn trong playwright-report/release-a, giữ solve sau reload, chặn update đang giải và khi còn tab khác. |
+| Dev-only pnpm test:e2e đối chiếu | ABORTED: phát hiện tái sử dụng production server, không tính làm bằng chứng dev. Hai run đầu có artifact collision nên dùng full run production-clean độc lập làm evidence chính. |
+| Linux Ubuntu / Node24 / Pages headers HTTPS / remote deploy / thiết bị thật / Firefox/Safari | NOT RUN. CI đã cấu hình nhưng chưa push/run remote. |
+
+Bản chạy production đầu 46 PASS/10 FAIL/2 skipped gồm test harness cũ và artifact collision, không dùng để tuyên bố lỗi sản phẩm ngoài các lỗi được tái hiện độc lập. Không sửa assertions layout để che failure.
+
+### Build đo thực tế
+
+- dist: **4.196.694 bytes**, 56 files (gồm _headers và SW), khoảng 4,00 MiB, không phải compressed transfer.
+- Entry JS: **385.917 bytes**, gzip build report **131,42 kB**; đây là entry, không phải tổng startup graph gồm cubing worker/lazy imports.
+- Lazy 3D twisty: **789.959 bytes** (lớn nhất), gzip **203,00 kB**; Dashboard/ECharts **588.487 bytes**, gzip **197,85 kB**; backup worker **225.981 bytes**. WASM byte payload JS hai bản **553.558 / 553.524 bytes**. Không có .wasm rời.
+- Workbox build: **58 entries / 4077,66 KiB**; Cache Storage runtime: **54 keys / 4.175.521 bytes**. Workbox deduplicate URL (manifest/icons xuất hiện lặp do include/public glob), không phải thiếu 4 assets. Không tính storage overhead.
+- Cảnh báo: cubing `new URL(twsearch_wasm_bg.wasm)` không resolve build-time; source thực nạp Uint8Array từ lazy JS và truyền buffer vào WASM init, offline 333 đạt. Không chứng minh các puzzle ngoài scope. Vite chunk >500kB (3D/ECharts/WASM); plugin PWA dùng inlineDynamicImports deprecated; plugin timing warning; Playwright NO_COLOR/FORCE_COLOR. Không tắt warning hoặc cắt assets bằng tay.
+
+### Blocker và bước tiếp
+
+Max-scale timer containment FAIL ở desktop/mobile: span vượt parent khi 10 giây, chưa xác minh bằng thiết bị thật; không đổi UI hoặc nới oracle trong TASK06. Cần xử lý riêng trước khi coi CI xanh. Node24/Linux và Pages HTTP MIME/cache headers vẫn NOT RUN; không có bằng chứng deploy thực tế. [Cấu hình và checklist](../deployment/CLOUDFLARE_PAGES.md). Không commit/push/deploy, không xóa IndexedDB. Kết luận: **NOT READY FOR DEPLOYMENT** cho tới khi các regression được giải quyết và checks bắt buộc đạt.
+
+### Kiểm tra cuối sau sửa locator
+
+- `PREVIEW_BUILD=1 CI=true pnpm test:e2e --grep 'statistics, breakdown|stable decimal' --output=test-results/final-focused`: **2 PASS** (statistics desktop/mobile), **2 FAIL** (max-scale layout desktop/mobile). Không chạy lại toàn bộ suite sau sửa locator cuối; không cộng số thành một full-run PASS giả định.
+- `pnpm lint`: **PASS** cuối cùng sau format README/test. `pnpm check`: **PASS** sau thay test, 0 errors/0 warnings; thay cuối chỉ scope locator, lint đạt. `git diff --check`: **PASS** (cảnh báo CRLF không phải whitespace error).
+- CI baseline build command mới chưa chạy trên Ubuntu; local update dùng baseline production có sẵn từ task trước. Không claim CI xanh. Trạng thái cuối vẫn **NOT READY FOR DEPLOYMENT**.

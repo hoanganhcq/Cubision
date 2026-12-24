@@ -109,3 +109,7 @@ Phase 0: chỉ checks tài liệu được ghi tại [Documentation Review](../m
 ## 10. Bổ sung kiểm guard backup
 
 Trong TC-029/TC-030/TC-063, thử snapshot vượt 128 MiB hoặc100000 solves trước export: phải báo chưa tạo được backup tương thích, không download rồi báo success hoặc bớt dữ liệu. Đo actual JSON bytes/peak memory với100k fixtures; file lớn hơn guard thuộc negative case, không gán import benchmark PASS. Round-trip kiểm imported IDs, không yêu cầu xóa default session ở đích.
+
+## TASK 06 — Alpha readiness
+
+Suite hiện có chạy production preview, Chromium desktop/Pixel 7 emulation; kiểm offline lạnh 3D bổ sung vào cube-preview. CI Node24 Ubuntu tạo build baseline riêng cho update.spec trước E2E để tránh skip âm thầm. Không suy ra Linux/Node24/Pages headers PASS từ Windows Node20. [Actual/blockers](../product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24); [checklist hosting](../deployment/CLOUDFLARE_PAGES.md). Không đổi release criteria MVP thành Alpha PASS.

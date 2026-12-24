@@ -182,7 +182,9 @@ test('stable decimal at ten seconds, uncut minutes and hours at maximum scale', 
       const dot = text.textContent!.indexOf('.');
       range.setStart(text, dot);
       range.setEnd(text, dot + 1);
-      const container = node.parentElement!.getBoundingClientRect();
+      const container = (
+        node.closest('.timer-surface') ?? node.parentElement!
+      ).getBoundingClientRect();
       const rect = node.getBoundingClientRect();
       return {
         x: range.getBoundingClientRect().x,

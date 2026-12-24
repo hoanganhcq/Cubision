@@ -10,14 +10,16 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      # A distinct build is required; otherwise update.spec.ts silently skips.
+      - run: pnpm exec vite build --outDir playwright-report/release-a --define 'import.meta.env.APP_VERSION="update-baseline"'
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test --project=desktop-chromium production.spec.ts
+      - run: pnpm test:e2e
         env:
           PREVIEW_BUILD: '1'

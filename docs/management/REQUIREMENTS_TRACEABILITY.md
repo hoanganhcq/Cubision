@@ -163,3 +163,7 @@ Goal→Story→FR/NFR→BR→Module→Entity→TC→Milestone. Goal/Story nguồ
 - P1 còn lại cũng được nối TC/M và thuộc release MVP; không nghĩa là có thể bỏ.
 
 Mẫu số coverage là từng definition FR/NFR tại heading SRS, không đếm lần ID được nhắc. BR/UC không cộng vào denominator requirement coverage. Reference checks đối chiếu mọi ID với definitions thật và mỗi dòng P0 có TC/M; tính toán từ file sẽ được ghi ở [Review](DOCUMENTATION_REVIEW.md). Tất cả TC vẫn NOT RUN. Coverage100% ở đây không chứng minh test đủ mọi bug hoặc sản phẩm đã sẵn sàng phát hành.
+
+## TASK 06 — Alpha static deployment
+
+Không thêm FR/schema. Evidence hosting/PWA scope hiện có: [hướng dẫn](../deployment/CLOUDFLARE_PAGES.md), [CI](../../.github/workflows/ci.yml), [production](../../tests/e2e/production.spec.ts), [offline 3D](../../tests/e2e/cube-preview.spec.ts), [safe update](../../tests/e2e/update.spec.ts). [Actual/blockers](../product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24); không đánh dấu toàn bộ MVP nghiệm thu.

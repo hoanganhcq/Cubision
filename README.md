@@ -1,6 +1,6 @@
 # Cubision — Core Timer
 
-Ứng dụng luyện tập Rubik 3×3 local-first. **TASK 05C** đã triển khai timer, scramble 333, cube 2D, inspection, phiên, nhập tay, chỉnh phạt, lịch sử, thống kê, cài đặt, sao lưu và PWA; chưa phải toàn bộ MVP. Không backend, cloud, camera hoặc deployment.
+Ứng dụng luyện tập Rubik 3×3 local-first. **TASK 05C.1** đã triển khai timer, scramble 333, cube 2D/3D, inspection, phiên, nhập tay, chỉnh phạt, lịch sử, thống kê, cài đặt, sao lưu và PWA; chưa phải toàn bộ MVP. **TASK 06** chuẩn bị Cloudflare Pages Alpha, chưa deploy thật. Không backend, cloud hoặc camera.
 
 ## Chạy local
 
@@ -74,3 +74,7 @@ Multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth, recording/splits, cloud
 Xem kết quả theo từng nhiệm vụ trong [Roadmap](docs/product/ROADMAP.md).
 
 [Nguồn gốc](Rubik_Timer_Vision_App.md) giữ nguyên. Chỉ khởi tạo Git, commit hoặc push khi được giao rõ ràng; không đưa backup cá nhân, dependencies, bản build, ảnh và kết quả kiểm thử local vào commit.
+
+## Alpha deployment — TASK 06
+
+Hướng dẫn cấu hình Pages, cache/PWA, cập nhật và rollback: [Cloudflare Pages](docs/deployment/CLOUDFLARE_PAGES.md). CI Ubuntu dùng Node 24/pnpm 10.34.5, frozen lockfile, check/lint/unit/build và E2E production desktop/mobile. Chưa commit/push/deploy; xem [bằng chứng và blockers](docs/product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24) trước triển khai.

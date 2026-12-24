@@ -13,7 +13,9 @@ test('visual verification of timer, pages and settings', async ({
   await page.evaluate(() => document.fonts.ready);
   async function capture(name: string, fullPage = false) {
     await page.evaluate(() =>
-      document.getAnimations().forEach((a) => a.finish()),
+      document.getAnimations().forEach((a) => {
+        if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+      }),
     );
     await page.screenshot({
       path: 'visual-results/' + name + '.png',

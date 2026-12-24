@@ -327,3 +327,7 @@ Future cloud cần migration/sync conflict/outbox policy riêng; userId không b
 ## 16. References và mức xác minh
 
 Đã đọc ngày **2026-12-22**: [Svelte overview](https://svelte.dev/docs/svelte/overview), [MDN performance.now](https://developer.mozilla.org/en-US/docs/Web/API/Performance/now), [MDN Event.timeStamp](https://developer.mozilla.org/en-US/docs/Web/API/Event/timeStamp), [cubing scramble](https://js.cubing.net/cubing/scramble/), [cubing twisty](https://js.cubing.net/cubing/twisty/), [Dexie Design/transactions/versioning](https://dexie.org/docs/Tutorial/Design), [Vite PWA prompt update](https://vite-pwa-org.netlify.app/guide/prompt-for-update). Đây là xác minh tài liệu API, chưa chứng minh stack chạy cùng version, CSP, cache graph hoặc precision trên thiết bị. Workbox/Svelte component exact versions và hosting headers là gate M01/M06/M15/M17.
+
+## TASK 06 — Static hosting (2026-12-24)
+
+Cloudflare Pages Git integration, main, pnpm build → dist, base /; Node 24/pnpm 10.34.5. Không router/backend/SSR, không cần _redirects. [Headers](../../public/_headers) revalidate unversioned resources và immutable riêng Vite hashed assets; không CSP/COEP/COOP. Không thay UI, timer/statistics/scramble hoặc IndexedDB v1. [Vận hành](../deployment/CLOUDFLARE_PAGES.md). Hosting thật/Linux/Node24 chưa kiểm tại máy Windows.
