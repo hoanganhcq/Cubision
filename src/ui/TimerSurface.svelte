@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from './i18n.svelte';
   import { onMount } from 'svelte';
-  import { Check, Circle, TriangleAlert } from '@lucide/svelte';
+  import { Check, TriangleAlert } from '@lucide/svelte';
   import {
     connectBrowserTimer,
     type BrowserTimer,
@@ -44,18 +44,145 @@
   let rippleKey = $state(0);
   let inspectEnterKey = $state(0);
   let prevInspecting = false;
-  const RING_RADIUS = 112;
+  const RING_RADIUS = 104;
+  const ORBIT_RADIUS = 115;
   const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-  const TICK_8_ANGLE = (8 / 15) * 360 - 90;
-  const TICK_12_ANGLE = (12 / 15) * 360 - 90;
   const tickPos = (deg: number, r: number) => {
     const rad = (deg * Math.PI) / 180;
     return { x: 120 + r * Math.cos(rad), y: 120 + r * Math.sin(rad) };
   };
-  const tick8A = tickPos(TICK_8_ANGLE, RING_RADIUS - 5);
-  const tick8B = tickPos(TICK_8_ANGLE, RING_RADIUS + 5);
-  const tick12A = tickPos(TICK_12_ANGLE, RING_RADIUS - 5);
-  const tick12B = tickPos(TICK_12_ANGLE, RING_RADIUS + 5);
+  const DIAL_TICKS = Array.from({ length: 15 }, (_, i) => {
+    const deg = (i / 15) * 360 - 90;
+    const major = i === 0 || i === 8 || i === 12;
+    const inner = tickPos(deg, RING_RADIUS - (major ? 5.6 : 3.4));
+    const outer = tickPos(deg, RING_RADIUS + (major ? 5.6 : 3.4));
+    return {
+      sec: i,
+      kind: i === 8 ? 'is-8' : i === 12 ? 'is-12' : i === 0 ? 'is-0' : '',
+      x1: inner.x,
+      y1: inner.y,
+      x2: outer.x,
+      y2: outer.y,
+    };
+  });
+  const cometRay = (len: number, hw: number) => {
+    const p = +(len * 0.72).toFixed(2);
+    return `M0 0Q${p} ${-hw} ${len} 0Q${p} ${hw} 0 0Z`;
+  };
+  const FUSE_RAYS = [
+    {
+      angle: 174,
+      d: cometRay(15, 0.78),
+      dist: '40px',
+      dur: '410ms',
+      delay: '0ms',
+      tone: 'is-hot',
+    },
+    {
+      angle: 187,
+      d: cometRay(13, 0.68),
+      dist: '34px',
+      dur: '370ms',
+      delay: '-135ms',
+      tone: 'is-warm',
+    },
+    {
+      angle: 161,
+      d: cometRay(13.5, 0.7),
+      dist: '36px',
+      dur: '450ms',
+      delay: '-255ms',
+      tone: '',
+    },
+    {
+      angle: 201,
+      d: cometRay(11, 0.62),
+      dist: '27px',
+      dur: '340ms',
+      delay: '-65ms',
+      tone: 'is-hot',
+    },
+    {
+      angle: 148,
+      d: cometRay(11.5, 0.64),
+      dist: '30px',
+      dur: '400ms',
+      delay: '-190ms',
+      tone: 'is-warm',
+    },
+    {
+      angle: 179,
+      d: cometRay(14, 0.66),
+      dist: '43px',
+      dur: '490ms',
+      delay: '-305ms',
+      tone: '',
+    },
+    {
+      angle: 215,
+      d: cometRay(9.5, 0.56),
+      dist: '22px',
+      dur: '310ms',
+      delay: '-215ms',
+      tone: 'is-warm',
+    },
+    {
+      angle: 135,
+      d: cometRay(10, 0.58),
+      dist: '24px',
+      dur: '350ms',
+      delay: '-90ms',
+      tone: '',
+    },
+    {
+      angle: 168,
+      d: cometRay(12, 0.72),
+      dist: '33px',
+      dur: '380ms',
+      delay: '-335ms',
+      tone: 'is-hot',
+    },
+    {
+      angle: 193,
+      d: cometRay(12, 0.62),
+      dist: '31px',
+      dur: '430ms',
+      delay: '-40ms',
+      tone: '',
+    },
+    {
+      angle: 155,
+      d: cometRay(10.5, 0.58),
+      dist: '28px',
+      dur: '330ms',
+      delay: '-285ms',
+      tone: 'is-hot',
+    },
+    {
+      angle: 208,
+      d: cometRay(9.5, 0.58),
+      dist: '24px',
+      dur: '390ms',
+      delay: '-160ms',
+      tone: 'is-warm',
+    },
+    {
+      angle: 182,
+      d: cometRay(8, 0.52),
+      dist: '38px',
+      dur: '470ms',
+      delay: '-115ms',
+      tone: 'is-warm',
+    },
+    {
+      angle: 142,
+      d: cometRay(8.5, 0.52),
+      dist: '26px',
+      dur: '360ms',
+      delay: '-230ms',
+      tone: 'is-hot',
+    },
+  ] as const;
   $effect(() => {
     if (cleared) controller?.discard();
   });
@@ -77,6 +204,8 @@
   const inspectProgress = $derived(
     elapsed == null ? 0 : Math.min(1, Math.max(0, elapsed / 15000)),
   );
+  const tipPoint = $derived(tickPos(inspectProgress * 360 - 90, RING_RADIUS));
+  const gradTip = $derived(tickPos(inspectProgress * 360, RING_RADIUS));
   const inspectSecond = $derived(
     elapsed == null ? null : Math.ceil((15000 - elapsed) / 1000),
   );
@@ -176,10 +305,8 @@
           size={15}
         />{:else if snapshot.interrupted || snapshot.clockInvalid}<TriangleAlert
           size={15}
-        />{:else}<Circle
-          size={7}
-          fill="currentColor"
-        />{/if}{status}{snapshot.interrupted
+        />{:else}<span class="status-dot" aria-hidden="true"
+        ></span>{/if}{status}{snapshot.interrupted
         ? ' · ' + t('Interrupted')
         : ''}{elapsed != null && warning
         ? ' · ' + warning + 's'
@@ -204,35 +331,120 @@
           fill="none"
           aria-hidden="true"
         >
+          <defs>
+            <linearGradient
+              id="inspect-arc-grad"
+              gradientUnits="userSpaceOnUse"
+              x1={gradTip.x}
+              y1={gradTip.y}
+              x2={240 - gradTip.x}
+              y2={240 - gradTip.y}
+            >
+              <stop offset="0%" class="inspect-grad-tip" />
+              <stop offset="38%" class="inspect-grad-mid" />
+              <stop offset="100%" class="inspect-grad-tail" />
+            </linearGradient>
+            <linearGradient
+              id="fuse-wake-grad"
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              y1="0"
+              x2="-26"
+              y2="3"
+            >
+              <stop offset="0%" class="fuse-wake-start" />
+              <stop offset="45%" class="fuse-wake-mid" />
+              <stop offset="100%" class="fuse-wake-end" />
+            </linearGradient>
+          </defs>
+          <g class="inspect-orbit-group">
+            <circle
+              class="inspect-orbit"
+              cx="120"
+              cy="120"
+              r={ORBIT_RADIUS}
+              stroke-dasharray="2 8 11 8 2 14"
+            />
+            <circle
+              class="inspect-orbit-echo"
+              cx="120"
+              cy="120"
+              r={ORBIT_RADIUS + 3.6}
+              stroke-dasharray="16 42 4 48"
+            />
+          </g>
           <circle
             class="inspect-ring-track"
             cx="120"
             cy="120"
             r={RING_RADIUS}
           />
-          <line
-            class="inspect-tick-mark is-8"
-            x1={tick8A.x}
-            y1={tick8A.y}
-            x2={tick8B.x}
-            y2={tick8B.y}
-          />
-          <line
-            class="inspect-tick-mark is-12"
-            x1={tick12A.x}
-            y1={tick12A.y}
-            x2={tick12B.x}
-            y2={tick12B.y}
-          />
-          {#if inspectProgress < 1}<circle
-              class="inspect-ring-progress"
+          {#each DIAL_TICKS as tick (tick.sec)}
+            <line
+              class={[
+                'inspect-tick-mark',
+                tick.kind,
+                {
+                  'is-passed':
+                    (elapsed ?? 0) >= tick.sec * 1000 && tick.sec > 0,
+                },
+              ]}
+              x1={tick.x1}
+              y1={tick.y1}
+              x2={tick.x2}
+              y2={tick.y2}
+            />
+          {/each}
+          {#if inspectProgress < 1}
+            <circle
+              class="inspect-ring-glow"
               cx="120"
               cy="120"
               r={RING_RADIUS}
               stroke-dasharray={RING_CIRCUMFERENCE}
               stroke-dashoffset={-RING_CIRCUMFERENCE * inspectProgress}
               transform="rotate(-90 120 120)"
-            />{/if}
+            />
+            <circle
+              class="inspect-ring-progress"
+              cx="120"
+              cy="120"
+              r={RING_RADIUS}
+              stroke="url(#inspect-arc-grad)"
+              stroke-dasharray={RING_CIRCUMFERENCE}
+              stroke-dashoffset={-RING_CIRCUMFERENCE * inspectProgress}
+              transform="rotate(-90 120 120)"
+            />
+            <g
+              class="fuse-head"
+              transform={`translate(${tipPoint.x} ${tipPoint.y}) rotate(${inspectProgress * 360})`}
+            >
+              <circle class="inspect-tip-halo" cx="0" cy="0" r="8.5" />
+              <path
+                class="fuse-wake"
+                d="M0 0Q-12 0.7 -25 3"
+                stroke="url(#fuse-wake-grad)"
+              />
+              <g class="fuse-sparks">
+                {#each FUSE_RAYS as ray, idx (idx)}
+                  <g transform={`rotate(${ray.angle})`}>
+                    <path
+                      class={['fuse-ray', ray.tone]}
+                      d={ray.d}
+                      style:--dist={ray.dist}
+                      style:--dur={ray.dur}
+                      style:--delay={ray.delay}
+                    />
+                  </g>
+                {/each}
+              </g>
+              <path
+                class="fuse-star"
+                d="M-8.5 0L0 -1.15L5 0L0 1.15ZM0 -5.4L0.95 0L0 5.4L-0.95 0Z"
+              />
+              <circle class="inspect-tip-dot" cx="0" cy="0" r="3.2" />
+            </g>
+          {/if}
         </svg>
       {/if}
       <span

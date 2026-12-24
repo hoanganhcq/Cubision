@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t, locale } from '../../ui/i18n.svelte';
   import { spotlight } from '../../ui/spotlight';
-  import { Plus, Timer, Trash2, TriangleAlert } from '@lucide/svelte';
+  import { Copy, Plus, Timer, Trash2, TriangleAlert, X } from '@lucide/svelte';
   import type { Penalty } from '../../core/timer/inspection';
   import { formatDuration } from '../../core/timer/format-duration';
   import {
@@ -14,7 +14,13 @@
   } from './practice-solve';
 
   import type { Practice } from '../practice.svelte';
-  import { score, label, type Detail, type Size } from '../../core/statistics';
+  import {
+    breakdown,
+    score,
+    label,
+    type Detail,
+    type Size,
+  } from '../../core/statistics';
   import { display } from '../stats/display';
   let query = $state(''),
     filter = $state(''),
@@ -80,6 +86,24 @@
     }
   }
 
+  let windowView = $state.raw<
+    { anchor: string; first: string; marks: Map<string, boolean> } | undefined
+  >();
+  const contiguous = $derived(
+    !full || (sort === 'new' && !query.trim() && !filter && !source),
+  );
+  function previewWindow(n: Size, index: number) {
+    const d = store.stats.metric(n).at(store.stats.rows, index);
+    if (!d || !d.rows.length) return;
+    windowView = {
+      anchor: d.end.id,
+      first: d.rows[0]?.id ?? '',
+      marks: new Map(breakdown(d.rows, n).map((r) => [r.p.id, r.removed])),
+    };
+  }
+  function clearWindow() {
+    windowView = undefined;
+  }
   function quickPenalty(solve: Solve, p: 'PLUS2' | 'DNF') {
     if (active) return;
     const next = solve.penalty === p ? 'NONE' : p;
@@ -89,6 +113,48 @@
     }
     void store.save({ ...solve, ...editPenalty(solve, next) }, 'edit');
   }
+  let panelEl = $state<HTMLElement>();
+  let floating = $state.raw<
+    { solve: Solve; top: number; left: number } | undefined
+  >();
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  function showRowActions(solve: Solve, e: PointerEvent) {
+    if (full || active || e.pointerType !== 'mouse') return;
+    if (solve.sessionId !== store.current?.id || !panelEl) return;
+    const tr = e.currentTarget;
+    if (!(tr instanceof HTMLElement)) return;
+    const pRect = panelEl.getBoundingClientRect();
+    if (pRect.right + 122 > window.innerWidth) return;
+    const rRect = tr.getBoundingClientRect();
+    clearTimeout(hideTimer);
+    floating = {
+      solve,
+      top: rRect.top + rRect.height / 2,
+      left: pRect.right + 8,
+    };
+  }
+  function scheduleHideActions() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      floating = undefined;
+    }, 120);
+  }
+  function keepActions() {
+    clearTimeout(hideTimer);
+  }
+  function clearActionsNow() {
+    clearTimeout(hideTimer);
+    floating = undefined;
+  }
+  const floatingSolve = $derived(
+    floating
+      ? (solves.find((s) => s.id === floating?.solve.id) ?? floating.solve)
+      : undefined,
+  );
+  $effect(() => {
+    if (active) clearActionsNow();
+    return () => clearTimeout(hideTimer);
+  });
   let choice = $state<Penalty>('NONE');
   export function enter() {
     choice = 'NONE';
@@ -108,7 +174,11 @@
   }
 </script>
 
-<aside class="history-panel panel" aria-labelledby="history-title">
+<aside
+  bind:this={panelEl}
+  class="history-panel panel"
+  aria-labelledby="history-title"
+>
   <div class="panel-heading">
     <div class="section-title">
       <h2 id="history-title">{full ? t('History') : store.current?.name}</h2>
@@ -164,15 +234,18 @@
   {#if !filtered.length && solves.length && full}<p>
       {t('No matching solves')}
     </p>{:else}
-    <div class="history-table-wrap">
-      <table {@attach spotlight}>
+    <div class="history-table-wrap" onscroll={clearActionsNow}>
+      <table
+        {@attach spotlight}
+        data-window={windowView ? (contiguous ? 'rail' : 'tint') : undefined}
+      >
         <thead>
           <tr>
             <th>#</th><th>{t('Time')}</th><th>Ao5</th><th>
               Ao12
             </th>{#if full}<th>{t('Date and time')}</th><th>
                 {t('Comment')}
-              </th>{/if}<th class="row-actions-head" aria-hidden="true"></th>
+              </th><th class="row-actions-head" aria-hidden="true"></th>{/if}
           </tr>
         </thead>
         <tbody>
@@ -189,7 +262,13 @@
                   index === solves.length - 1 &&
                   !active &&
                   store.pbWins.includes(1),
+                'in-window': !!windowView?.marks.has(solve.id),
+                'window-trim': windowView?.marks.get(solve.id) === true,
+                'window-anchor': windowView?.anchor === solve.id,
+                'window-first': windowView?.first === solve.id,
               }}
+              onpointerenter={(e) => showRowActions(solve, e)}
+              onpointerleave={scheduleHideActions}
             >
               <td><span class="row-index">{index + 1}</span></td>
               <td>
@@ -219,6 +298,10 @@
                       title={label(series.n)}
                       disabled={active}
                       onclick={() => show(series.at(store.stats.rows, index)!)}
+                      onpointerenter={() => previewWindow(series.n, index)}
+                      onpointerleave={clearWindow}
+                      onfocus={() => previewWindow(series.n, index)}
+                      onblur={clearWindow}
                     >
                       {display(series.values[index])}
                     </button>{/if}
@@ -226,42 +309,42 @@
               {/each}
               {#if full}<td>
                   {new Date(solve.solvedAt).toLocaleString(locale.language)}
-                </td><td>{solve.comment}</td>{/if}
-              {#if solve.sessionId === store.current?.id}<td
-                  class="row-actions-cell"
-                >
-                  <div class="row-actions" role="group">
-                    <button
-                      type="button"
-                      disabled={active}
-                      aria-pressed={solve.penalty === 'PLUS2'}
-                      title="+2"
-                      onclick={() => quickPenalty(solve, 'PLUS2')}
-                    >
-                      +2
-                    </button>
-                    <button
-                      type="button"
-                      disabled={active}
-                      aria-pressed={solve.penalty === 'DNF'}
-                      title="DNF"
-                      onclick={() => quickPenalty(solve, 'DNF')}
-                    >
-                      DNF
-                    </button>
-                    <button
-                      type="button"
-                      class="row-delete"
-                      disabled={active}
-                      title={t('Delete solve')}
-                      aria-label={t('Delete solve')}
-                      onclick={() =>
-                        void store.save(solve, 'delete').then(focus)}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </td>{/if}
+                </td><td>{solve.comment}</td>
+                {#if solve.sessionId === store.current?.id}<td
+                    class="row-actions-cell"
+                  >
+                    <div class="row-actions" role="group">
+                      <button
+                        type="button"
+                        disabled={active}
+                        aria-pressed={solve.penalty === 'PLUS2'}
+                        title="+2"
+                        onclick={() => quickPenalty(solve, 'PLUS2')}
+                      >
+                        +2
+                      </button>
+                      <button
+                        type="button"
+                        disabled={active}
+                        aria-pressed={solve.penalty === 'DNF'}
+                        title="DNF"
+                        onclick={() => quickPenalty(solve, 'DNF')}
+                      >
+                        DNF
+                      </button>
+                      <button
+                        type="button"
+                        class="row-delete"
+                        disabled={active}
+                        title={t('Delete solve')}
+                        aria-label={t('Delete solve')}
+                        onclick={() =>
+                          void store.save(solve, 'delete').then(focus)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </td>{:else}<td class="row-actions-cell"></td>{/if}{/if}
             </tr>{/each}
         </tbody>
       </table>
@@ -271,60 +354,159 @@
         </div>{/if}
     </div>{/if}
 </aside>
+{#if !full && floating && floatingSolve}
+  <div
+    class="row-actions row-actions-float"
+    role="group"
+    style:top={floating.top + 'px'}
+    style:left={floating.left + 'px'}
+    onpointerenter={keepActions}
+    onpointerleave={scheduleHideActions}
+  >
+    <button
+      type="button"
+      disabled={active}
+      aria-pressed={floatingSolve.penalty === 'PLUS2'}
+      title="+2"
+      onclick={() => quickPenalty(floatingSolve, 'PLUS2')}
+    >
+      +2
+    </button>
+    <button
+      type="button"
+      disabled={active}
+      aria-pressed={floatingSolve.penalty === 'DNF'}
+      title="DNF"
+      onclick={() => quickPenalty(floatingSolve, 'DNF')}
+    >
+      DNF
+    </button>
+    <button
+      type="button"
+      class="row-delete"
+      disabled={active}
+      title={t('Delete solve')}
+      aria-label={t('Delete solve')}
+      onclick={() => {
+        clearActionsNow();
+        void store.save(floatingSolve, 'delete').then(focus);
+      }}
+    >
+      <Trash2 size={13} />
+    </button>
+  </div>
+{/if}
 <dialog
   bind:this={dialog}
-  class="panel solve-dialog"
+  class="panel solve-dialog solve-detail-dialog"
   aria-label={t('Solve details')}
 >
   {#if selected}
-    <h2>
-      {t('Solve details')} · {store.sessions.find(
-        (s) => s.id === selected?.sessionId,
-      )?.name}
-    </h2>
-    <strong>{single(selected)} · 3×3×3</strong>
-    <p>
-      {t('Raw')}: {formatDuration(selected.durationMs)} ({selected.durationMs} ms)
-    </p>
-    <p>
-      Inspection: {selected.inspectionMs === null
-        ? t('Off')
-        : selected.inspectionMs + ' ms'} · {selected.source}
-    </p>
-    <p>
-      {new Date(selected.solvedAt).toLocaleString(locale.language)}
-      {selected.interrupted ? '· ' + t('Interrupted') : ''}
-    </p>
-    <p class="algorithm">{selected.scramble || t('No scramble')}</p>
-    {#if selected.sessionId !== store.current?.id}<p>
-        {selected.penalty} · {selected.comment}
+    <div class="dialog-header">
+      <div class="dialog-title-group">
+        <h2>{t('Solve details')}</h2>
+        <span class="count-badge">
+          {store.sessions.find((s) => s.id === selected?.sessionId)?.name}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="dialog-close"
+        aria-label={t('Close')}
+        onclick={() => dialog.close()}
+      >
+        <X size={18} />
+      </button>
+    </div>
+
+    <div class="detail-hero">
+      <strong
+        class={[
+          'detail-hero-time',
+          {
+            'is-plus2': selected.penalty === 'PLUS2',
+            'is-dnf': selected.penalty === 'DNF',
+          },
+        ]}
+      >
+        {single(selected)}
+      </strong>
+      <div class="detail-pills">
+        <span class="detail-pill">3×3×3</span>
+        {#if selected.penalty === 'PLUS2'}<span class="detail-pill is-warn">
+            +2
+          </span>{:else if selected.penalty === 'DNF'}<span
+            class="detail-pill is-danger"
+          >
+            DNF
+          </span>{/if}
+        {#if selected.interrupted}<span class="detail-pill is-warn">
+            <TriangleAlert size={12} />{t('Interrupted')}
+          </span>{/if}
+      </div>
+    </div>
+
+    <div class="detail-meta">
+      <div class="detail-meta-item">
+        <span>{t('Raw')}</span>
+        <b title={selected.durationMs + ' ms'}>
+          {formatDuration(selected.durationMs)}
+          <small>({Number(selected.durationMs.toFixed(1))} ms)</small>
+        </b>
+      </div>
+      <div class="detail-meta-item">
+        <span>Inspection</span>
+        <b>
+          {selected.inspectionMs === null
+            ? t('Off')
+            : selected.inspectionMs + ' ms'}
+        </b>
+      </div>
+      <div class="detail-meta-item">
+        <span>{t('Source')}</span>
+        <b>{selected.source}</b>
+      </div>
+      <div class="detail-meta-item">
+        <span>{t('Date and time')}</span>
+        <b>{new Date(selected.solvedAt).toLocaleString(locale.language)}</b>
+      </div>
+    </div>
+
+    <div class="detail-scramble">
+      <p class="algorithm">{selected.scramble || t('No scramble')}</p>
+      {#if selected.sessionId === store.current?.id}
+        <div class="detail-copy-row">
+          <button
+            type="button"
+            disabled={!selected.scramble}
+            onclick={() => selected && copy(selected.scramble)}
+          >
+            <Copy size={13} />{t('Copy scramble')}
+          </button>
+          <button
+            type="button"
+            onclick={() => selected && copy(single(selected))}
+          >
+            <Copy size={13} />{t('Copy result')}
+          </button>
+          {#if feedback}<span class="detail-feedback" role="status">
+              {feedback}
+            </span>{/if}
+        </div>
+      {/if}
+    </div>
+
+    {#if selected.sessionId !== store.current?.id}
+      <p class="detail-readonly">
+        {selected.penalty} · {selected.comment || '—'}
       </p>
-      <button onclick={() => dialog.close()}>{t('Close')}</button>{:else}
-      <button
-        disabled={!selected.scramble}
-        onclick={() => selected && copy(selected.scramble)}
-      >
-        {t('Copy scramble')}
-      </button>
-      <button onclick={() => selected && copy(single(selected))}>
-        {t('Copy result')}
-      </button>
-      <p role="status">{feedback}</p>
-      <label>
-        {t('Comment')}<textarea maxlength="2000" bind:value={comment}
-        ></textarea>
-      </label>
-      <button
-        onclick={() => {
-          if (selected) {
-            dialog.close();
-            void store.save(selected, 'delete').then(focus);
-          }
-        }}
-      >
-        {t('Delete solve')}
-      </button>
-      <label>
+      <div class="dialog-footer">
+        <button type="button" onclick={() => dialog.close()}>
+          {t('Close')}
+        </button>
+      </div>
+    {:else}
+      <label class="detail-field">
         {t('Penalty')}
         <select bind:value={choice}>
           <option value="NONE">{t('No penalty')}</option><option value="PLUS2">
@@ -332,26 +514,50 @@
           </option><option value="DNF">DNF</option>
         </select>
       </label>
-      {#if selected.penaltyReason === 'INSPECTION'}<p>
+      {#if selected.penaltyReason === 'INSPECTION'}<p class="detail-note">
           {t('Saving overrides the inspection penalty.')}
         </p>{/if}
-      <div class="review-actions">
-        <button onclick={() => dialog.close()}>{t('Close')}</button><button
+      <label class="detail-field">
+        {t('Comment')}<textarea rows="2" maxlength="2000" bind:value={comment}
+        ></textarea>
+      </label>
+      <div class="dialog-footer">
+        <button
+          type="button"
+          class="btn-danger-ghost"
           onclick={() => {
             if (selected) {
               dialog.close();
-              void store
-                .save(
-                  { ...selected, ...editPenalty(selected, choice), comment },
-                  'edit',
-                )
-                .then(focus);
+              void store.save(selected, 'delete').then(focus);
             }
           }}
         >
-          {t('Save penalty and comment')}
+          <Trash2 size={14} />{t('Delete solve')}
         </button>
-      </div>{/if}{/if}
+        <div class="dialog-footer-right">
+          <button type="button" onclick={() => dialog.close()}>
+            {t('Close')}
+          </button><button
+            type="button"
+            class="primary"
+            onclick={() => {
+              if (selected) {
+                dialog.close();
+                void store
+                  .save(
+                    { ...selected, ...editPenalty(selected, choice), comment },
+                    'edit',
+                  )
+                  .then(focus);
+              }
+            }}
+          >
+            {t('Save penalty and comment')}
+          </button>
+        </div>
+      </div>
+    {/if}
+  {/if}
 </dialog>
 <dialog
   bind:this={entry}

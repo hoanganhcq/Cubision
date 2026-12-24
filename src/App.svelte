@@ -25,6 +25,7 @@
     Sun,
     Timer,
     TrendingUp,
+    X,
   } from '@lucide/svelte';
   import TimerSurface from './ui/TimerSurface.svelte';
   import SolveHistory from './features/solves/SolveHistory.svelte';
@@ -551,41 +552,88 @@
       </button>
     </div>{/if}
   <dialog
-    class="panel solve-dialog"
+    class="panel solve-dialog stats-detail-dialog"
     aria-label={t('Statistics details')}
     bind:this={dialog}
   >
     {#if details}
-      <h2>{title}</h2>
-      <p>
-        {store.sessions.find((s) => s.id === details?.end.sessionId)?.name} · {t(
-          'Parentheses mark excluded solves',
-        )}
-      </p>
-      {#each entries as r, i (r.p.id)}
+      <div class="dialog-header">
+        <div class="dialog-title-group">
+          <h2>{label(details.n)}</h2>
+          <span class="count-badge">
+            {store.sessions.find((s) => s.id === details?.end.sessionId)?.name}
+          </span>
+        </div>
         <button
-          class="break-row"
-          disabled={store.busy}
-          onclick={() => inspectPoint(r.p)}
+          type="button"
+          class="dialog-close"
+          aria-label={t('Close')}
+          onclick={() => dialog.close()}
         >
-          {rowText(r, i)}
+          <X size={18} />
         </button>
-      {/each}
-      <button
-        onclick={async () => {
-          try {
-            await navigator.clipboard.writeText(
-              [title, ...entries.map(rowText)].join('\n'),
-            );
-            copied = t('Copied');
-          } catch {
-            copied = t('Copy failed');
-          }
-        }}
-      >
-        {t('Copy')}
-      </button>{copied}
-      <button onclick={() => dialog.close()}>{t('Close')}</button>
+      </div>
+
+      <div class="detail-hero">
+        <strong class="detail-hero-time">{display(details.ms)}</strong>
+        <p class="detail-sub">{t('Parentheses mark excluded solves')}</p>
+      </div>
+
+      <div class="break-list">
+        {#each entries as r, i (r.p.id)}
+          <button
+            type="button"
+            class={['break-row', { 'is-removed': r.removed }]}
+            disabled={store.busy}
+            onclick={() => inspectPoint(r.p)}
+          >
+            <span class="break-idx">{i + 1}</span>
+            <span class="break-time">
+              {r.removed
+                ? '(' + display(score(r.p)) + ')'
+                : display(score(r.p))}
+            </span>
+            <span class="break-badge-slot">
+              {#if r.p.penalty === 'PLUS2'}<span class="detail-pill is-warn">
+                  +2
+                </span>{:else if r.p.penalty === 'DNF'}<span
+                  class="detail-pill is-danger"
+                >
+                  DNF
+                </span>{/if}
+            </span>
+            <span class="break-date">
+              {new Date(r.p.solvedAt).toLocaleString(locale.language)}
+            </span>
+          </button>
+        {/each}
+      </div>
+
+      <div class="dialog-footer">
+        <div class="dialog-footer-left">
+          <button
+            type="button"
+            onclick={async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  [title, ...entries.map(rowText)].join('\n'),
+                );
+                copied = t('Copied');
+              } catch {
+                copied = t('Copy failed');
+              }
+            }}
+          >
+            <Copy size={13} />{t('Copy')}
+          </button>
+          {#if copied}<span class="detail-feedback" role="status">
+              {copied}
+            </span>{/if}
+        </div>
+        <button type="button" onclick={() => dialog.close()}>
+          {t('Close')}
+        </button>
+      </div>
     {/if}
   </dialog>
   <main id="main" class={tab === 'timer' ? 'workspace' : 'page ' + tab}>
