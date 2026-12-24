@@ -36,9 +36,11 @@
   import { spotlight } from './ui/spotlight';
   import { keepScreenAwake } from './adapters/wake-lock';
   import { editPenalty } from './features/solves/practice-solve';
+  import { inspectionPenalty, warningAt } from './core/timer/inspection';
   import type { TimerSnapshot } from './core/timer/timer-engine';
   import { onMount } from 'svelte';
   import CubePreview from './features/cube/CubePreview.svelte';
+  import CubeOrbit from './features/cube/CubeOrbit.svelte';
   import { ScrambleQueue, type ScrambleView } from './features/cube/scramble';
   import { recordSolve, draft } from './features/solves/practice-solve';
 
@@ -84,6 +86,7 @@
   );
   let previewDialog = $state<HTMLDialogElement>();
   let previewOpen = $state(false);
+  let previewMode = $state<'2D' | '3D'>('2D');
   let full = $state(false);
   let dark = $state(true);
   let supportsFull = $state(false);
@@ -245,6 +248,28 @@
     result: null,
   });
   const auto = $derived(options.autoFocus && snapshot.state === 'RUNNING');
+  const ambientTone = $derived.by(() => {
+    const el = snapshot.inspectingMs;
+    if (snapshot.state === 'READY') return 'ready';
+    if (snapshot.state === 'HOLDING') return 'holding';
+    if (el != null) {
+      const pen = inspectionPenalty(el);
+      if (pen === 'DNF') return 'danger';
+      if (pen === 'PLUS2') return 'plus2';
+      const w = options.visual ? warningAt(el) : 0;
+      if (w === 12) return 'danger';
+      if (w === 8) return 'warn';
+      return 'inspect';
+    }
+    if (snapshot.state === 'STOPPED') {
+      const pen = result?.penalty ?? snapshot.result?.penalty ?? 'NONE';
+      if (pen === 'DNF') return 'danger';
+      if (pen === 'PLUS2') return 'plus2';
+      if (options.pb && store.pbWins.length) return 'pb';
+    }
+    if (snapshot.state === 'RUNNING') return 'running';
+    return 'idle';
+  });
   $effect(() => {
     if (snapshot.state !== 'IDLE' && snapshot.state !== 'STOPPED')
       stopThemeTransition();
@@ -253,6 +278,155 @@
     if (!options.keepAwake) return;
     return keepScreenAwake();
   });
+  const ambientIdle = $derived(
+    ambientTone === 'idle' || ambientTone === 'pb' || ambientTone === 'plus2',
+  );
+  const AMBIENT_MOTES = [
+    {
+      x: '8%',
+      y: '18%',
+      s: 4,
+      dx: '26px',
+      dy: '-38px',
+      dur: '17s',
+      delay: '-2s',
+      alt: false,
+    },
+    {
+      x: '16%',
+      y: '72%',
+      s: 6,
+      dx: '-22px',
+      dy: '-44px',
+      dur: '22s',
+      delay: '-9s',
+      alt: true,
+    },
+    {
+      x: '24%',
+      y: '34%',
+      s: 3,
+      dx: '18px',
+      dy: '-30px',
+      dur: '15s',
+      delay: '-5s',
+      alt: false,
+    },
+    {
+      x: '31%',
+      y: '86%',
+      s: 5,
+      dx: '24px',
+      dy: '-36px',
+      dur: '19s',
+      delay: '-13s',
+      alt: true,
+    },
+    {
+      x: '42%',
+      y: '14%',
+      s: 3.5,
+      dx: '-20px',
+      dy: '28px',
+      dur: '21s',
+      delay: '-7s',
+      alt: true,
+    },
+    {
+      x: '49%',
+      y: '62%',
+      s: 4.5,
+      dx: '22px',
+      dy: '-40px',
+      dur: '18s',
+      delay: '-11s',
+      alt: false,
+    },
+    {
+      x: '58%',
+      y: '24%',
+      s: 3,
+      dx: '-26px',
+      dy: '-32px',
+      dur: '16s',
+      delay: '-4s',
+      alt: false,
+    },
+    {
+      x: '66%',
+      y: '78%',
+      s: 6.5,
+      dx: '18px',
+      dy: '-48px',
+      dur: '24s',
+      delay: '-15s',
+      alt: true,
+    },
+    {
+      x: '73%',
+      y: '42%',
+      s: 3.5,
+      dx: '-16px',
+      dy: '-28px',
+      dur: '14s',
+      delay: '-1s',
+      alt: false,
+    },
+    {
+      x: '81%',
+      y: '19%',
+      s: 5,
+      dx: '-28px',
+      dy: '24px',
+      dur: '20s',
+      delay: '-8s',
+      alt: true,
+    },
+    {
+      x: '88%',
+      y: '64%',
+      s: 4,
+      dx: '-20px',
+      dy: '-42px',
+      dur: '19s',
+      delay: '-12s',
+      alt: false,
+    },
+    {
+      x: '93%',
+      y: '32%',
+      s: 5.5,
+      dx: '-24px',
+      dy: '-34px',
+      dur: '23s',
+      delay: '-6s',
+      alt: true,
+    },
+  ] as const;
+  function ambientPointer(node: HTMLElement) {
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest('.app-header, .practice-toolbar, .main-nav')
+      ) {
+        delete node.dataset.bgSpot;
+        return;
+      }
+      node.style.setProperty('--bg-x', e.clientX + 'px');
+      node.style.setProperty('--bg-y', e.clientY + 'px');
+      node.dataset.bgSpot = 'on';
+    };
+    const leave = () => {
+      delete node.dataset.bgSpot;
+    };
+    node.addEventListener('pointermove', move);
+    node.addEventListener('pointerleave', leave);
+    return () => {
+      node.removeEventListener('pointermove', move);
+      node.removeEventListener('pointerleave', leave);
+    };
+  }
   const solves = $derived(store.solves);
   let stoppedId: string | null = null;
   let stoppedAt = '';
@@ -341,6 +515,7 @@
 
 <svelte:window onkeydown={shortcuts} />
 <div
+  {@attach ambientPointer}
   class={[
     'app-shell',
     {
@@ -349,6 +524,7 @@
       focused: manualFocus,
       auto,
       inspecting: snapshot.inspectingMs != null,
+      'ambient-calm': !ambientIdle,
       'no-history': !options.left,
       'no-stats': !options.right,
       'no-scramble': manualFocus && !options.focusScramble,
@@ -357,9 +533,32 @@
   data-theme={theme}
   data-accent={options.accent}
   data-font={options.font}
+  data-ambient={ambientTone}
   style:--scale={options.scale / 100}
   style:--moves={options.scrambleSize + 'px'}
 >
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-aurora"></div>
+    <div class="ambient-grid"></div>
+    <div class="ambient-cursor"></div>
+    <div class="ambient-motes">
+      {#each AMBIENT_MOTES as m, i (i)}
+        <span
+          class={['ambient-mote', { 'is-alt': m.alt }]}
+          style:left={m.x}
+          style:top={m.y}
+          style:width={m.s + 'px'}
+          style:height={m.s + 'px'}
+          style:--dx={m.dx}
+          style:--dy={m.dy}
+          style:--dur={m.dur}
+          style:--delay={m.delay}
+        ></span>
+      {/each}
+    </div>
+    <div class="ambient-vignette"></div>
+    <div class="ambient-grain"></div>
+  </div>
   <Settings
     bind:this={settings}
     {store}
@@ -814,43 +1013,89 @@
         </section>
       </div>
       <aside class="detail-column">
+        {#snippet previewModes()}
+          <div
+            class="preview-modes"
+            data-mode={previewMode}
+            role="group"
+            aria-label={t('Cube preview')}
+          >
+            {#each ['2D', '3D'] as const as mode (mode)}
+              <button
+                type="button"
+                aria-pressed={previewMode === mode}
+                onclick={() => (previewMode = mode)}
+              >
+                {mode}
+              </button>
+            {/each}
+          </div>
+        {/snippet}
+        {#snippet preview(scramble: string)}
+          <div class="preview-stage" data-mode={previewMode}>
+            {#if previewMode === '3D'}
+              <CubeOrbit {scramble} />
+            {:else}
+              <CubePreview {scramble} />
+              <div class="preview-legend" aria-hidden="true">
+                <span class="swatch is-white"></span>
+                <span class="swatch is-green"></span>
+                <span>{t('U white · F green')}</span>
+              </div>
+            {/if}
+          </div>
+        {/snippet}
         {#if options.preview}<section class="preview-panel panel">
             <div class="panel-heading">
               <h2>{t('Cube preview')}</h2>
-              <button
-                title={t('Expand preview')}
-                aria-label={t('Expand preview')}
-                disabled={active || !view.current}
-                onclick={() => {
-                  previewOpen = true;
-                  previewDialog?.showModal();
-                }}
-              >
-                <Expand size={17} />
-              </button>
+              <div class="preview-controls">
+                {@render previewModes()}
+                <button
+                  type="button"
+                  class="preview-expand"
+                  title={t('Expand preview')}
+                  aria-label={t('Expand preview')}
+                  disabled={active || !view.current}
+                  onclick={() => {
+                    previewOpen = true;
+                    previewDialog?.showModal();
+                  }}
+                >
+                  <Expand size={16} />
+                </button>
+              </div>
             </div>
-            {#if view.current}<CubePreview scramble={view.current} />{:else}<p>
+            {#if view.current}{#if !previewOpen}{@render preview(
+                  view.current,
+                )}{/if}{:else}<p class="preview-empty">
                 {t('Waiting for scramble')}
               </p>{/if}
           </section>
           <dialog
             bind:this={previewDialog}
             onclose={() => (previewOpen = false)}
-            class="cube-dialog"
+            class="panel cube-dialog"
             aria-label={t('Cube preview')}
           >
             <div class="panel-heading">
               <h2>{t('Cube preview')}</h2>
-              <button
-                aria-label={t('Close')}
-                onclick={() => previewDialog?.close()}
-              >
-                <Shrink size={19} />
-              </button>
+              <div class="preview-controls">
+                {@render previewModes()}
+                <button
+                  type="button"
+                  class="preview-expand"
+                  aria-label={t('Close')}
+                  title={t('Close')}
+                  onclick={() => previewDialog?.close()}
+                >
+                  <Shrink size={18} />
+                </button>
+              </div>
             </div>
-            {#if view.current && previewOpen}<CubePreview
-                scramble={view.current}
-              />{/if}
+            {#if view.current}
+              <p class="cube-dialog-scramble">{view.current}</p>
+              {#if previewOpen}{@render preview(view.current)}{/if}
+            {/if}
           </dialog>{/if}
         <section class="pb-panel panel">
           <h2>{t('Session statistics')}</h2>

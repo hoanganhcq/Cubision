@@ -573,3 +573,7 @@ Mỗi milestone là một phạm vi có thể giao riêng cho coding agent sau k
 - csTimer: thiếu properties vẫn đọc nhiều phiên/rank, không biến OH/BLD thành 333; raw duration 2011002 ms hợp lệ, giữ phạt và timestamp. UUID cũ giữ ổn định cho tệp lặp/nối thêm; sửa/cắt đầu/sắp xếp lại nguồn không được bảo đảm đối sánh tự động.
 - CSV: Papa Parse 5.7.2 MIT (+ typings 5.5.3); hỗ trợ dấu phẩy/chấm phẩy, quote/newline, reordered/optional columns, giữ IDs/raw/penalty, không Replace All. Text-escape marker mới bảo toàn cả dấu nháy gốc; CSV cũ giữ nguyên dấu nháy mơ hồ và cảnh báo.
 - Kiểm tra Windows: check/lint/build đạt, Vitest 88 đạt; E2E dev 46 đạt và 2 ca chỉ dành cho touch bỏ qua trên desktop (đã chạy ở mobile). Production 10 đạt, gồm TXT picker/drop, CSV vào context độc lập, persistence, nhập lặp và offline cùng hồi quy PWA/update. Đã xem ảnh desktop/mobile và sửa kế thừa kiểu bảng lịch sử. Không sử dụng database thật hoặc commit/push.
+
+### Bổ sung M06 — Xem scramble 3D
+
+2D mặc định, chuyển sang 3D để xoay góc nhìn của cùng scramble. [Kiểm thử chuột/cảm ứng](../../tests/e2e/cube-preview.spec.ts) đạt trên Chromium desktop và mobile giả lập (Windows, 2026-12-24). Không thay schema hoặc timer.

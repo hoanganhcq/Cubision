@@ -1,4 +1,7 @@
 const vi = {
+  'Drag to rotate the cube': 'Kéo để xoay khối',
+  'Reset view': 'Đặt lại góc',
+  'U white · F green': 'U trắng · F xanh lá',
   Event: 'Event',
   'Import status': 'Trạng thái nhập',
   'Best Single': 'Single tốt nhất',

@@ -116,6 +116,8 @@ Timer lấy ít nhất nửa chiều ngang khả dụng. Recent solves là danh 
 
 ### Tablet và Mobile
 
+Khung xem trước và dialog phóng to dùng chung lựa chọn 2D/3D (mặc định 2D). Trong 3D, kéo chuột hoặc vuốt trên khối chỉ đổi góc nhìn.
+
 Tablet: cột timer rộng, một panel phụ bật/tắt bên dưới hoặc bên cạnh; navigation thu gọn. Mobile: header puzzle/session, scramble chữ wrap, preview 2D thu gọn bằng disclosure có nhãn; timer vùng chạm tối thiểu cao35vh nhưng không che báo lỗi. Current stats xếp2 cột phía dưới; Recent/History, PB, Quick Settings mở sheet có heading và nút đóng. Không đặt Next/penalty bên trong vùng down/up timer.
 
 Focus Mode ẩn panel phụ và navigation không cần trong Running, vẫn giữ Stop, inspection, cảnh báo interrupted/lưu lỗi, cách thoát Focus. Không trap keyboard trong vùng timer. Không bắt buộc fullscreen hoặc khóa xoay màn hình.

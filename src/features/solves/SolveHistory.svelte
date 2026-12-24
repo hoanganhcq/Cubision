@@ -108,6 +108,7 @@
     if (active) return;
     const next = solve.penalty === p ? 'NONE' : p;
     if (solve.penaltyReason === 'INSPECTION') {
+      clearActionsNow();
       open(solve, false, next);
       return;
     }
@@ -368,7 +369,10 @@
       disabled={active}
       aria-pressed={floatingSolve.penalty === 'PLUS2'}
       title="+2"
-      onclick={() => quickPenalty(floatingSolve, 'PLUS2')}
+      onclick={() => {
+        const target = floatingSolve;
+        if (target) quickPenalty(target, 'PLUS2');
+      }}
     >
       +2
     </button>
@@ -377,7 +381,10 @@
       disabled={active}
       aria-pressed={floatingSolve.penalty === 'DNF'}
       title="DNF"
-      onclick={() => quickPenalty(floatingSolve, 'DNF')}
+      onclick={() => {
+        const target = floatingSolve;
+        if (target) quickPenalty(target, 'DNF');
+      }}
     >
       DNF
     </button>
@@ -388,8 +395,10 @@
       title={t('Delete solve')}
       aria-label={t('Delete solve')}
       onclick={() => {
+        const target = floatingSolve;
         clearActionsNow();
-        void store.save(floatingSolve, 'delete').then(focus);
+        clearWindow();
+        if (target) void store.save(target, 'delete').then(focus);
       }}
     >
       <Trash2 size={13} />

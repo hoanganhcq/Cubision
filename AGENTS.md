@@ -9,7 +9,7 @@
 
 ## Dự án và giai đoạn
 
-Web timer 3×3 local/offline-first, định hướng camera analysis về sau. Đã triển khai đến **TASK 05C.1**: timer FSM, scramble 333 + preview SVG 2D, inspection, quản lý phiên, lịch sử/chỉnh phạt/nhập tay/hoàn tác, thống kê + Dashboard ECharts, cài đặt Việt/Anh + Focus Mode, sao lưu/nhập đa định dạng (JSON Cubision v1, CSV, csTimer JSON/TXT), đồng bộ thay đổi giữa các tab và PWA offline.
+Web timer 3×3 local/offline-first, định hướng camera analysis về sau. Đã triển khai đến **TASK 05C.1**: timer FSM, scramble 333 + preview SVG 2D / khối 3D xoay được, inspection, quản lý phiên, lịch sử/chỉnh phạt/nhập tay/hoàn tác, thống kê + Dashboard ECharts, cài đặt Việt/Anh + Focus Mode, sao lưu/nhập đa định dạng (JSON Cubision v1, CSV, csTimer JSON/TXT), đồng bộ thay đổi giữa các tab và PWA offline.
 
 Chưa triển khai: multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth, recording/splits, cloud, AI và camera. Không tự mở rộng scope, đổi stack hoặc triển khai các mục tương lai khi chưa được giao.
 

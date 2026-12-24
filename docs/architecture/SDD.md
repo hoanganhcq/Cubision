@@ -86,7 +86,7 @@ Host không nhận solve/backup; browser tự lưu DB. File download là biên b
 | Inspection Engine | startElapsed, thresholdPenalty, warningDue | Hàm thuần trong core/timer, không store/service riêng | Timer độc lập cạnh tranh với main clock |
 | Input Adapter | keyboard/pointer owner, event clock normalization, focus/visibility → semantic events | web/adapters | Persist hoặc tính statistics |
 | Scramble Engine | request current/next, request token, canonical metadata | Gộp với Cube Engine facade | Lấy runtime CDN hoặc biến thành solver tự viết |
-| Cube Engine | cubing adapter, 333 và 2D cùng canonical string | features/cube | Chạm vào timer clock/DB |
+| Cube Engine | 333, SVG 2D và TwistyPlayer 3D dùng cùng canonical string; nạp viewer khi chọn 3D | features/cube | Chạm vào timer clock/DB |
 | Solve Manager | attempt draft → commit; mutate penalty/delete/undo; revision invalidation | features/solves | Tự tính điểm khác Statistics Engine |
 | Session Manager | create/rename/select, default invariant | Hàm trong Solve Manager + session UI | FK cascade/delete session chưa yêu cầu |
 | Statistics Engine | score/window/current/best/full recompute, immutable input | core/statistics | DB reads, Date.now, DOM |

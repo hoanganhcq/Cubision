@@ -166,7 +166,7 @@ Nhiều boundary trong một case là data-driven variants của cùng hành vi,
 | Preconditions | Có current canonical scramble |
 | Test Data | Scramble R U R' U'; U_WHITE_F_GREEN; save và details |
 | Steps | 1. Thiết lập fixture nêu trên, ghi snapshot trước.<br>2. Thực hiện: current thay đổi; Render 3×3 2D với orientation cố định từ đúng chuỗi.<br>3. Thử nhánh thay thế: Text và mô tả mặt hỗ trợ khi không nhìn hình.<br>4. Tạo lỗi: Preview lỗi có trạng thái error và retry, không gán preview khác; đối chiếu kết quả/DB với expected, giữ evidence. |
-| Expected Result | Given công thức R U R' U', When preview và save, Then mô hình được apply cùng công thức/orientation và Solve.scramble khớp. Hậu điều kiện: Lịch sử, text và preview không lệch scramble. |
+| Expected Result | Given công thức R U R' U', When preview và save, Then mô hình được apply cùng công thức/orientation và Solve.scramble khớp. Đổi 2D/3D ở panel và dialog, kéo chuột/vuốt đổi góc nhìn; timer vẫn IDLE và scramble không đổi. |
 | Test Type | Unit / Component / E2E |
 | Automation Candidate | Có; chạy browser thật cho DOM/IDB |
 | Status | NOT RUN |

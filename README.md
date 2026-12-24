@@ -13,7 +13,7 @@ pnpm dev
 
 Mở http://127.0.0.1:5173. Giữ Space/chạm 300 ms, thả khi READY để bắt đầu; Space/chạm dừng. Chỉ primary pointer trong vùng timer được nhận, không phải mọi phím đều dừng.
 
-Đợi scramble sẵn sàng. Nếu bật Inspection, nhấn Space hoặc vùng timer một lần để bắt đầu inspection; sau đó giữ/thả để bắt đầu giải. Âm báo 8/12 giây tùy chọn. Nhấn thời gian trong lịch sử để xem scramble và sửa phạt. Scramble và SVG 2D dùng cubing.js 0.54.5 (MPL-2.0 OR GPL-3.0-or-later).
+Đợi scramble sẵn sàng. Nếu bật Inspection, nhấn Space hoặc vùng timer một lần để bắt đầu inspection; sau đó giữ/thả để bắt đầu giải. Âm báo 8/12 giây tùy chọn. Nhấn thời gian trong lịch sử để xem scramble và sửa phạt. Trong khung xem trước hoặc cửa sổ mở rộng, chọn **3D** rồi kéo chuột/vuốt để xem các mặt; chọn **2D** để trở về hình trải. Hai chế độ dùng cùng scramble. Scramble và cả hai chế độ dùng cubing.js 0.54.5 (MPL-2.0 OR GPL-3.0-or-later).
 
 **Dexie/IndexedDB lưu lịch sử và cài đặt trên trình duyệt này.** Xóa dữ liệu trang sẽ mất lịch sử. Lượt gián đoạn cần chọn giữ có cờ hoặc xác nhận bỏ. Không dùng dữ liệu mẫu.
 

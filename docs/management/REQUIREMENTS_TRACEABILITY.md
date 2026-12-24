@@ -102,7 +102,7 @@ Goal→Story→FR/NFR→BR→Module→Entity→TC→Milestone. Goal/Story nguồ
 | FR-INPUT-002 | Input Adapter | Solve | TC-005, TC-048, TC-049 | M04 |
 | FR-INPUT-003 | Input Adapter; UI | Settings | TC-006 | M14 |
 | FR-SCRAMBLE-001 | Cube Engine | Solve | TC-007 | M06 |
-| FR-SCRAMBLE-002 | Cube Engine; UI | Solve | TC-008 | M06 |
+| FR-SCRAMBLE-002 | Cube Engine; UI | Solve | TC-008; [E2E 2D/3D](../../tests/e2e/cube-preview.spec.ts) | M06 |
 | FR-SCRAMBLE-003 | Cube Engine; UI | Solve | TC-009 | M06 |
 | FR-INSPECTION-001 | Inspection Engine trong Timer Engine | Solve | TC-010 | M05 |
 | FR-INSPECTION-002 | Inspection Engine; UI | Settings | TC-011 | M05 |

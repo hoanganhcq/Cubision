@@ -168,7 +168,7 @@ Attempt = chu kỳ đang thao tác; draft = kết quả chưa commit; Solve = b�
 | Priority | P0 |
 | Preconditions | Có current canonical scramble |
 | Trigger | current thay đổi |
-| Main Flow | Render 3×3 2D với orientation cố định từ đúng chuỗi |
+| Main Flow | Mặc định render 2D; chọn 3D để xem cùng scramble, kéo chuột/cảm ứng chỉ xoay góc nhìn, không xoay tầng hoặc kích hoạt timer |
 | Alternative Flow | Text và mô tả mặt hỗ trợ khi không nhìn hình |
 | Exception Flow | Preview lỗi có trạng thái error và retry, không gán preview khác |
 | Postconditions | Lịch sử, text và preview không lệch scramble |
