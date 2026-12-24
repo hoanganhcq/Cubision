@@ -73,8 +73,19 @@ test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
   await button(page, 'Xem trước').click();
   await button(page, 'Xác nhận nhập').click();
   await expect(dialog.getByText('Nhập thành công')).toBeVisible();
+  // Success is rendered before store.load() finishes; Escape is guarded while
+  // the data job is working. Wait for the completion control to unlock first.
+  await expect(
+    dialog.getByRole('button', { name: 'Đóng', exact: true }),
+  ).toBeEnabled();
   await page.keyboard.press('Escape');
-  await page.locator('.solve-time').click();
+  await expect(dialog).toBeHidden();
+  const importedTime = page
+    .getByTestId('solve-row')
+    .getByRole('button', { name: '13.45', exact: true });
+  await expect(importedTime).toBeVisible();
+  await expect(importedTime).toBeEnabled();
+  await importedTime.click();
   await expect(dialog.locator('textarea')).toHaveValue(row.comment);
   await page.keyboard.press('Escape');
   await page
