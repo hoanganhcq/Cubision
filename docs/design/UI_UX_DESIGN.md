@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Test Plan](../testing/TEST_PLAN.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+Thanh công cụ có nút `GAN Cube` (thu gọn thành nút biểu tượng 38×38 kèm chấm trạng thái trên màn hình `≤640px`, không gây tràn ngang ở 320px). Hộp thoại Smart Cube hiển thị trạng thái kết nối, tên thiết bị/firmware, pin, MAC, nút Đặt lại đã giải / Đồng bộ lại / Đổi MAC và biểu mẫu nhập MAC dự phòng khi trình duyệt không tự đọc advertisement. Khi đã kết nối, dòng Scramble đánh dấu trực tiếp từng bước đã xong, bước kế tiếp (hoặc nửa bước `2`) và bước hoàn tác khi xoay sai; khung xem trước 2D/3D có chuyển đổi `Live` (khối vật lý trực tiếp) và `Alg` (scramble mục tiêu).
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 Dữ liệu và sao lưu → Nhập dữ liệu: một vùng kéo-thả/chọn JSON, CSV, TXT; tên/kích thước/nguồn sau nhận diện. Danh sách phiên có tên sửa được, event, số lượt, Single tốt nhất, khoảng ngày, chi tiết lỗi; chọn tất cả/bỏ chọn/xác nhận 3×3 hàng loạt. Có thể giữ nhóm phiên nguồn hoặc chọn một phiên đích. Sau commit hiển thị số tạo/hợp nhất/lượt/trùng/xung đột, mở phiên, lịch sử hoặc thống kê. Preview không ghi DB; dữ liệu cũ không phát thông báo PB.

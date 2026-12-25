@@ -22,6 +22,8 @@
     notice,
     options,
     snapshot,
+    smartConnected = false,
+    smartReady = false,
     onSnapshot,
     onKeep,
     hasMemoryData,
@@ -34,12 +36,27 @@
     notice: string;
     options: Preferences;
     snapshot: TimerSnapshot;
+    smartConnected?: boolean;
+    smartReady?: boolean;
     onSnapshot: (snapshot: TimerSnapshot) => void;
     onKeep: () => void;
     hasMemoryData: () => boolean;
   } = $props();
   let surface: HTMLButtonElement;
   let controller: BrowserTimer | undefined;
+
+  export function smartInspect(atMs?: number): void {
+    controller?.smartInspect(atMs);
+  }
+  export function smartStart(atMs?: number): void {
+    controller?.smartStart(atMs);
+  }
+  export function smartStop(atMs?: number): void {
+    controller?.smartStop(atMs);
+  }
+  export function interrupt(atMs?: number): void {
+    controller?.interrupt(atMs);
+  }
   let confirmDiscard = $state(false);
   let coarse = $state(false);
   let rippleKey = $state(0);
@@ -251,12 +268,20 @@
   });
   const hint = $derived(
     running
-      ? t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
-      : inspection && elapsed == null
-        ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
-        : t(
-            coarse ? 'Touch and hold to start' : 'Hold Space or touch to start',
-          ),
+      ? smartConnected
+        ? t('Solve cube to stop automatically')
+        : t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
+      : smartConnected && elapsed != null
+        ? t('Turn cube to start')
+        : smartConnected && smartReady
+          ? t('Scrambled · Turn cube to start')
+          : inspection && elapsed == null
+            ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
+            : t(
+                coarse
+                  ? 'Touch and hold to start'
+                  : 'Hold Space or touch to start',
+              ),
   );
   const hintParts = $derived(hint.split('Space'));
   onMount(() => {

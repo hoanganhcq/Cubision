@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Data Model](../architecture/DATA_MODEL.md), [Test Cases](../testing/TEST_CASES.md), [Roadmap](../product/ROADMAP.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+FR-TIMER-001…003, FR-SCRAMBLE-002, FR-INSPECTION-001, FR-IMPORT-001 / FR-EXPORT-001 → [smart-cube core](../../src/core/cube/smart-cube.ts), [TimerEngine](../../src/core/timer/timer-engine.ts), [GAN BLE adapter](../../src/adapters/bluetooth/gan-cube.ts), [controller](../../src/features/cube/smart-cube.svelte.ts), [backup schema](../../src/data/backup/schema.ts) → [smart-cube unit tests](../../tests/unit/smart-cube.test.ts).
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 FR-IMPORT-001/002 → [detect](../../src/data/backup/detect.ts), [CSV](../../src/data/backup/csv.ts), [selection](../../src/data/backup/selection.ts) → [unit/integration](../../tests/unit/universal-import.test.ts), [E2E](../../tests/e2e/universal-import.spec.ts). FR-EXPORT-001 → CSV text-escape marker. FR-PWA-001 → chạy lại Universal Import trong production offline.

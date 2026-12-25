@@ -1891,7 +1891,8 @@ sup {
   border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
 }
-.preview-modes[data-mode='3D']::before {
+.preview-modes[data-mode='3D']::before,
+.smart-source-modes[data-mode='scramble']::before {
   translate: 100% 0;
 }
 .panel-heading .preview-modes button {
@@ -4063,4 +4064,191 @@ kbd {
 .reduce
   :is(.fuse-sparks, .fuse-star, .fuse-wake, .ambient-motes, .ambient-cursor) {
   display: none;
+}
+
+/* Smart Cube (GAN BLE) controls, guided scramble & dialog */
+.smart-cube-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.smart-cube-trigger.is-connected {
+  border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+  color: var(--foreground);
+}
+.smart-cube-trigger.is-connected svg {
+  color: var(--green);
+}
+.smart-trigger-bat {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  padding-left: 2px;
+}
+.alg-move {
+  display: inline-block;
+  border-radius: 6px;
+  padding-inline: 2px;
+  transition:
+    color var(--fast),
+    background-color var(--fast),
+    opacity var(--fast);
+}
+.alg-move.is-done {
+  opacity: 0.36;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--green) 60%, transparent);
+}
+.alg-move.is-next {
+  color: var(--accent);
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.alg-move.is-half {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 42%, transparent);
+}
+.smart-scramble-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+.smart-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.smart-pill.is-ready {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+.smart-pill.is-warn {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 42%, var(--border));
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+.smart-pill.is-live,
+.smart-pill.is-telemetry {
+  font-family: var(--mono);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+}
+.smart-inline-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.smart-inline-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.smart-cube-dialog {
+  max-width: 460px;
+  width: min(92vw, 460px);
+}
+.smart-status-pill.is-online {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 40%, var(--border));
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+.smart-body,
+.smart-mac-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.smart-mac-title {
+  margin: 0;
+  font-size: 14px;
+}
+.smart-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--red) 40%, var(--border));
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  color: var(--red);
+  font-size: 13px;
+}
+.smart-battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.smart-mono {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.smart-phase-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 13px;
+}
+.smart-phase-note svg {
+  color: var(--accent);
+  flex: none;
+}
+.smart-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.smart-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.spin {
+  animation: smart-spin 0.9s linear infinite;
+}
+@keyframes smart-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 900px) {
+  .smart-trigger-bat {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .smart-trigger-label {
+    display: none;
+  }
+  .smart-cube-trigger.is-connected::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+  }
 }

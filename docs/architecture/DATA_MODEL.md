@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [SRS](../requirements/SRS.md), [SDD](SDD.md), [Database ADR](adr/0003-local-database.md), [Vision Research](../research/VISION_RESEARCH.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+Giữ nguyên IndexedDB v1 (3 bảng, không đổi index) và envelope JSON Cubision v1 (`schemaVersion=1`). Mở rộng enum `Solve.source` thêm `SMART_CUBE` với cùng ràng buộc của lượt đo trực tiếp (`clockSource="DISPATCH"`, bắt buộc `scramble` khác rỗng, hỗ trợ đầy đủ JSON v1, CSV round-trip và bộ lọc Lịch sử). Số bước xoay/TPS hiển thị ở view state RAM, chưa tạo bảng `Move`/`SolveSplit`. Địa chỉ MAC của thiết bị GAN chỉ lưu tiện ích cục bộ ở `localStorage` (`cubision:gan-mac-v1`), không đưa vào bản sao lưu cá nhân để tránh lộ định danh phần cứng.
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 Không đổi IndexedDB hoặc native JSON v1. CSV xuất thêm csvTextEncoding=cubision-apostrophe-v1: prefix thêm một dấu nháy cho văn bản nguy cơ công thức **và** văn bản vốn bắt đầu bằng dấu nháy; nhập chỉ bỏ prefix khi marker xác nhận. CSV cũ thiếu marker giữ nguyên dấu nháy và cảnh báo, không đoán ký tự gốc. CSV tạo createdAt/updatedAt từ solvedAt vì nguồn không có metadata này, không thay solvedAt, không có Settings/phiên rỗng; không được Replace All.

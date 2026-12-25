@@ -1,16 +1,54 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import type { KPattern, KPuzzle } from 'cubing/kpuzzle';
+  import { faceletsToCubingOrbits } from '../../core/cube/smart-cube';
   import { t } from '../../ui/i18n.svelte';
-  let { scramble }: { scramble: string } = $props();
+
+  let {
+    scramble,
+    facelets = null,
+  }: { scramble: string; facelets?: string | null } = $props();
   let net = $state.raw<Element>();
   let status = $state<'loading' | 'error' | 'ready'>('loading');
   let retry = $state(0);
-  async function render(alg: string) {
-    const { cube3x3x3 } = await import('cubing/puzzles');
-    const [puzzle, template] = await Promise.all([
-      cube3x3x3.kpuzzle(),
-      cube3x3x3.svg(),
-    ]);
-    const pattern = puzzle.defaultPattern().applyAlg(alg);
+
+  let assetsPromise: Promise<[KPuzzle, string, typeof KPattern]> | undefined;
+  function loadAssets(): Promise<[KPuzzle, string, typeof KPattern]> {
+    assetsPromise ??= Promise.all([
+      import('cubing/puzzles'),
+      import('cubing/kpuzzle'),
+    ])
+      .then(async ([{ cube3x3x3 }, { KPattern: KPatternCtor }]) => {
+        const [puzzle, svg] = await Promise.all([
+          cube3x3x3.kpuzzle(),
+          cube3x3x3.svg(),
+        ]);
+        return [puzzle, svg, KPatternCtor] as [
+          KPuzzle,
+          string,
+          typeof KPattern,
+        ];
+      })
+      .catch((err) => {
+        assetsPromise = undefined;
+        throw err;
+      });
+    return assetsPromise;
+  }
+
+  async function render(
+    alg: string,
+    liveFacelets: string | null,
+  ): Promise<Element> {
+    const [puzzle, template, KPatternCtor] = await loadAssets();
+    let pattern: KPattern;
+    if (liveFacelets !== null) {
+      const orbits = faceletsToCubingOrbits(liveFacelets);
+      if (!orbits) throw Error('Invalid live facelets');
+      pattern = new KPatternCtor(puzzle, orbits);
+    } else {
+      pattern = puzzle.defaultPattern().applyAlg(alg);
+    }
     // Only the bundled cubing SVG is parsed. Piece locations/orientations come from KPuzzle.
     const svg = new DOMParser().parseFromString(template, 'image/svg+xml');
     svg.querySelectorAll('[data-copy-id]').forEach((hint) => hint.remove());
@@ -44,23 +82,29 @@
     sticker?.setAttribute('stroke-width', '0.085');
     return svg.documentElement;
   }
+
   $effect(() => {
     void retry;
-    let live = true;
-    status = 'loading';
-    net = undefined;
-    render(scramble)
+    const currentScramble = scramble;
+    const currentFacelets = facelets;
+    let active = true;
+    // The rendered output must not become a dependency of its own render effect.
+    if (!untrack(() => net)) status = 'loading';
+    render(currentScramble, currentFacelets)
       .then((svg) => {
-        if (live) {
+        if (active) {
           net = svg;
           status = 'ready';
         }
       })
       .catch(() => {
-        if (live) status = 'error';
+        if (active) {
+          net = undefined;
+          status = 'error';
+        }
       });
     return () => {
-      live = false;
+      active = false;
     };
   });
 </script>

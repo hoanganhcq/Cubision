@@ -1,6 +1,6 @@
 # Cubision — Core Timer
 
-Ứng dụng luyện tập Rubik 3×3 local-first. **TASK 05C.1** đã triển khai timer, scramble 333, cube 2D/3D, inspection, phiên, nhập tay, chỉnh phạt, lịch sử, thống kê, cài đặt, sao lưu và PWA; chưa phải toàn bộ MVP. **TASK 06** chuẩn bị Cloudflare Pages Alpha, chưa deploy thật. Không backend, cloud hoặc camera.
+Ứng dụng luyện tập Rubik 3×3 local-first. Đã triển khai timer, kết nối smart cube GAN (Gen2/Gen3/Gen4 gồm GAN i4) qua Web Bluetooth, scramble 333, cube 2D/3D trực tiếp, inspection, phiên, nhập tay, chỉnh phạt, lịch sử, thống kê, cài đặt, sao lưu và PWA; chưa phải toàn bộ MVP. **TASK 06** chuẩn bị Cloudflare Pages Alpha, chưa deploy thật. Không backend, cloud hoặc camera.
 
 ## Chạy local
 
@@ -49,6 +49,7 @@ Trước E2E lần đầu: `pnpm exec playwright install chromium`. Sandbox Wind
 ## Mã nguồn chính
 
 - [TimerEngine](src/core/timer/timer-engine.ts): pure TS FSM, clock injection, stable attempt UUID, ownership và stop latch.
+- [SmartCube core](src/core/cube/smart-cube.ts) và [GAN BLE adapter](src/adapters/bluetooth/gan-cube.ts): theo dõi 54 facelets, hướng dẫn bước xáo, khôi phục bước sai, nhập/lưu MAC cục bộ và kết nối Web Bluetooth qua `gan-web-bluetooth`.
 - [Input adapter](src/adapters/input/browser-timer.ts): DISPATCH cố định, performance.now() tại đầu handler cho cả endpoints; Event.timeStamp chưa xác minh nên không dùng. rAF chỉ hiển thị; cleanup listeners/capture/frame.
 - [App](src/App.svelte), [TimerSurface](src/ui/TimerSurface.svelte), [SolveHistory](src/features/solves/SolveHistory.svelte), [tokens](src/app.css): Svelte Runes, dark/light, responsive, history thật và Single tốt nhất phiên.
 - [Backup](src/data/backup/), [DataPanel](src/ui/DataPanel.svelte): schema v1, validation, adapter csTimer, snapshot, conflict resolution và transaction qua worker.
@@ -65,7 +66,7 @@ Tab **Thống kê** tải ECharts khi mở. Xem Mo3, Ao5/12/50/100, PB liên phi
 
 ## Chưa triển khai
 
-Multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth, recording/splits, cloud và camera. UI tương ứng disabled/empty. Chưa kiểm tra trên thiết bị thật, Safari/Firefox; không claim hardware precision hoặc chuẩn thi đấu WCA đầy đủ.
+Multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth timer rời, recording/splits, cloud và camera. UI tương ứng disabled/empty. Web Bluetooth chỉ khả dụng trên trình duyệt Chromium qua HTTPS/localhost (hoặc Bluefy trên iOS); chưa kiểm tra trên thiết bị GAN i4 vật lý, Safari/Firefox; không claim hardware precision hoặc chuẩn thi đấu WCA đầy đủ.
 
 ## Tài liệu và kiểm thử
 

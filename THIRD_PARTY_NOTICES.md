@@ -26,4 +26,8 @@ SOFTWARE.
 Other installed packages retain their own license files in `node_modules`.
 Papa Parse 5.7.2 (MIT) is used for CSV parsing; official documentation:
 https://www.papaparse.com/docs. Its license is included with the installed package.
+`gan-web-bluetooth` 3.0.2 (MIT, Copyright (c) Andy Fedotov,
+https://github.com/afedotov/gan-web-bluetooth) and its runtime dependencies
+`aes-js` 3.1.2 (MIT) and `rxjs` 7.8.2 (Apache-2.0) are lazy-loaded for optional
+Web Bluetooth GAN smart-cube connectivity.
 No remote fonts, runtime CDNs, or third-party image assets are loaded.

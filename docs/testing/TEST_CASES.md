@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [SRS](../requirements/SRS.md), [Test Plan](TEST_PLAN.md), [Data Model](../architecture/DATA_MODEL.md), [RTM](../management/REQUIREMENTS_TRACEABILITY.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+[Smart cube unit](../../tests/unit/smart-cube.test.ts): đối chiếu phép xoay 54 facelets và chuyển đổi orbit/transformation với `cubing/puzzles` `KPuzzle`, theo dõi tiến độ scramble (bước đơn, nửa bước `2`, gợi ý hoàn tác bước sai, đổi scramble), FSM `SMART_INSPECT`/`SMART_START`/`SMART_STOP` với phạt inspection và gián đoạn khi mất kết nối, chuẩn hóa/lưu cache MAC, tuần tự hóa lệnh BLE GATT và round-trip backup JSON/CSV với `source="SMART_CUBE"`.
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 [Universal unit/integration](../../tests/unit/universal-import.test.ts): TXT/JSON, BOM, MIME rỗng/octet-stream, phiên không liên tục/rỗng/thiếu metadata, raw 2011002 ms, PLUS2/DNF/splits, ties, lặp và nối 100 lượt; CSV comma/semicolon, reorder/optional columns, quote/newline/tiếng Việt, ID và timestamps, formula marker, legacy ambiguity, validation và statistics. [E2E](../../tests/e2e/universal-import.spec.ts): picker và drop TXT, xác nhận event hàng loạt, map phiên đích, persistence, không trùng, CSV vào context độc lập; cùng ca chạy production offline với PREVIEW_BUILD=1.

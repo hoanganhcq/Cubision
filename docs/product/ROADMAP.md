@@ -1,5 +1,13 @@
 # Roadmap — phát triển theo bằng chứng
 
+## TASK 07 — GAN Bluetooth: kiểm chứng ban đầu (2026-12-26)
+
+- Triển khai adapter GAN, theo dõi scramble, auto-start/stop và preview live 2D/3D; giữ IndexedDB v1.
+- Người dùng xác nhận GAN i4 kết nối thành công, độ trễ cảm nhận khá ổn và 2D realtime hoạt động. Sau sửa preview 3D, người dùng phản hồi hiện tại khá ổn; chưa có phép đo độ trễ định lượng hay xác nhận riêng mọi edge case.
+- Sửa effect 2D tự theo dõi SVG đầu ra gây render lặp; effect khởi tạo 3D không còn theo dõi bộ đếm move để tránh tạo lại player mỗi lần xoay.
+- Windows local: `pnpm check`, `pnpm lint`, `pnpm test` PASS (103 tests / 8 files). E2E preview desktop Chromium PASS sau sửa. Production build đã PASS trước bản sửa 3D; chưa chạy lại full E2E sau hai bản sửa. Không coi các lỗi E2E trước sửa là đã được xác nhận hết.
+- Còn kiểm chứng: full E2E, auto-start/stop và disconnect/cancel trên thiết bị thật. TASK 07 chưa đóng hoàn tất.
+
 | Metadata | Giá trị |
 |---|---|
 | Document Version | 0.1 |

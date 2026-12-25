@@ -27,6 +27,7 @@
     "cubing": "0.54.5",
     "dexie": "^4.4.7",
     "echarts": "^6.1.0",
+    "gan-web-bluetooth": "3.0.2",
     "papaparse": "5.7.2",
     "svelte": "5.63.0",
     "tailwind-merge": "3.6.0",
