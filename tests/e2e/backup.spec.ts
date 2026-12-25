@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { button, data, download } from './backup-helpers';
+import {
+  button,
+  data,
+  download,
+  importComplete,
+  closeSettings,
+} from './backup-helpers';
 import { validate, parse } from '../../src/data/backup/schema';
 
 test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
@@ -24,6 +30,10 @@ test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
   await expect(page.getByTestId('scramble')).toBeVisible();
   if (isMobile) await button(page, 'Chuyển giao diện sáng').click();
   await expect(button(page, 'Cài đặt')).toBeEnabled();
+  await expect(page.getByTestId('timer-surface')).toHaveAttribute(
+    'aria-disabled',
+    'false',
+  );
   await page.keyboard.press('m');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Thời gian').fill('13.457');
@@ -62,7 +72,7 @@ test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
   await dialog.getByLabel('Tôi đồng ý').check();
   await screen('replace');
   await button(page, 'Xác nhận nhập').click();
-  await expect(dialog.getByText('Nhập thành công')).toBeVisible();
+  await importComplete(page);
   await button(page, 'Chọn tệp khác').click();
   await page
     .locator('input[type=file]')
@@ -72,14 +82,8 @@ test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
   await screen('cstimer');
   await button(page, 'Xem trước').click();
   await button(page, 'Xác nhận nhập').click();
-  await expect(dialog.getByText('Nhập thành công')).toBeVisible();
-  // Success is rendered before store.load() finishes; Escape is guarded while
-  // the data job is working. Wait for the completion control to unlock first.
-  await expect(
-    dialog.getByRole('button', { name: 'Đóng', exact: true }),
-  ).toBeEnabled();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
+  await importComplete(page);
+  await closeSettings(page);
   const importedTime = page
     .getByTestId('solve-row')
     .getByRole('button', { name: '13.45', exact: true });

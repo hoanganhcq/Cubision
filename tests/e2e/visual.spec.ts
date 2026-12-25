@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { appReady } from './backup-helpers';
 // Isolated Playwright contexts only; no persistent user browser profile.
 test('visual verification of timer, pages and settings', async ({
   page,
@@ -6,6 +7,7 @@ test('visual verification of timer, pages and settings', async ({
 }) => {
   test.setTimeout(90000);
   await page.goto('/');
+  await appReady(page);
   const shell = page.locator('.app-shell');
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true });
@@ -120,10 +122,8 @@ test('visual verification of timer, pages and settings', async ({
   await button('Thống kê').click();
   await expect(page.locator('.plot canvas')).toHaveCount(3);
   await expect(page.locator('.dashboard table')).toBeVisible();
-  await page.waitForTimeout(650);
   await capture('statistics', true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(500);
   await capture('mobile-statistics');
   await page.locator('.plot').first().scrollIntoViewIfNeeded();
   await capture('mobile-charts');

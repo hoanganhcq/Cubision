@@ -1,6 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { button, data, download } from './backup-helpers';
+import {
+  button,
+  data,
+  download,
+  importComplete,
+  closeSettings,
+} from './backup-helpers';
 const raw = readFileSync('tests/fixtures/cstimer-native.txt', 'utf8');
 async function begin(page: Page) {
   await page.goto('/');
@@ -64,7 +70,7 @@ test('native TXT picker and drop, unknown events, persistence, repeated import a
     animations: 'disabled',
   });
   await button(page, 'Xác nhận nhập').click();
-  await expect(page.getByText('Nhập thành công')).toBeVisible();
+  await importComplete(page);
   await button(page, 'Mở phiên vừa nhập').click();
   await expect(page.getByTestId('solve-count')).toHaveText('3');
   await expect(page.locator('.solve-time')).toHaveText([
@@ -88,7 +94,8 @@ test('native TXT picker and drop, unknown events, persistence, repeated import a
   await chooseCs(page);
   await button(page, 'Xác nhận nhập').click();
   await expect(page.getByText(/Lượt trùng bỏ qua: 4/)).toBeVisible();
-  await page.keyboard.press('Escape');
+  await importComplete(page);
+  await closeSettings(page);
   await expect(page.getByTestId('solve-count')).toHaveText('3');
   await data(page);
   await button(page, 'Xuất').click();
@@ -116,6 +123,7 @@ test('native TXT picker and drop, unknown events, persistence, repeated import a
         .count(),
     ).toBe(0);
     await button(dest, 'Xác nhận nhập').click();
+    await importComplete(dest);
     await button(dest, 'Mở phiên vừa nhập').click();
     await dest
       .getByLabel('Session', { exact: true })
@@ -135,7 +143,7 @@ test('native TXT picker and drop, unknown events, persistence, repeated import a
         .map((s: { durationMs: number }) => s.durationMs)
         .sort((a: number, b: number) => a - b),
     ).toEqual([20978, 20978, 26237, 2011002]);
-    await dest.keyboard.press('Escape');
+    await closeSettings(dest);
     await dest.reload();
     await expect(dest.getByTestId('solve-count')).toHaveText('3');
   } finally {
@@ -161,6 +169,7 @@ test('selected sessions can map into an existing session; malformed TXT gives a 
   await select.selectOption({ index: 1 });
   await button(page, 'Xem trước').click();
   await button(page, 'Xác nhận nhập').click();
+  await importComplete(page);
   await button(page, 'Xem lịch sử').click();
   await expect(page.getByTestId('solve-count')).toHaveText('4');
   await expect(page.getByTestId('solve-row')).toHaveCount(4);

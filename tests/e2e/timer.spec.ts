@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { appReady } from './backup-helpers';
 
 const stage = (page: Page) => page.locator('.timer-stage');
 const surface = (page: Page) => page.getByTestId('timer-surface');
@@ -17,6 +18,7 @@ async function keyboardStart(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('scramble')).toBeVisible();
+  await appReady(page);
 });
 
 test('keyboard: real history, stable stop, repeats, consecutive solves', async ({

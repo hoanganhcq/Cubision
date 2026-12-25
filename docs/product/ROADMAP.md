@@ -639,3 +639,21 @@ Max-scale timer containment FAIL ở desktop/mobile: span vượt parent khi 10 
 [Backup test](../../tests/e2e/backup.spec.ts) chờ nút Đóng enabled (working=false), Escape rồi dialog hidden, đúng solve 13.45 visible/enabled trước click. Root cause: DataPanel.receive(done) hiển thị success trước await store.load(); Settings.oncancel chặn Escape khi working. CI chậm khiến Escape bị bỏ qua, modal chặn click history. Không có bằng chứng cần sửa IndexedDB/production; không đổi production, force click, timeout hoặc skip.
 
 Windows Node20.20.2/pnpm10.34.5: check/lint PASS, unit 92/92 PASS, production build và baseline API build PASS; backup bản sửa cuối repeat-each=3 cả desktop/mobile: 6/6 PASS; full PREVIEW_BUILD=1 CI=true pnpm test:e2e: 56 PASS, 2 skip touch-only desktop có sẵn, 0 FAIL. PWA update PASS cả hai. Ubuntu/Node24 được xác nhận riêng qua workflow sau push, không suy từ local.
+
+## TASK 06C.2 — Comprehensive E2E stabilization (2026-12-25)
+
+### Điều tra và thay đổi
+
+Đã rà tests/e2e (kể cả benchmark opt-in), helpers/fixtures, Playwright/workflow, App shortcuts/onMount/active, Practice.load/run, Settings cancel/close và worker import transaction. Log run 51634467483 xác nhận backup đã đạt nhưng universal-import mobile timeout trong helper data sau reload offline. Run cũ không upload artifacts nên không có error-context/trace để tải; không giả định đã xem trace.
+
+- Readiness SW/cache không phải readiness app/IndexedDB. App.shortcuts bỏ qua phím khi active (store busy/chưa có current) hoặc focus input/dialog. Helper setup nhấn s một lần không có chờ ready; phím không được Playwright tự phát lại. [Helper](../../tests/e2e/backup-helpers.ts) mới click Settings enabled, xác nhận đúng dialog và data-panel; không phụ thuộc shortcut/focus cho setup. Giữ test shortcut chuyên biệt.
+- Import done hiển thị success trước await store.load và working=false. Helper importComplete chờ cả success lẫn nút Close enabled; closeSettings xác nhận dialog hidden sau Escape. Áp dụng xuyên backup/universal-import/production, tránh next-job bị bỏ qua và modal intercept. Không có bằng chứng cần sửa production.
+- appReady dựa aria-disabled=false của timer gate có sẵn; áp dụng trước tương tác timer/visual. Không dùng test-only production flag. Bỏ 2 sleep trong visual; dùng web assertions + screenshot animation handling sẵn có.
+- Context mặc định và context restore độc lập; không persistent profile/storageState chung, multi-tab chủ động chia sẻ theo test. SW/cache/IndexedDB thuộc context; preview strictPort và CI không reuse server. Screenshot cá nhân trong visual-results chỉ là output, không oracle dùng chung. Artifacts lỗi của runner qua test-results riêng.
+- Giữ fullyParallel/3 workers/retries=0: timing CI chậm hơn là yếu tố phơi bày race, chưa có bằng chứng resource contention độc lập; sửa trạng thái thay vì tuần tự hóa che lỗi. Không tăng timeout, force click, thêm skip, dependency hay đổi UI/schema/business logic.
+- [Playwright](../../playwright.config.ts) lưu screenshot only-on-failure, trace retain-on-failure và error-context mặc định. [CI](../../.github/workflows/ci.yml) upload test-results khi failure, retention 7 ngày.
+
+### Bằng chứng local
+
+Windows Node20.20.2/pnpm10.34.5. check/lint PASS sau format; unit 92/92 PASS; production build và baseline API build PASS (cảnh báo build cũ giữ nguyên). PREVIEW_BUILD=1 CI=true, retries=0, 3 workers. Stress backup + universal-import --repeat-each=5: **30/30 PASS** (mỗi test 5 desktop + 5 mobile). Full run 1: **56 PASS / 2 skip có sẵn / 0 fail**, 3,2 phút. Các kết quả tiếp ghi bên dưới; không suy CI Ubuntu/Node24 từ local.
+- Full run 2: **56 PASS / 2 skip có sẵn / 0 fail**, 2,9 phút. Full run 3: **56 PASS / 2 skip có sẵn / 0 fail**, 3,0 phút. Ba lượt liên tiếp không retry, bao gồm offline và update desktop/mobile. Không giảm workers. Không chạy benchmark opt-in hoặc Firefox/WebKit/thiết bị thật trong task này.

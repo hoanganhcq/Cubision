@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { button, data, download } from './backup-helpers';
+import {
+  button,
+  data,
+  download,
+  importComplete,
+  closeSettings,
+} from './backup-helpers';
 import { validate, parse } from '../../src/data/backup/schema';
 
 test('production install, cold offline dashboard, 100 solves, transfer and reload', async ({
@@ -134,8 +140,8 @@ test('production install, cold offline dashboard, 100 solves, transfer and reloa
     buffer: Buffer.from(json),
   });
   await button(page, 'Xác nhận nhập').click();
-  await expect(page.getByText('Nhập thành công')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await importComplete(page);
+  await closeSettings(page);
   await page.reload();
   await expect(count).toHaveText('100');
   await expect(page.locator('.cube-net svg')).toBeVisible();

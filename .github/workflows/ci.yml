@@ -23,3 +23,9 @@ jobs:
       - run: pnpm test:e2e
         env:
           PREVIEW_BUILD: '1'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-failure-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 7
