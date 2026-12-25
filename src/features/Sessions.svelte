@@ -4,6 +4,7 @@
     ArchiveRestore,
     ArrowRight,
     Check,
+    Layers,
     Pencil,
     Plus,
     Trash2,
@@ -63,13 +64,15 @@
 <button
   class="manage"
   aria-haspopup="dialog"
+  title={t('Manage sessions')}
   disabled={active}
   onclick={() => {
     reset();
     dialog.showModal();
   }}
 >
-  <span>{t('Manage sessions')}</span>
+  <Layers size={16} class="manage-icon" aria-hidden="true" />
+  <span class="manage-label">{t('Manage sessions')}</span>
 </button>
 
 {#snippet sessionRow(s: Session & { count: number }, current: boolean)}

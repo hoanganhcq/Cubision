@@ -11,7 +11,11 @@ test('visual verification of timer, pages and settings', async ({
   const shell = page.locator('.app-shell');
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true });
-  await expect(page.locator('.cube-net svg')).toBeVisible();
+  if (isMobile) {
+    await expect(button('Xem trước cube')).toBeVisible();
+  } else {
+    await expect(page.locator('.cube-net svg')).toBeVisible();
+  }
   await page.evaluate(() => document.fonts.ready);
   async function capture(name: string, fullPage = false) {
     await page.evaluate(() =>

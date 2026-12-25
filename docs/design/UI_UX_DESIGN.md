@@ -17,7 +17,7 @@ Cài đặt → Dữ liệu và sao lưu: Tổng quan (dung lượng, lưu bền
 
 ## TASK 05B — 2026-12-23
 
-- Timer 3×3: lịch sử và nhập tay bên trái, scramble và đồng hồ ở giữa, hình 2D phóng to được và bảng hiện tại/kỷ lục bên phải. Trên điện thoại ưu tiên vùng chạm, thanh điều hướng dưới và cài đặt dạng ngăn kéo. Khi xoay ngang, scramble và đồng hồ nằm cạnh nhau.
+- Timer 3×3: lịch sử và nhập tay bên trái, scramble và đồng hồ ở giữa, hình 2D/3D phóng to được và bảng hiện tại/kỷ lục bên phải. Trên điện thoại dọc (`≤640px`), tab Timer gói gọn trong một màn hình (`100dvh`, không cuộn dọc): thanh công cụ phiên/nhập tay/inspection gom 1 hàng, nút `Cube` mở nhanh xem trước 2D/3D cạnh Scramble, lời nhắc thuần cảm ứng (ẩn phím cứng `Space`/`Esc`), hiển thị pill lượt gần nhất cùng dải chỉ số bên trên thanh điều hướng dưới và cài đặt dạng ngăn kéo. Khi xoay ngang, scramble và đồng hồ nằm cạnh nhau.
 - Logo SVG cubision., Geist/Geist Mono nội bộ, nền tối/sáng/theo hệ thống, ba màu nhấn, giảm chuyển động. Đường viền bàn phím chỉ bao quanh trạng thái đồng hồ. Thông báo PB tạm thay lời nhắc, không che các chỉ số.
 - F bật/tắt Focus Mode, Esc đóng hộp thoại trước khi thoát. Auto Focus chỉ ẩn phần phụ trong lúc chạy, không đổi chế độ toàn màn hình. N đổi scramble, M nhập tay, S cài đặt, ? xem phím tắt. Ưu tiên Timer và thao tác nhập liệu.
 - Sau khi dừng: +2, DNF, ghi chú, chi tiết và xóa có hoàn tác. Ghi đè phạt inspection qua chi tiết. Cài đặt có bản nháp, lưu và xác nhận khôi phục mặc định; đổi ngôn ngữ Việt/Anh không tải lại.

@@ -144,7 +144,15 @@ test('production install, cold offline dashboard, 100 solves, transfer and reloa
   await closeSettings(page);
   await page.reload();
   await expect(count).toHaveText('100');
-  await expect(page.locator('.cube-net svg')).toBeVisible();
+  if (isMobile) {
+    await button(page, 'Xem trước cube').click();
+    await expect(
+      page.getByRole('dialog').locator('.cube-net svg'),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+  } else {
+    await expect(page.locator('.cube-net svg')).toBeVisible();
+  }
   await page.keyboard.press('m');
   await page.getByRole('dialog').getByLabel('Thời gian').fill('12.345');
   await button(page, 'Lưu lượt giải').click();

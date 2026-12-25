@@ -84,6 +84,7 @@ test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
   await button(page, 'Xác nhận nhập').click();
   await importComplete(page);
   await closeSettings(page);
+  if (isMobile) await button(page, 'Lịch sử').click();
   const importedTime = page
     .getByTestId('solve-row')
     .getByRole('button', { name: '13.45', exact: true });

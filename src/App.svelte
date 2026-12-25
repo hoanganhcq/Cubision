@@ -20,11 +20,15 @@
     Info,
     History,
     Moon,
+    Plus,
     Settings2,
     Shuffle,
     Sun,
     Timer,
     TrendingUp,
+    TriangleAlert,
+    Volume2,
+    VolumeX,
     X,
   } from '@lucide/svelte';
   import TimerSurface from './ui/TimerSurface.svelte';
@@ -35,14 +39,19 @@
   import { revealTheme, stopThemeTransition } from './ui/theme-transition';
   import { spotlight } from './ui/spotlight';
   import { keepScreenAwake } from './adapters/wake-lock';
-  import { editPenalty } from './features/solves/practice-solve';
+  import {
+    recordSolve,
+    draft,
+    editPenalty,
+    scoreCs,
+    single,
+  } from './features/solves/practice-solve';
   import { inspectionPenalty, warningAt } from './core/timer/inspection';
   import type { TimerSnapshot } from './core/timer/timer-engine';
   import { onMount } from 'svelte';
   import CubePreview from './features/cube/CubePreview.svelte';
   import CubeOrbit from './features/cube/CubeOrbit.svelte';
   import { ScrambleQueue, type ScrambleView } from './features/cube/scramble';
-  import { recordSolve, draft } from './features/solves/practice-solve';
 
   import { Practice } from './features/practice.svelte';
   import Sessions from './features/Sessions.svelte';
@@ -428,6 +437,7 @@
     };
   }
   const solves = $derived(store.solves);
+  const latest = $derived(solves.at(-1));
   let stoppedId: string | null = null;
   let stoppedAt = '';
   const active = $derived(
@@ -677,6 +687,7 @@
       {#if supportsFull}<Button
           variant="ghost"
           size="icon"
+          class="fullscreen-control"
           disabled={active}
           title={full ? t('Exit fullscreen') : t('Fullscreen')}
           aria-label={full ? t('Exit fullscreen') : t('Fullscreen')}
@@ -699,16 +710,29 @@
 
   <div class="practice-toolbar">
     <div class="toolbar-selectors">
-      <div class="select-wrap">
+      <div class="select-wrap puzzle-badge">
         <Box size={17} /> 3×3×3
       </div>
       <span class="toolbar-divider"></span>
       <Sessions {store} {active} focus={focusTimer} />
+      {#if tab === 'timer'}
+        <button
+          type="button"
+          class="manual manage mobile-manual"
+          disabled={active}
+          onclick={() => history?.enter()}
+          aria-label={t('Manual entry')}
+          title={t('Manual entry') + ' (M)'}
+        >
+          <Plus size={17} />
+        </button>
+      {/if}
     </div>
     <div class="inspection-options">
-      <label>
+      <label class="inspect-toggle">
         <input
           type="checkbox"
+          aria-label="Inspection 15s"
           disabled={active}
           checked={inspection}
           onchange={(e) => {
@@ -717,11 +741,17 @@
             });
             focusTimer();
           }}
-        /> Inspection 15s
+        />
+        <span class="inspect-label-full">Inspection 15s</span>
+        <span class="inspect-label-short" aria-hidden="true">15s</span>
       </label>
-      <label>
+      <label
+        class={['sound-toggle', { 'is-hidden-mobile': !inspection }]}
+        title={t('Sound at 8 / 12s')}
+      >
         <input
           type="checkbox"
+          aria-label={t('Sound at 8 / 12s')}
           disabled={active || !inspection}
           checked={sound}
           onchange={(e) => {
@@ -731,7 +761,12 @@
             focusTimer();
           }}
         />
-        {t('Sound at 8 / 12s')}
+        <span class="sound-icon" aria-hidden="true">
+          {#if sound && inspection}<Volume2 size={16} />{:else}<VolumeX
+              size={16}
+            />{/if}
+        </span>
+        <span class="sound-label">{t('Sound at 8 / 12s')}</span>
       </label>
     </div>
   </div>
@@ -903,6 +938,22 @@
               >
                 <ChevronRight />
               </Button>
+              {#if options.preview}
+                <button
+                  type="button"
+                  class="mobile-cube-btn"
+                  title={t('Cube preview')}
+                  aria-label={t('Cube preview')}
+                  disabled={active || !view.current}
+                  onclick={() => {
+                    previewOpen = true;
+                    previewDialog?.showModal();
+                  }}
+                >
+                  <Box size={15} aria-hidden="true" />
+                  <span aria-hidden="true">Cube</span>
+                </button>
+              {/if}
             </div>
           </div>
           {#if view.current}{#key view.current}<p
@@ -993,6 +1044,32 @@
             >
               <Trash2 />
             </button>
+          {:else if snapshot.state === 'IDLE' && latest}
+            <button
+              type="button"
+              class="mobile-latest"
+              disabled={active}
+              title={t('Latest solve')}
+              onclick={() => history?.open(latest)}
+            >
+              <span class="latest-idx">#{solves.length}</span>
+              <span
+                class={[
+                  'latest-val',
+                  {
+                    'best-time': bestCs !== null && scoreCs(latest) === bestCs,
+                    dnf: latest.penalty === 'DNF',
+                  },
+                ]}
+              >
+                {single(latest)}{#if latest.penalty === 'PLUS2'}<sup>
+                    +2
+                  </sup>{/if}
+              </span>
+              {#if latest.interrupted}<span aria-label={t('Interrupted solve')}>
+                  <TriangleAlert size={12} />
+                </span>{/if}
+            </button>
           {/if}
         </div>
         <section class="metrics-panel" aria-label={t('Session statistics')}>
@@ -1073,7 +1150,13 @@
           </section>
           <dialog
             bind:this={previewDialog}
-            onclose={() => (previewOpen = false)}
+            onclose={() => {
+              previewOpen = false;
+              focusTimer();
+            }}
+            onclick={(e) => {
+              if (e.target === e.currentTarget) previewDialog?.close();
+            }}
             class="panel cube-dialog"
             aria-label={t('Cube preview')}
           >

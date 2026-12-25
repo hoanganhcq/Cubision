@@ -20,9 +20,16 @@ test('orbit the current scramble and switch back to its net', async ({
     await page.context().setOffline(true);
     await page.reload();
   }
-  await expect(page.locator('.cube-net svg use')).toHaveCount(54);
   const scramble = await page.getByTestId('scramble').innerText();
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Xem trước cube' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.cube-net svg use')).toHaveCount(54);
+    await dialog.getByRole('button', { name: '3D', exact: true }).click();
+  } else {
+    await expect(page.locator('.cube-net svg use')).toHaveCount(54);
+    await page.getByRole('button', { name: '3D', exact: true }).click();
+  }
   const player = page.locator('twisty-player');
   const longitude = () =>
     player.evaluate(
@@ -75,10 +82,13 @@ test('orbit the current scramble and switch back to its net', async ({
     'data-state',
     'IDLE',
   );
-  await page.getByRole('button', { name: 'Mở rộng hình' }).click();
+  if (!isMobile) {
+    await page.getByRole('button', { name: 'Mở rộng hình' }).click();
+  }
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('twisty-player')).toBeVisible();
   await dialog.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(dialog.locator('.cube-net svg use')).toHaveCount(54);
   await page.keyboard.press('Escape');
   await expect(page.locator('.cube-net svg use')).toHaveCount(54);
   await expect(page.getByTestId('scramble')).toHaveText(scramble);

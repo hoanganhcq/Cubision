@@ -45,6 +45,7 @@ test('keyboard: real history, stable stop, repeats, consecutive solves', async (
 test('another tab observes committed solves without interrupting a running timer', async ({
   page,
   context,
+  isMobile,
 }) => {
   const peer = await context.newPage();
   await peer.goto('/');
@@ -56,6 +57,10 @@ test('another tab observes committed solves without interrupting a running timer
   await peer.keyboard.press('Space');
   await expect(count(peer)).toHaveText('2');
   await expect(count(page)).toHaveText('2');
+  if (isMobile) {
+    await peer.getByRole('button', { name: 'Lịch sử', exact: true }).click();
+    await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
+  }
   await peer.locator('.solve-time').first().click();
   const dialog = peer.getByRole('dialog');
   await dialog.getByRole('combobox').selectOption('DNF');
@@ -66,6 +71,10 @@ test('another tab observes committed solves without interrupting a running timer
   await expect(count(page)).toHaveText('1');
   await peer.getByText('Hoàn tác').click();
   await expect(count(page)).toHaveText('2');
+  if (isMobile) {
+    await peer.getByRole('button', { name: 'Timer', exact: true }).click();
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
+  }
   // The originating session can disappear while this tab is still timing.
   const manage = () =>
     peer.getByText('Quản lý phiên', { exact: true }).first().click();
@@ -131,6 +140,7 @@ test('Space is not intercepted on a UI control or editable field', async ({
 
 test('focus interruption keeps clock running and waits for an explicit decision', async ({
   page,
+  isMobile,
 }) => {
   await keyboardStart(page);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
@@ -140,9 +150,13 @@ test('focus interruption keeps clock running and waits for an explicit decision'
   await expect(count(page)).toHaveText('0');
   await page.getByRole('button', { name: 'Giữ kết quả' }).click();
   await expect(count(page)).toHaveText('1');
+  if (isMobile)
+    await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
   await expect(
     page.getByLabel('Lượt bị gián đoạn', { exact: true }),
   ).toBeVisible();
+  if (isMobile)
+    await page.getByRole('button', { name: 'Timer', exact: true }).click();
   await expect(page.getByTestId('review-panel')).toHaveCount(0);
   await keyboardStart(page);
   await page.keyboard.press('Space');
@@ -237,7 +251,14 @@ test('responsive 320px, light theme and honest empty states', async ({
   });
   await page.setViewportSize({ width: 320, height: 780 });
   await expect(surface(page)).toBeVisible();
-  await expect(page.locator('.cube-net svg')).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight <= window.innerHeight,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: 'Xem trước cube' }).click();
+  await expect(page.getByRole('dialog').locator('.cube-net svg')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Cài đặt' })).toBeEnabled();
   await page.getByRole('button', { name: 'Chuyển giao diện sáng' }).click();
   await expect(page.locator('.app-shell')).toHaveAttribute(
@@ -273,6 +294,7 @@ async function inspect(page: Page) {
 }
 test('333 preview, inspection warnings, frozen scramble and manual penalty', async ({
   page,
+  isMobile,
 }) => {
   const alg = page.getByTestId('scramble');
   const original = await alg.innerText();
@@ -301,7 +323,11 @@ test('333 preview, inspection warnings, frozen scramble and manual penalty', asy
   await expect(alg).toBeVisible();
   await expect(alg).not.toHaveText(original);
   await expect.poll(colors).not.toEqual(before);
-  await row.getByRole('button').click();
+  if (isMobile)
+    await page
+      .getByRole('button', { name: 'Chi tiết lượt giải', exact: true })
+      .click();
+  else await row.getByRole('button').first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(original);
   await expect(dialog).toContainText(/Gốc\s+\d/);
@@ -395,13 +421,16 @@ test('native touch: cancel second hold, resume inspection and stop', async ({
   await touch('touchStart');
   await touch('touchEnd');
   await expect(count(page)).toHaveText('1');
-  await page.locator('.solve-time').click();
+  await page
+    .getByRole('button', { name: 'Chi tiết lượt giải', exact: true })
+    .click();
   await expect(page.getByRole('dialog')).toContainText('TOUCH');
   await cdp.detach();
 });
 test('copy current algorithm and advance after replaying a previous scramble', async ({
   page,
   context,
+  isMobile,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const alg = page.getByTestId('scramble');
@@ -421,7 +450,11 @@ test('copy current algorithm and advance after replaying a previous scramble', a
   await page.keyboard.press('Space');
   await expect(alg).toBeVisible();
   await expect(alg).not.toHaveText(second);
-  await page.locator('.solve-time').click();
+  if (isMobile)
+    await page
+      .getByRole('button', { name: 'Chi tiết lượt giải', exact: true })
+      .click();
+  else await page.locator('.solve-time').click();
   await expect(page.getByRole('dialog')).toContainText(original);
 });
 test('switch from session manager, inspect on mouse down, preserve session and scramble', async ({
@@ -473,11 +506,13 @@ test('switch from session manager, inspect on mouse down, preserve session and s
     .getByRole('button', { name: 'Chuyển phiên: Speed' })
     .press('Enter');
   await expect(count(page)).toHaveText('1');
-  await page.locator('.solve-time').click();
+  if (isMobile) await page.locator('.mobile-latest').click();
+  else await page.locator('.solve-time').click();
   await expect(dialog).toContainText(original);
 });
 test('persist, switch sessions, edit, undo, manual and settings', async ({
   page,
+  isMobile,
 }) => {
   const selector = page.getByLabel('Session', { exact: true });
   const first = await selector.inputValue();
@@ -500,14 +535,22 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   await expect(selector).toHaveValue(second);
   await selector.selectOption(first);
   await expect(page.locator('.history-panel')).toContainText('Luyện tập');
-  await page.locator('.solve-time').click();
+  const openLatest = () =>
+    isMobile
+      ? page.locator('.mobile-latest').click()
+      : page.locator('.solve-time').click();
+  await openLatest();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Ghi chú').fill('test note');
   await dialog.getByRole('combobox').selectOption('DNF');
   await dialog.getByText('Lưu mức phạt').click();
-  await expect(page.locator('.solve-time')).toHaveText('DNF');
+  await expect(
+    isMobile
+      ? page.locator('.mobile-latest .latest-val')
+      : page.locator('.solve-time'),
+  ).toHaveText('DNF');
   await page.reload();
-  await page.locator('.solve-time').click();
+  await openLatest();
   await expect(dialog.getByLabel('Ghi chú')).toHaveValue('test note');
   await dialog.getByText('Xóa lượt giải').click();
   await expect(count(page)).toHaveText('0');
@@ -517,7 +560,11 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   await dialog.getByLabel('Thời gian').fill('1:23.456');
   await dialog.getByRole('combobox').selectOption('PLUS2');
   await dialog.getByText('Lưu lượt giải').click();
-  await expect(page.locator('.solve-time').first()).toHaveText('1:25.45');
+  await expect(
+    isMobile
+      ? page.locator('.mobile-latest .latest-val')
+      : page.locator('.solve-time').first(),
+  ).toContainText('1:25.45');
   await page.getByLabel('Inspection 15s').check();
   await page.getByLabel('Âm báo').check();
   await page.getByLabel('Chuyển giao diện sáng').click();

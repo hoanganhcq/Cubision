@@ -41,6 +41,7 @@
   let surface: HTMLButtonElement;
   let controller: BrowserTimer | undefined;
   let confirmDiscard = $state(false);
+  let coarse = $state(false);
   let rippleKey = $state(0);
   let inspectEnterKey = $state(0);
   let prevInspecting = false;
@@ -250,13 +251,21 @@
   });
   const hint = $derived(
     running
-      ? t('Press Space or tap to stop')
+      ? t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
       : inspection && elapsed == null
-        ? t('Press Space or tap to inspect')
-        : t('Hold Space or touch to start'),
+        ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
+        : t(
+            coarse ? 'Touch and hold to start' : 'Hold Space or touch to start',
+          ),
   );
   const hintParts = $derived(hint.split('Space'));
   onMount(() => {
+    const pointer = matchMedia('(pointer: coarse)');
+    const syncPointer = () => {
+      coarse = pointer.matches;
+    };
+    syncPointer();
+    pointer.addEventListener('change', syncPointer);
     controller = connectBrowserTimer(
       surface,
       (next) => {
@@ -274,7 +283,10 @@
         hold: options.holdDurationMs,
       }),
     );
-    return () => controller?.destroy();
+    return () => {
+      pointer.removeEventListener('change', syncPointer);
+      controller?.destroy();
+    };
   });
 </script>
 
@@ -497,7 +509,7 @@
       >
         {t('Cancel inspection')}
       </Button>
-      <kbd class="keycap" aria-hidden="true">Esc</kbd>
+      {#if !coarse}<kbd class="keycap" aria-hidden="true">Esc</kbd>{/if}
     </div>{:else if snapshot.needsReview}
     <div class="review-panel" role="alert" data-testid="review-panel">
       <p>
