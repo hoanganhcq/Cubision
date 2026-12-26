@@ -1,5 +1,11 @@
 # Roadmap — phát triển theo bằng chứng
 
+## TASK 07 — E2E theo giao diện kết nối mới (2026-12-26)
+
+- CI ảnh người dùng: 106 unit tests đạt; E2E 54 đạt / 4 lỗi / 2 skip. Hai nguyên nhân tái hiện local: locator Inspection khớp thêm smart cube; dialog kết nối giữ mở che menu gyro.
+- Settings dùng exact label; smart-cube test đóng dialog bằng nút footer rồi xác nhận đã ẩn trước thao tác menu. Không đổi production, timeout, retries hay skip.
+- Kiểm chứng local dev Chromium desktop/mobile cho hai luồng liên quan; chưa suy kết quả production CI từ dev run.
+
 ## TASK 07 — Sửa bước xáo sai (2026-12-26)
 
 - Khi có lịch sử từ prefix scramble đã biết, hiện chuỗi hoàn tác màu đỏ thay dòng công thức; sau mỗi move cập nhật và trở lại công thức khi khớp prefix.

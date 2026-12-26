@@ -242,6 +242,12 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
 
   // Connected battery pill (85%) and always-visible center 3D stage appear
   await expect(page.getByTestId('smart-cube-trigger')).toContainText('85%');
+  // Connection now keeps device information open until explicitly dismissed.
+  await dialog
+    .locator('.dialog-footer')
+    .getByRole('button', { name: 'Đóng', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
   const stagePlayer = page
     .getByTestId('smart-center-stage')
     .locator('twisty-player');
