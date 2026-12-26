@@ -1,5 +1,36 @@
 # Roadmap — phát triển theo bằng chứng
 
+## TASK 07 — Neo tooltip và bảng CFOP (2026-12-26)
+
+- Tooltip neo tâm phân đoạn đang tương tác, clamp vào bề rộng timeline ở hai mép. Bảng chi tiết có khung/summary tổng thời gian, nhóm màu F2L, số căn phải và cuộn ngang trên màn hình hẹp; không đổi phép tính.
+
+## TASK 07 — Timeline CFOP tương tác (2026-12-26)
+
+- Thanh liên tục theo tỷ lệ thời lượng, F2L tách bốn cặp; khoảng nhận diện ước tính màu tối và thực hiện màu sáng. Hover/focus/chạm mở chi tiết tổng, nhận diện, thực hiện, TPS, số move nhận được và tỷ lệ; cặp F2L có tổng cả F2L. Bảng mở rộng vẫn giữ cho phase skip/đoạn bằng 0 khó chạm.
+- TPS dùng tổng thời gian đoạn, không chỉ execution. Số bước theo event move nhận được, không claim HTM. Giữ semantics ước tính nhận diện và giới hạn nhận diện trạng thái đã ghi.
+
+## TASK 07 — Khoảng nhận diện ước tính và từng cặp F2L (2026-12-26)
+
+- Hiển thị khoảng dừng từ mốc phase/cặp trước đến move tiếp theo như “Nhận diện (ước tính)”; bao gồm thao tác/BLE, không phải phép đo nhận thức. Cross không có estimate vì timer bắt đầu ở move đầu, không tính inspection.
+- Chi tiết bốn slot F2L theo thứ tự hoàn tất (cặp có sẵn bằng 0), OLL/PLL và phần thời gian còn lại. Estimate F2L tổng là tổng bốn cặp; không cộng thêm vào duration. Giữ giới hạn heuristic milestones hiện có; chưa lưu lịch sử/backup.
+
+## TASK 07 — Sửa mốc CFOP bị dồn vào Cross (2026-12-26)
+
+- Nguyên nhân: yêu cầu milestone giữ đúng trên mọi frame đến solved, trong khi PLL/OLL/F2L có thể tạm phá Cross trong thuật toán. Thay bằng mốc hoàn thành theo thứ tự Cross → F2L → OLL; không xét lại phase trước vì move trung gian.
+- Khi nhiều mặt Cross cùng hoàn tất, ưu tiên mốc F2L rồi OLL sớm hơn. Đây vẫn là heuristic theo trạng thái, có thể nhận sớm nếu người dùng chủ động phá và làm lại phase.
+- Regression bằng toàn bộ move của T-perm từ trạng thái PLL: Cross/F2L/OLL 0, PLL 1400ms. Unit 109/109 PASS local; chưa xác nhận lại GAN thật.
+
+## TASK 07 — CFOP sau lượt giải (2026-12-26)
+
+- Phân tích stream facelets/move theo timestamp DISPATCH, tự chọn mặt Cross hoàn tất ổn định sớm nhất trong sáu màu, chia Cross/F2L/OLL/PLL bằng các mốc giữ đúng đến cuối. AUF thuộc PLL; phase skip là 0.
+- Hiển thị bốn thời gian dưới kết quả smart cube. Chỉ giữ trong bộ nhớ cho lượt vừa giải, chưa lưu backup/history. Không hiện khi dừng nhờ FACELETS fallback; không suy diễn cho stream chưa hoàn chỉnh. Đây là nhận diện trạng thái CFOP, không khẳng định phương pháp thực tế của người giải.
+
+## TASK 07 — Điều tra dừng trễ (2026-12-26)
+
+- Timer dùng timestamp callback BLE cùng clock DISPATCH cho cả start/stop; không chờ animation. Chuyển xử lý timer trước callback render đồng bộ để renderer không chặn lệnh dừng.
+- Giữ một PerformanceMeasure `cubision.smart-stop` cục bộ gần nhất với source MOVE/FACELETS, receivedAtMs, handledAtMs, durationMs; không lưu DB hay gửi mạng. `duration` của measure là thời gian xử lý callback đến sau stop hook, không phải độ trễ BLE hoặc thời gian paint.
+- E2E GAN giả lập Chromium desktop/mobile: 2/2 PASS, cả hai dừng bằng MOVE; đo callback→sau stop 1.1ms / 1.5ms trong lần chạy này. Không suy ra độ trễ thiết bị thật; cần thu measure trên GAN i4 khi tái hiện để phân biệt FACELETS fallback với callback xử lý chậm.
+
 ## TASK 07 — Scramble không bị khối che sau lượt giải (2026-12-26)
 
 - Scramble trong chế độ smart cube không bị flex-shrink khi kết quả xuất hiện. Stage 3D giới hạn nội dung vẽ trong vùng riêng, tránh canvas tràn lên hướng dẫn; giữ nguyên dữ liệu và timer.

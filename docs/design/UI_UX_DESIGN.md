@@ -9,6 +9,10 @@
 
 ## TASK 07 — GAN Smart Cube BLE (2026-12-26)
 
+Timeline CFOP có thanh tỷ lệ thời gian và bốn phân đoạn F2L. Phần tối là khoảng nhận diện ước tính, phần sáng là thời gian còn lại; tooltip qua hover/focus/chạm hiển thị tổng/nhận diện/thực hiện/TPS/move/tỷ lệ và tổng F2L cho từng cặp. Bảng mở rộng giữ mọi phase skip. Không coi khoảng dừng là đo nhận thức chính xác.
+
+Kết quả CFOP hiển thị nhận diện ước tính và chi tiết mở rộng gồm Cross, bốn cặp F2L theo thứ tự hoàn thành, OLL, PLL. Nhận diện là khoảng dừng trước move đầu tiếp theo, bao gồm thao tác/BLE, không đo nhận thức; Cross ghi “—” vì không thu inspection. Tổng = nhận diện ước tính + thời gian thực hiện còn lại, không làm thay đổi thời gian giải.
+
 Khi xáo sai từ bước đã biết, dòng scramble thay bằng các bước hoàn tác màu đỏ, cập nhật theo move và tự trở lại công thức khi khớp. Đồng bộ xác nhận cùng trạng thái không xóa gợi ý; chuỗi dài vẫn cho phép hoàn tác, không hứa số bước ngắn nhất.
 
 Hộp thoại kết nối GAN có icon Bluetooth, hướng dẫn ba bước và model hỗ trợ thu gọn; khi đang kết nối hướng dẫn hoàn tất ghép nối trong cửa sổ trình duyệt. Thành công giữ hộp thoại để xem tên/pin/đồng bộ, người dùng đóng khi sẵn sàng. Lỗi cho phép thử lại; MAC fallback giữ nguyên.

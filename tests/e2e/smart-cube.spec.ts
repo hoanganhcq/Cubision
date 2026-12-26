@@ -353,6 +353,31 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
   );
   await expect(page.getByTestId('solve-count')).toHaveText('1');
   await expect(page.getByTestId('smart-solve-stats')).toContainText('TPS');
+  const timeline = page.locator('.cfop-timeline');
+  await expect(timeline.locator('.cfop-hit')).toHaveCount(7);
+  await timeline.locator('.cfop-hit').last().focus();
+  await expect(timeline.locator('.cfop-tooltip').last()).toBeVisible();
+  const trackBox = await timeline.locator('.cfop-track').boundingBox();
+  const tipBox = await timeline.locator('.cfop-tooltip').last().boundingBox();
+  const hitBox = await timeline.locator('.cfop-hit').last().boundingBox();
+  if (!trackBox || !tipBox || !hitBox)
+    throw Error('Missing CFOP tooltip geometry');
+  const expectedCenter = Math.min(
+    trackBox.x + trackBox.width - tipBox.width / 2,
+    Math.max(trackBox.x + tipBox.width / 2, hitBox.x + hitBox.width / 2),
+  );
+  expect(Math.abs(tipBox.x + tipBox.width / 2 - expectedCenter)).toBeLessThan(
+    2,
+  );
+  const stopDiagnostic = await page.evaluate(() => {
+    const entry = performance.getEntriesByName('cubision.smart-stop').at(-1) as
+      PerformanceMeasure | undefined;
+    return entry
+      ? { duration: entry.duration, detail: entry.detail as { source: string } }
+      : null;
+  });
+  expect(stopDiagnostic?.detail.source).toBe('MOVE');
+  console.log('Smart stop dispatch diagnostic:', stopDiagnostic);
   // Result metrics must not shrink the scramble beneath the 3D stage.
   await expect(async () => {
     const scrambleBox = await page.locator('.scramble-panel').boundingBox();

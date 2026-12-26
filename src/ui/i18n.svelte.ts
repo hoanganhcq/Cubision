@@ -1,4 +1,13 @@
 const vi = {
+  Percentage: 'Tỷ lệ',
+  'F2L totals': 'Tổng F2L',
+  Total: 'Tổng',
+  'Recognition estimate': 'Nhận diện (ước tính)',
+  'CFOP recognition and execution': 'Chi tiết nhận diện và thực hiện CFOP',
+  'Recognition is estimated from the pause before the next move; it includes movement and Bluetooth delay. Cross inspection is not recorded.':
+    'Ước tính từ khoảng dừng trước move tiếp theo, gồm cả thao tác và độ trễ Bluetooth. Không ghi nhận inspection trước Cross.',
+  Stage: 'Giai đoạn',
+  Execution: 'Thực hiện',
   'Your cube, live on screen': 'Đưa khối của bạn lên màn hình',
   'Turn a face to wake your cube': 'Xoay một mặt để đánh thức khối',
   'Choose your GAN in the Bluetooth window': 'Chọn GAN trong cửa sổ Bluetooth',

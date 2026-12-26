@@ -20,6 +20,11 @@ import {
   type SmartScrambleSnapshot,
 } from '../../core/cube/smart-cube';
 import type { TimerSnapshot } from '../../core/timer/timer-engine';
+import {
+  analyzeCfop,
+  type CfopFrame,
+  type CfopResult,
+} from '../../core/cube/cfop';
 
 const FACELETS_SYNC_TIMEOUT_MS = 4500;
 
@@ -44,6 +49,9 @@ export type LiveCubeRenderEvent =
   | { readonly type: 'move'; readonly move: string };
 
 export class SmartCubeController {
+  lastCfop = $state.raw<CfopResult | null>(null);
+  private cfopFrames: CfopFrame[] = [];
+  private cfopStartMs = 0;
   private readonly tracker = new SmartScrambleTracker();
   private handle: GanSmartCubeHandle | null = null;
   private macResolver: ((mac: string | null) => void) | null = null;
@@ -325,7 +333,7 @@ export class SmartCubeController {
           if (previousFacelets !== event.facelets) {
             this.anchorOrbit(event.facelets);
           }
-          this.finishSmartSolve(event.receivedAtMs);
+          this.finishSmartSolve(event.receivedAtMs, 'FACELETS');
         }
         return;
       }
@@ -334,54 +342,83 @@ export class SmartCubeController {
         this.syncTimedOut = false;
         const timerSnap = this.hooks.getTimerSnapshot();
         const wasPhase = this.scrambleState.phase;
+        const beforeFacelets = this.scrambleState.currentFacelets;
         const outcome = this.tracker.applyMove(event.move);
         this.scrambleState = outcome.snapshot;
+        const starting =
+          timerSnap.state === 'INSPECTING' ||
+          ((timerSnap.state === 'IDLE' || timerSnap.state === 'STOPPED') &&
+            wasPhase === 'READY' &&
+            !timerSnap.needsReview &&
+            this.hooks.isTimerReady());
+        if (starting) {
+          this.lastCfop = null;
+          this.cfopStartMs = event.receivedAtMs;
+          this.cfopFrames = beforeFacelets
+            ? [{ facelets: beforeFacelets, atMs: event.receivedAtMs }]
+            : [];
+        }
+        if (
+          (starting || timerSnap.state === 'RUNNING') &&
+          outcome.snapshot.currentFacelets
+        ) {
+          this.cfopFrames.push({
+            facelets: outcome.snapshot.currentFacelets,
+            atMs: event.receivedAtMs,
+          });
+        }
 
         this.lastMoveText = event.move;
         this.orbitLastMove = event.move;
         this.orbitMoveSeq += 1;
         this.orbitQueuedMoves += 1;
-        this.emitLiveCube({ type: 'move', move: event.move });
-
-        if (timerSnap.state === 'RUNNING') {
-          this.solveMoves += 1;
-          if (outcome.isSolved) {
-            this.finishSmartSolve(event.receivedAtMs);
+        // Commit timing before notifying synchronous render subscribers.
+        try {
+          if (timerSnap.state === 'RUNNING') {
+            this.solveMoves += 1;
+            if (outcome.isSolved) {
+              this.finishSmartSolve(event.receivedAtMs);
+            }
+            return;
           }
-          return;
-        }
 
-        if (timerSnap.state === 'INSPECTING') {
-          this.solveMoves = 1;
-          this.lastSolveMoves = null;
-          this.lastSolveDurationMs = null;
-          this.hooks.onSmartStart(event.receivedAtMs);
-          if (
-            outcome.isSolved &&
-            this.hooks.getTimerSnapshot().state === 'RUNNING'
-          ) {
-            this.finishSmartSolve(event.receivedAtMs);
-          }
-          return;
-        }
-
-        if (
-          (timerSnap.state === 'IDLE' || timerSnap.state === 'STOPPED') &&
-          !timerSnap.needsReview &&
-          this.hooks.isTimerReady()
-        ) {
-          if (wasPhase === 'READY') {
+          if (timerSnap.state === 'INSPECTING') {
             this.solveMoves = 1;
             this.lastSolveMoves = null;
             this.lastSolveDurationMs = null;
             this.hooks.onSmartStart(event.receivedAtMs);
+            if (
+              outcome.isSolved &&
+              this.hooks.getTimerSnapshot().state === 'RUNNING'
+            ) {
+              this.finishSmartSolve(event.receivedAtMs);
+            }
             return;
           }
-          if (outcome.justMatchedScramble && this.hooks.isInspectionEnabled()) {
-            this.hooks.onSmartInspect(event.receivedAtMs);
+
+          if (
+            (timerSnap.state === 'IDLE' || timerSnap.state === 'STOPPED') &&
+            !timerSnap.needsReview &&
+            this.hooks.isTimerReady()
+          ) {
+            if (wasPhase === 'READY') {
+              this.solveMoves = 1;
+              this.lastSolveMoves = null;
+              this.lastSolveDurationMs = null;
+              this.hooks.onSmartStart(event.receivedAtMs);
+              return;
+            }
+            if (
+              outcome.justMatchedScramble &&
+              this.hooks.isInspectionEnabled()
+            ) {
+              this.hooks.onSmartInspect(event.receivedAtMs);
+            }
           }
+          return;
+        } finally {
+          this.emitLiveCube({ type: 'move', move: event.move });
         }
-        return;
       }
       case 'BATTERY':
         this.batteryLevel = event.level;
@@ -423,13 +460,34 @@ export class SmartCubeController {
     }
   }
 
-  private finishSmartSolve(atMs: number): void {
+  private finishSmartSolve(
+    atMs: number,
+    source: 'MOVE' | 'FACELETS' = 'MOVE',
+  ): void {
+    const handledAtMs = performance.now();
     const moves = this.solveMoves;
     this.hooks.onSmartStop(atMs);
     const after = this.hooks.getTimerSnapshot();
     if (after.state === 'STOPPED') {
       this.lastSolveMoves = moves;
       this.lastSolveDurationMs = after.durationMs;
+      this.lastCfop =
+        source === 'MOVE'
+          ? analyzeCfop(this.cfopFrames, this.cfopStartMs, atMs)
+          : null;
+      this.cfopFrames = [];
+      // Bounded local diagnostic: no cube identifiers, network or DB writes.
+      performance.clearMeasures('cubision.smart-stop');
+      performance.measure('cubision.smart-stop', {
+        start: Math.min(atMs, handledAtMs),
+        end: performance.now(),
+        detail: {
+          source,
+          receivedAtMs: atMs,
+          handledAtMs,
+          durationMs: after.durationMs,
+        },
+      });
     }
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CfopResult from './features/cube/CfopResult.svelte';
   import { t, locale } from './ui/i18n.svelte';
   import { offline, connectOffline, applyUpdate } from './ui/offline.svelte';
   import {
@@ -1274,6 +1275,9 @@
             hasMemoryData={() => store.busy || !!store.error}
           />{/key}
 
+        {#if smartCube.connected && snapshot.state === 'STOPPED' && !snapshot.needsReview && smartCube.lastCfop}
+          <CfopResult result={smartCube.lastCfop} />
+        {/if}
         <div class="quick-actions">
           {#if options.quick && result && snapshot.state === 'STOPPED' && !snapshot.needsReview}
             <button
