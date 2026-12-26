@@ -26,6 +26,7 @@
     scramble,
     live = false,
     stage = false,
+    gyroResetRevision = 0,
     subscribeLiveCube,
     subscribeGyro,
     onResetGyro,
@@ -33,6 +34,7 @@
     scramble: string;
     live?: boolean;
     stage?: boolean;
+    gyroResetRevision?: number;
     subscribeLiveCube?:
       | ((listener: (event: LiveCubeRenderEvent) => void) => () => void)
       | undefined;
@@ -54,7 +56,7 @@
   function resetView() {
     if (player) {
       player.experimentalModel.twistySceneModel.orbitCoordinatesRequest.set(
-        'auto',
+        live ? { latitude: 25, longitude: 0 } : 'auto',
       );
     }
     onResetGyro?.();
@@ -88,7 +90,7 @@
             viewerLink: 'none',
             experimentalMovePressInput: 'none',
             cameraLatitude: 25,
-            cameraLongitude: 28,
+            cameraLongitude: initialLive ? 0 : 28,
             cameraLatitudeLimit: 90,
             tempoScale: initialLive ? 5 : 1,
           });
@@ -133,6 +135,18 @@
       puzzleObj = undefined;
       vantages = [];
     };
+  });
+
+  // Reset the camera as well as the sensor reference, including toolbar/keyboard resets.
+  $effect(() => {
+    void gyroResetRevision;
+    if (player && live) {
+      player.experimentalModel.twistySceneModel.orbitCoordinatesRequest.set({
+        latitude: 25,
+        longitude: 0,
+      });
+      moved = false;
+    }
   });
 
   // Static scramble mode (when NOT connected to a live smart cube).

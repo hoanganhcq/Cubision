@@ -2,6 +2,13 @@ import { expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 export const button = (p: Page, name: string) =>
   p.getByRole('button', { name, exact: true });
+export async function selectSession(p: Page, value: string, byLabel = false) {
+  await p.getByRole('combobox', { name: 'Session', exact: true }).click();
+  const option = byLabel
+    ? p.getByRole('option', { name: value, exact: true })
+    : p.getByRole('option').and(p.locator(`[data-value="${value}"]`));
+  await option.click();
+}
 export async function appReady(p: Page) {
   // The timer's gate combines committed preferences/session, idle state,
   // scramble availability and absence of a blocking data operation.

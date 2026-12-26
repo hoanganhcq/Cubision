@@ -1,3 +1,4 @@
+import { selectSession } from './backup-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { appReady } from './backup-helpers';
 
@@ -78,8 +79,8 @@ test('another tab observes committed solves without interrupting a running timer
   // The originating session can disappear while this tab is still timing.
   const manage = () =>
     peer.getByText('Quản lý phiên', { exact: true }).first().click();
-  const selector = page.getByLabel('Session', { exact: true });
-  const originalId = await selector.inputValue();
+  const selector = page.getByRole('combobox', { name: 'Session', exact: true });
+  const originalId = (await selector.getAttribute('data-value')) ?? '';
   await manage();
   await dialog
     .getByRole('button', { name: /^Đổi tên:/ })
@@ -87,19 +88,21 @@ test('another tab observes committed solves without interrupting a running timer
     .click();
   await dialog.locator('input').fill('MVP sync');
   await dialog.getByRole('button', { name: 'Lưu tên' }).click();
-  await expect(selector.locator('option:checked')).toContainText('MVP sync');
+  await expect(selector).toContainText('MVP sync');
   await manage();
   await dialog.getByRole('button', { name: 'Lưu trữ: MVP sync' }).click();
-  await expect(selector).not.toHaveValue(originalId);
+  await expect(selector).not.toHaveAttribute('data-value', originalId);
   await manage();
   await dialog.getByRole('button', { name: 'Khôi phục: MVP sync' }).click();
-  await expect(selector.locator('option', { hasText: 'MVP sync' })).toHaveCount(
-    1,
-  );
-  await selector.selectOption(originalId);
-  await expect(peer.getByLabel('Session', { exact: true })).toHaveValue(
-    originalId,
-  );
+  await selector.click();
+  await expect(
+    page.getByRole('option', { name: 'MVP sync (2)', exact: true }),
+  ).toBeVisible();
+  await selector.press('Escape');
+  await selectSession(page, originalId);
+  await expect(
+    peer.getByRole('combobox', { name: 'Session', exact: true }),
+  ).toHaveAttribute('data-value', originalId);
   await keyboardStart(page);
   await peer.getByText('Quản lý phiên', { exact: true }).first().click();
   await dialog.getByRole('button', { name: 'Xóa: MVP sync' }).click();
@@ -461,15 +464,15 @@ test('switch from session manager, inspect on mouse down, preserve session and s
   page,
   isMobile,
 }) => {
-  const selector = page.getByLabel('Session', { exact: true });
+  const selector = page.getByRole('combobox', { name: 'Session', exact: true });
   const manage = page.getByRole('button', { name: 'Quản lý phiên' });
   const dialog = page.getByRole('dialog');
   await expect(manage).toBeEnabled();
-  const first = await selector.inputValue();
+  const first = (await selector.getAttribute('data-value')) ?? '';
   await manage.click();
   await dialog.getByLabel('Tên phiên mới').fill('Speed');
   await dialog.getByRole('button', { name: 'Tạo phiên' }).click();
-  await expect(selector).not.toHaveValue(first);
+  await expect(selector).not.toHaveAttribute('data-value', first);
   await page.getByLabel('Inspection 15s').check();
   await expect(surface(page)).toHaveAttribute('aria-disabled', 'false');
   const original = await page.getByTestId('scramble').innerText();
@@ -496,11 +499,11 @@ test('switch from session manager, inspect on mouse down, preserve session and s
   if (isMobile) await pick.tap();
   else await pick.click();
   await expect(dialog).not.toBeVisible();
-  await expect(selector).toHaveValue(first);
+  await expect(selector).toHaveAttribute('data-value', first);
   await expect(count(page)).toHaveText('0');
   await expect(surface(page)).toBeFocused();
   await page.reload();
-  await expect(selector).toHaveValue(first);
+  await expect(selector).toHaveAttribute('data-value', first);
   await manage.click();
   await dialog
     .getByRole('button', { name: 'Chuyển phiên: Speed' })
@@ -514,8 +517,8 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   page,
   isMobile,
 }) => {
-  const selector = page.getByLabel('Session', { exact: true });
-  const first = await selector.inputValue();
+  const selector = page.getByRole('combobox', { name: 'Session', exact: true });
+  const first = (await selector.getAttribute('data-value')) ?? '';
   await keyboardStart(page);
   await expect(selector).toBeDisabled();
   await page.keyboard.press('Space');
@@ -529,11 +532,11 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   await keyboardStart(page);
   await page.keyboard.press('Space');
   await expect(count(page)).toHaveText('1');
-  const second = await selector.inputValue();
+  const second = (await selector.getAttribute('data-value')) ?? '';
   expect(second).not.toBe(first);
   await page.reload();
-  await expect(selector).toHaveValue(second);
-  await selector.selectOption(first);
+  await expect(selector).toHaveAttribute('data-value', second);
+  await selectSession(page, first);
   await expect(page.locator('.history-panel')).toContainText('Luyện tập');
   const openLatest = () =>
     isMobile
@@ -576,7 +579,7 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   await expect(page.getByLabel('Inspection 15s')).toBeChecked();
   await expect(page.getByLabel('Âm báo')).toBeChecked();
   await expect(count(page)).toHaveText('2');
-  await selector.selectOption(second);
+  await selectSession(page, second);
   await expect(count(page)).toHaveText('1');
   await expect(page.locator('.solve-time')).not.toHaveText('DNF');
 });
@@ -614,17 +617,104 @@ test('storage unavailable blocks start without inventing a saved result', async 
   await page.keyboard.press('Space');
   await expect(count(page)).toHaveText('0');
 });
+test('session dropdown uses custom cursor and hex ripple stays at the click', async ({
+  page,
+  isMobile,
+}) => {
+  const picker = page.getByRole('combobox', { name: 'Session', exact: true });
+  await picker.hover();
+  if (!isMobile) await expect(picker).toHaveCSS('cursor', 'none');
+  await picker.click();
+  await expect(
+    page.getByRole('listbox', { name: 'Session', exact: true }),
+  ).toBeVisible();
+  const selected = page.getByRole('option', { selected: true });
+  await selected.hover();
+  if (!isMobile) await expect(selected).toHaveCSS('cursor', 'none');
+  await selected.click();
+  await expect(picker).toHaveAttribute('aria-expanded', 'false');
+  if (isMobile) return;
+  await picker.hover();
+  await page.mouse.down();
+  const origin = await page
+    .locator('.cursor-ripple')
+    .evaluate((el) => el.style.transform);
+  await page.mouse.up();
+  await page.mouse.move(20, 100);
+  await expect(page.locator('.cursor-ripple')).toHaveCSS(
+    'visibility',
+    'visible',
+  );
+  expect(
+    await page.locator('.cursor-ripple').evaluate((el) => el.style.transform),
+  ).toBe(origin);
+  await expect(page.locator('.energy-wave polygon')).toHaveCount(2);
+  await expect(page.locator('.energy-particle')).toHaveCount(6);
+  await expect(page.locator('.cursor-ripple')).toHaveCSS(
+    'visibility',
+    'hidden',
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator('.cursor-ripple')
+        .evaluate((el) => el.getAnimations({ subtree: true }).length),
+    )
+    .toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await picker.click();
+  await expect(page.locator('.cursor-ripple')).toHaveCSS(
+    'visibility',
+    'hidden',
+  );
+});
+
+test('history custom filters preserve cursor and support keyboard dismissal', async ({
+  page,
+  isMobile,
+}) => {
+  await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
+  const filter = page.getByRole('combobox', { name: 'Lọc phạt', exact: true });
+  await filter.hover();
+  if (!isMobile) {
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-cubision-cursor',
+      'custom',
+    );
+    await expect(filter).toHaveCSS('cursor', 'none');
+  }
+  await filter.click();
+  const option = page.getByRole('option', { name: 'DNF', exact: true });
+  await expect(option).toBeVisible();
+  await option.hover();
+  if (!isMobile) await expect(option).toHaveCSS('cursor', 'none');
+  await option.click();
+  await expect(filter).toContainText('DNF');
+  await expect(filter).toHaveAttribute('aria-expanded', 'false');
+  await filter.press('ArrowDown');
+  await filter.press('Home');
+  await filter.press('Enter');
+  await expect(filter).not.toContainText('DNF');
+  await filter.press('Enter');
+  await filter.press('Escape');
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveAttribute('aria-expanded', 'false');
+  await filter.click();
+  await page.getByRole('heading', { name: 'Lịch sử', exact: true }).click();
+  await expect(filter).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('statistics, breakdown, chart filters, history and PB isolation', async ({
   page,
 }) => {
   const click = async (name: string) =>
     page.getByRole('button', { name, exact: true }).click();
-  const session = page.getByLabel('Session', { exact: true });
-  const first = await session.inputValue();
+  const session = page.getByRole('combobox', { name: 'Session', exact: true });
+  const first = (await session.getAttribute('data-value')) ?? '';
   await click('Quản lý phiên');
   await page.getByLabel('Tên phiên mới').fill('Stats');
   await click('Tạo phiên');
-  await expect(session).not.toHaveValue(first);
+  await expect(session).not.toHaveAttribute('data-value', first);
   const modal = page.getByRole('dialog');
   for (let i = 0; i < 12; i++) {
     await page.getByRole('button', { name: /Nhập thủ công/ }).click();
@@ -650,12 +740,15 @@ test('statistics, breakdown, chart filters, history and PB isolation', async ({
   await page.getByLabel('Mốc giây').fill('12');
   await expect(page.locator('.dashboard')).toContainText('Sub-12: 2/12');
   await click('Lịch sử');
-  await page.getByLabel('Nguồn').selectOption('MANUAL');
-  await page.getByLabel('Sắp xếp').selectOption('fast');
+  await page.getByRole('combobox', { name: 'Nguồn', exact: true }).click();
+  await page.getByRole('option', { name: 'MANUAL', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Sắp xếp', exact: true }).click();
+  await page.getByRole('option', { name: 'Nhanh nhất', exact: true }).click();
   await page.locator('.solve-time').first().click();
   await modal.getByRole('combobox').selectOption('DNF');
   await modal.getByText('Lưu mức phạt và ghi chú').click();
-  await page.getByLabel('Lọc phạt').selectOption('DNF');
+  await page.getByRole('combobox', { name: 'Lọc phạt', exact: true }).click();
+  await page.getByRole('option', { name: 'DNF', exact: true }).click();
   await expect(page.getByTestId('solve-row')).toHaveCount(1);
   await page.locator('.solve-time').click();
   await modal
@@ -665,7 +758,7 @@ test('statistics, breakdown, chart filters, history and PB isolation', async ({
   await expect(count(page)).toHaveText('12');
   await click('Thống kê');
   await expect(page.locator('.dashboard')).toContainText('DNF: 1');
-  await session.selectOption(first);
+  await selectSession(page, first);
   await expect(page.locator('.dashboard')).toContainText('Chưa có lượt giải');
   await page.reload();
   await click('Thống kê');

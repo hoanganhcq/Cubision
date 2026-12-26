@@ -11,6 +11,7 @@
     X,
   } from '@lucide/svelte';
   import { tick } from 'svelte';
+  import FilterSelect from '../ui/FilterSelect.svelte';
   import { t } from '../ui/i18n.svelte';
   import type { Practice } from './practice.svelte';
   import type { Session } from '../data/database';
@@ -49,17 +50,17 @@
 </script>
 
 <div class="select-wrap session-select">
-  <select
-    aria-label="Session"
+  <FilterSelect
+    label="Session"
+    session
     disabled={active}
-    value={store.current?.id}
-    title={t('Switch session')}
-    onchange={(event) => switchSession(event.currentTarget.value)}
-  >
-    {#each available as s (s.id)}<option value={s.id}>
-        {s.name} ({s.count})
-      </option>{/each}
-  </select>
+    value={store.current?.id ?? ''}
+    options={available.map((s) => ({
+      value: s.id,
+      label: `${s.name} (${s.count})`,
+    }))}
+    onchange={switchSession}
+  />
 </div>
 <button
   class="manage"

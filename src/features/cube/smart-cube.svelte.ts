@@ -136,7 +136,10 @@ export class SmartCubeController {
     }
   }
 
+  gyroResetRevision = $state(0);
+
   resetGyro(): void {
+    this.gyroResetRevision++;
     this.gyroHomeScene = this.lastRawSceneQuat;
     this.emitGyroTarget(IDENTITY_QUATERNION);
   }

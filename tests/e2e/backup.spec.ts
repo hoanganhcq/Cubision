@@ -1,3 +1,4 @@
+import { selectSession } from './backup-helpers';
 import { test, expect } from '@playwright/test';
 import {
   button,
@@ -93,9 +94,7 @@ test('JSON download, preview, conflicts, explicit replace and csTimer', async ({
   await importedTime.click();
   await expect(dialog.locator('textarea')).toHaveValue(row.comment);
   await page.keyboard.press('Escape');
-  await page
-    .getByLabel('Session', { exact: true })
-    .selectOption({ label: 'Imported (3)' });
+  await selectSession(page, 'Imported (3)', true);
   await expect(page.getByTestId('solve-count')).toHaveText('3');
   await expect(page.locator('.solve-time')).toHaveText([
     '23.45',

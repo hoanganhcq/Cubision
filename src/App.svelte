@@ -38,6 +38,7 @@
     X,
   } from '@lucide/svelte';
   import TimerSurface from './ui/TimerSurface.svelte';
+  import CustomCursor from './ui/CustomCursor.svelte';
   import SolveHistory from './features/solves/SolveHistory.svelte';
   import Button from './ui/button/Button.svelte';
   import Brand from './ui/Brand.svelte';
@@ -473,30 +474,6 @@
       alt: true,
     },
   ] as const;
-  function ambientPointer(node: HTMLElement) {
-    const move = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      if (
-        e.target instanceof Element &&
-        e.target.closest('.app-header, .practice-toolbar, .main-nav')
-      ) {
-        delete node.dataset.bgSpot;
-        return;
-      }
-      node.style.setProperty('--bg-x', e.clientX + 'px');
-      node.style.setProperty('--bg-y', e.clientY + 'px');
-      node.dataset.bgSpot = 'on';
-    };
-    const leave = () => {
-      delete node.dataset.bgSpot;
-    };
-    node.addEventListener('pointermove', move);
-    node.addEventListener('pointerleave', leave);
-    return () => {
-      node.removeEventListener('pointermove', move);
-      node.removeEventListener('pointerleave', leave);
-    };
-  }
   const solves = $derived(store.solves);
   const latest = $derived(solves.at(-1));
   let stoppedId: string | null = null;
@@ -587,7 +564,6 @@
 
 <svelte:window onkeydown={shortcuts} />
 <div
-  {@attach ambientPointer}
   class={[
     'app-shell',
     {
@@ -610,10 +586,14 @@
   style:--scale={options.scale / 100}
   style:--moves={options.scrambleSize + 'px'}
 >
+  <CustomCursor
+    solving={snapshot.state === 'RUNNING'}
+    reduced={options.reduced}
+  />
   <div class="ambient-bg" aria-hidden="true">
     <div class="ambient-aurora"></div>
     <div class="ambient-grid"></div>
-    <div class="ambient-cursor"></div>
+
     <div class="ambient-motes">
       {#each AMBIENT_MOTES as m, i (i)}
         <span
@@ -1235,6 +1215,7 @@
               scramble={view.current ?? ''}
               live={true}
               stage={true}
+              gyroResetRevision={smartCube.gyroResetRevision}
               subscribeLiveCube={(fn) => smartCube.subscribeLiveCube(fn)}
               subscribeGyro={(fn) => smartCube.subscribeGyro(fn)}
               onResetGyro={() => smartCube.resetGyro()}

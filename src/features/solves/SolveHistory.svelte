@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../../ui/i18n.svelte';
+  import FilterSelect from '../../ui/FilterSelect.svelte';
   import { spotlight } from '../../ui/spotlight';
   import { Copy, Plus, Timer, Trash2, TriangleAlert, X } from '@lucide/svelte';
   import type { Penalty } from '../../core/timer/inspection';
@@ -197,29 +198,42 @@
   </div>
   {#if full}<div class="filters" oninput={() => (page = 0)}>
       <input placeholder={t('Search notes or scramble')} bind:value={query} />
-      <select aria-label={t('Filter penalties')} bind:value={filter}>
-        <option value="">
-          {t('All penalties')}
-        </option>{#each ['NONE', 'PLUS2', 'DNF'] as v (v)}<option>
-            {v}
-          </option>{/each}
-      </select>
-      <select aria-label={t('Source')} bind:value={source}>
-        <option value="">
-          {t('All sources')}
-        </option>{#each ['KEYBOARD', 'TOUCH', 'MOUSE', 'SMART_CUBE', 'MANUAL', 'CSTIMER'] as v (v)}<option>
-            {v}
-          </option>{/each}
-      </select>
-      <select aria-label={t('Sort')} bind:value={sort}>
-        <option value="new">{t('Newest')}</option><option value="old">
-          {t('Oldest')}
-        </option><option value="fast">{t('Fastest')}</option><option
-          value="slow"
-        >
-          {t('Slowest')}
-        </option>
-      </select>
+      <FilterSelect
+        label={t('Filter penalties')}
+        bind:value={filter}
+        onchange={() => (page = 0)}
+        options={[
+          { value: '', label: t('All penalties') },
+          ...['NONE', 'PLUS2', 'DNF'].map((value) => ({ value, label: value })),
+        ]}
+      />
+      <FilterSelect
+        label={t('Source')}
+        bind:value={source}
+        onchange={() => (page = 0)}
+        options={[
+          { value: '', label: t('All sources') },
+          ...[
+            'KEYBOARD',
+            'TOUCH',
+            'MOUSE',
+            'SMART_CUBE',
+            'MANUAL',
+            'CSTIMER',
+          ].map((value) => ({ value, label: value })),
+        ]}
+      />
+      <FilterSelect
+        label={t('Sort')}
+        bind:value={sort}
+        onchange={() => (page = 0)}
+        options={[
+          { value: 'new', label: t('Newest') },
+          { value: 'old', label: t('Oldest') },
+          { value: 'fast', label: t('Fastest') },
+          { value: 'slow', label: t('Slowest') },
+        ]}
+      />
       <span>{filtered.length} {t('results')}</span>
     </div>{/if}
   {#if filtered.length > 30}<div class="history-pager">

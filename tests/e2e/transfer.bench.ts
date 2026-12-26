@@ -13,8 +13,8 @@ test('production UI latency with synthetic local sessions', async ({
   const coldScrambleReady = await page.evaluate(() => performance.now());
   await expect(cube).toHaveCount(54);
   const coldPreviewReady = await page.evaluate(() => performance.now());
-  const select = page.getByLabel('Session', { exact: true });
-  const sessionId = await select.inputValue();
+  const select = page.getByRole('combobox', { name: 'Session', exact: true });
+  const sessionId = (await select.getAttribute('data-value')) ?? '';
   const base = manual(12345, 'NONE', 'R U', 'Synthetic benchmark', sessionId);
   let previous = 0;
   for (const size of [100, 1000, 10000, 50000]) {

@@ -1,3 +1,4 @@
+import { selectSession } from './backup-helpers';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import {
@@ -125,9 +126,7 @@ test('native TXT picker and drop, unknown events, persistence, repeated import a
     await button(dest, 'Xác nhận nhập').click();
     await importComplete(dest);
     await button(dest, 'Mở phiên vừa nhập').click();
-    await dest
-      .getByLabel('Session', { exact: true })
-      .selectOption({ label: 'Nguồn tiếng Việt (3)' });
+    await selectSession(dest, 'Nguồn tiếng Việt (3)', true);
     await expect(dest.getByTestId('solve-count')).toHaveText('3');
     await expect(dest.locator('.solve-time')).toHaveText([
       'DNF',

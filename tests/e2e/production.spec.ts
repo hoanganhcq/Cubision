@@ -1,3 +1,4 @@
+import { selectSession } from './backup-helpers';
 import { test, expect } from '@playwright/test';
 import {
   button,
@@ -115,13 +116,13 @@ test('production install, cold offline dashboard, 100 solves, transfer and reloa
     await expect(count).toHaveText(String(i));
   }
   await expect(page.locator('.metric strong').first()).not.toHaveText('—');
-  const selector = page.getByLabel('Session', { exact: true });
-  const first = await selector.inputValue();
+  const selector = page.getByRole('combobox', { name: 'Session', exact: true });
+  const first = (await selector.getAttribute('data-value')) ?? '';
   await button(page, 'Quản lý phiên').click();
   await page.getByLabel('Tên phiên mới').fill('Offline');
   await button(page, 'Tạo phiên').click();
   await expect(count).toHaveText('0');
-  await selector.selectOption(first);
+  await selectSession(page, first);
   await expect(count).toHaveText('100');
   await button(page, 'Lịch sử').click();
   await expect(page.getByTestId('solve-row')).toHaveCount(30);
