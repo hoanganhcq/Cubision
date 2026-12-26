@@ -3,6 +3,7 @@
     Battery,
     Bluetooth,
     BluetoothConnected,
+    Compass,
     LoaderCircle,
     RefreshCw,
     RotateCcw,
@@ -222,6 +223,14 @@
                 : '—'}
             </b>
           </div>
+          <div class="detail-meta-item">
+            <span>{t('Last move')}</span>
+            <b class="smart-mono">
+              {cube.lastMoveText || '—'}{cube.packetCount > 0
+                ? ` (${cube.packetCount} pkt)`
+                : ''}
+            </b>
+          </div>
         </div>
 
         <p class="smart-phase-note" role="status">
@@ -235,7 +244,10 @@
             disabled={active}
             onclick={() => void cube.resetSolved()}
           >
-            <RotateCcw size={14} />{t('Reset to solved')}
+            <RotateCcw size={14} />{t('Reset cube')}
+          </Button>
+          <Button variant="outline" onclick={() => cube.resetGyro()}>
+            <Compass size={14} />{t('Reset gyro')}
           </Button>
           <Button
             variant="outline"
@@ -252,6 +264,17 @@
             {t('Change MAC')}
           </Button>
         </div>
+
+        <label class="inspect-toggle smart-gyro-toggle">
+          <input
+            type="checkbox"
+            checked={cube.gyroEnabled}
+            onchange={(e) => cube.setGyroEnabled(e.currentTarget.checked)}
+          />
+          <span>
+            {t('Gyro tracking')}{cube.gyroActive ? ' · Live' : ''}
+          </span>
+        </label>
 
         <div class="dialog-footer">
           <button

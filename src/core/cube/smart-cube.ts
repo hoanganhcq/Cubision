@@ -3,6 +3,113 @@ export const SOLVED_FACELETS =
 
 export type Face = 'U' | 'R' | 'F' | 'D' | 'L' | 'B';
 
+export interface CubeQuaternion {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly w: number;
+}
+
+export const IDENTITY_QUATERNION: CubeQuaternion = Object.freeze({
+  x: 0,
+  y: 0,
+  z: 0,
+  w: 1,
+});
+
+export function normalizeQuaternion(q: CubeQuaternion): CubeQuaternion {
+  const len = Math.hypot(q.x, q.y, q.z, q.w);
+  if (!Number.isFinite(len) || len < 1e-9) return IDENTITY_QUATERNION;
+  return {
+    x: q.x / len,
+    y: q.y / len,
+    z: q.z / len,
+    w: q.w / len,
+  };
+}
+
+export function conjugateQuaternion(q: CubeQuaternion): CubeQuaternion {
+  return { x: -q.x, y: -q.y, z: -q.z, w: q.w };
+}
+
+export function multiplyQuaternions(
+  a: CubeQuaternion,
+  b: CubeQuaternion,
+): CubeQuaternion {
+  return {
+    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  };
+}
+
+/**
+ * Convert GAN hardware quaternion (+X Red, +Y Blue, +Z White)
+ * into Three.js / cubing.js scene space (+X Red/Right, +Y White/Up, +Z Green/Front).
+ */
+export function ganGyroToSceneQuaternion(raw: CubeQuaternion): CubeQuaternion {
+  return normalizeQuaternion({
+    x: raw.x,
+    y: raw.z,
+    z: -raw.y,
+    w: raw.w,
+  });
+}
+
+export function relativeGyroQuaternion(
+  homeScene: CubeQuaternion,
+  currentScene: CubeQuaternion,
+): CubeQuaternion {
+  return normalizeQuaternion(
+    multiplyQuaternions(conjugateQuaternion(homeScene), currentScene),
+  );
+}
+
+export function slerpQuaternion(
+  from: CubeQuaternion,
+  to: CubeQuaternion,
+  alpha: number,
+): CubeQuaternion {
+  const t = Math.min(1, Math.max(0, alpha));
+  let bx = to.x,
+    by = to.y,
+    bz = to.z,
+    bw = to.w;
+  let cosHalfTheta = from.x * bx + from.y * by + from.z * bz + from.w * bw;
+  if (cosHalfTheta < 0) {
+    bx = -bx;
+    by = -by;
+    bz = -bz;
+    bw = -bw;
+    cosHalfTheta = -cosHalfTheta;
+  }
+  if (cosHalfTheta >= 0.9995) {
+    return normalizeQuaternion({
+      x: from.x + (bx - from.x) * t,
+      y: from.y + (by - from.y) * t,
+      z: from.z + (bz - from.z) * t,
+      w: from.w + (bw - from.w) * t,
+    });
+  }
+  const halfTheta = Math.acos(Math.min(1, cosHalfTheta));
+  const sinHalfTheta = Math.sqrt(1 - cosHalfTheta * cosHalfTheta);
+  if (sinHalfTheta < 1e-6) return normalizeQuaternion(to);
+  const ratioA = Math.sin((1 - t) * halfTheta) / sinHalfTheta;
+  const ratioB = Math.sin(t * halfTheta) / sinHalfTheta;
+  return normalizeQuaternion({
+    x: from.x * ratioA + bx * ratioB,
+    y: from.y * ratioA + by * ratioB,
+    z: from.z * ratioA + bz * ratioB,
+    w: from.w * ratioA + bw * ratioB,
+  });
+}
+
+export function quaternionDelta(a: CubeQuaternion, b: CubeQuaternion): number {
+  const dot = Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
+  return 1 - Math.min(1, dot);
+}
+
 export interface CubeTurn {
   readonly face: Face;
   readonly quarterTurns: 1 | 2 | 3;

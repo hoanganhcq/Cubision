@@ -10,9 +10,13 @@ import {
   type GanSmartCubeHandle,
 } from '../../adapters/bluetooth/gan-cube';
 import {
+  ganGyroToSceneQuaternion,
+  IDENTITY_QUATERNION,
   isSolvedFacelets,
+  relativeGyroQuaternion,
   SmartScrambleTracker,
   SOLVED_FACELETS,
+  type CubeQuaternion,
   type SmartScrambleSnapshot,
 } from '../../core/cube/smart-cube';
 import type { TimerSnapshot } from '../../core/timer/timer-engine';
@@ -35,12 +39,21 @@ export interface MacPromptRequest {
   readonly savedMac: string | null;
 }
 
+export type LiveCubeRenderEvent =
+  | { readonly type: 'sync'; readonly facelets: string }
+  | { readonly type: 'move'; readonly move: string };
+
 export class SmartCubeController {
   private readonly tracker = new SmartScrambleTracker();
   private handle: GanSmartCubeHandle | null = null;
   private macResolver: ((mac: string | null) => void) | null = null;
   private syncTimer: ReturnType<typeof setTimeout> | undefined;
   private orbitQueuedMoves = 0;
+  private gyroHomeScene: CubeQuaternion | null = null;
+  private lastRawSceneQuat: CubeQuaternion | null = null;
+  private currentGyroTarget: CubeQuaternion = IDENTITY_QUATERNION;
+  private gyroListeners: ((q: CubeQuaternion) => void)[] = [];
+  private liveCubeListeners: ((ev: LiveCubeRenderEvent) => void)[] = [];
 
   status = $state<'disconnected' | 'connecting' | 'connected'>('disconnected');
   supported = $state(isWebBluetoothSupported());
@@ -51,6 +64,8 @@ export class SmartCubeController {
   hardwareVersion = $state('');
   softwareVersion = $state('');
   gyroSupported = $state(false);
+  gyroActive = $state(false);
+  gyroEnabled = $state(true);
   batteryLevel = $state<number | null>(null);
   errorCode = $state<GanAdapterErrorCode | null>(null);
   disconnectedDuringAttempt = $state(false);
@@ -63,6 +78,8 @@ export class SmartCubeController {
   orbitSyncSeq = $state(0);
   orbitMoveSeq = $state(0);
   orbitLastMove = $state('');
+  lastMoveText = $state('');
+  packetCount = $state(0);
 
   solveMoves = $state(0);
   lastSolveMoves = $state<number | null>(null);
@@ -76,6 +93,63 @@ export class SmartCubeController {
 
   get liveFacelets(): string | null {
     return this.connected ? this.scrambleState.currentFacelets : null;
+  }
+
+  get gyroQuaternion(): CubeQuaternion {
+    return this.currentGyroTarget;
+  }
+
+  subscribeGyro(listener: (quaternion: CubeQuaternion) => void): () => void {
+    this.gyroListeners = [...this.gyroListeners, listener];
+    listener(this.currentGyroTarget);
+    return () => {
+      this.gyroListeners = this.gyroListeners.filter((fn) => fn !== listener);
+    };
+  }
+
+  subscribeLiveCube(
+    listener: (event: LiveCubeRenderEvent) => void,
+  ): () => void {
+    this.liveCubeListeners = [...this.liveCubeListeners, listener];
+    listener({
+      type: 'sync',
+      facelets: this.scrambleState.currentFacelets ?? SOLVED_FACELETS,
+    });
+    return () => {
+      this.liveCubeListeners = this.liveCubeListeners.filter(
+        (fn) => fn !== listener,
+      );
+    };
+  }
+
+  private emitLiveCube(event: LiveCubeRenderEvent): void {
+    for (const listener of this.liveCubeListeners) {
+      listener(event);
+    }
+  }
+
+  resetGyro(): void {
+    this.gyroHomeScene = this.lastRawSceneQuat;
+    this.emitGyroTarget(IDENTITY_QUATERNION);
+  }
+
+  setGyroEnabled(enabled: boolean): void {
+    this.gyroEnabled = enabled;
+    if (!enabled) {
+      this.emitGyroTarget(IDENTITY_QUATERNION);
+    } else if (this.lastRawSceneQuat) {
+      this.gyroHomeScene ??= this.lastRawSceneQuat;
+      this.emitGyroTarget(
+        relativeGyroQuaternion(this.gyroHomeScene, this.lastRawSceneQuat),
+      );
+    }
+  }
+
+  private emitGyroTarget(next: CubeQuaternion): void {
+    this.currentGyroTarget = next;
+    for (const listener of this.gyroListeners) {
+      listener(next);
+    }
   }
 
   preload(): void {
@@ -227,9 +301,13 @@ export class SmartCubeController {
     this.orbitBaseFacelets = facelets;
     this.orbitQueuedMoves = 0;
     this.orbitSyncSeq += 1;
+    this.emitLiveCube({ type: 'sync', facelets });
   }
 
   private handleEvent(event: GanAdapterEvent): void {
+    if (event.type !== 'DISCONNECT') {
+      this.packetCount += 1;
+    }
     switch (event.type) {
       case 'FACELETS': {
         this.clearSyncTimeout();
@@ -259,9 +337,11 @@ export class SmartCubeController {
         const outcome = this.tracker.applyMove(event.move);
         this.scrambleState = outcome.snapshot;
 
+        this.lastMoveText = event.move;
         this.orbitLastMove = event.move;
         this.orbitMoveSeq += 1;
         this.orbitQueuedMoves += 1;
+        this.emitLiveCube({ type: 'move', move: event.move });
 
         if (timerSnap.state === 'RUNNING') {
           this.solveMoves += 1;
@@ -310,8 +390,20 @@ export class SmartCubeController {
         this.hardwareName = event.hardwareName;
         this.hardwareVersion = event.hardwareVersion;
         this.softwareVersion = event.softwareVersion;
-        this.gyroSupported = event.gyroSupported;
+        this.gyroSupported = this.gyroSupported || event.gyroSupported;
         return;
+      case 'GYRO': {
+        const scene = ganGyroToSceneQuaternion(event.quaternion);
+        this.lastRawSceneQuat = scene;
+        if (!this.gyroActive) {
+          this.gyroActive = true;
+          this.gyroSupported = true;
+        }
+        this.gyroHomeScene ??= scene;
+        if (!this.gyroEnabled) return;
+        this.emitGyroTarget(relativeGyroQuaternion(this.gyroHomeScene, scene));
+        return;
+      }
       case 'DISCONNECT': {
         this.clearSyncTimeout();
         this.handle = null;
@@ -350,9 +442,15 @@ export class SmartCubeController {
     this.hardwareVersion = '';
     this.softwareVersion = '';
     this.gyroSupported = false;
+    this.gyroActive = false;
+    this.gyroHomeScene = null;
+    this.lastRawSceneQuat = null;
+    this.emitGyroTarget(IDENTITY_QUATERNION);
     this.batteryLevel = null;
     this.syncTimedOut = false;
     this.orbitQueuedMoves = 0;
+    this.lastMoveText = '';
+    this.packetCount = 0;
     this.scrambleState = this.tracker.resetDisconnected();
   }
 }

@@ -17,8 +17,13 @@ import {
   applyFaceMove,
   faceletsToCubingOrbits,
   faceletsToCubingTransformation,
+  ganGyroToSceneQuaternion,
+  IDENTITY_QUATERNION,
   isSolvedFacelets,
   isValidFacelets,
+  quaternionDelta,
+  relativeGyroQuaternion,
+  slerpQuaternion,
   SmartScrambleTracker,
   SOLVED_FACELETS,
 } from '../../src/core/cube/smart-cube';
@@ -361,9 +366,8 @@ describe('GAN Web Bluetooth adapter — MAC cache, fallback prompt, and GATT ser
 
     expect(res.ok).toBe(true);
     expect(promptCalls).toBe(1);
-    expect(getSavedGanMac({ id: 'dev-gan-i4' }, storage)).toBe(
-      'AA:11:BB:22:CC:33',
-    );
+    // Manual MAC is NOT cached before a valid decrypted packet confirms the key
+    expect(getSavedGanMac({ id: 'dev-gan-i4' }, storage)).toBeNull();
 
     // Wait for queued REQUEST_HARDWARE and REQUEST_BATTERY commands to drain
     await new Promise((r) => setTimeout(r, 25));
@@ -385,12 +389,28 @@ describe('GAN Web Bluetooth adapter — MAC cache, fallback prompt, and GATT ser
       localTimestamp: 432,
       cubeTimestamp: 1050,
     });
+    // First valid packet confirms decryption and persists MAC to storage
+    expect(getSavedGanMac({ id: 'dev-gan-i4' }, storage)).toBe(
+      'AA:11:BB:22:CC:33',
+    );
     expect(received[0]).toEqual({
       type: 'MOVE',
       move: 'R',
       serial: 1,
       cubeTimestamp: 1050,
       receivedAtMs: 432.75,
+    });
+
+    nowMs = 650.5;
+    emit({
+      type: 'GYRO',
+      timestamp: 650,
+      quaternion: { x: 0, y: 0.7071, z: 0, w: 0.7071 },
+    });
+    expect(received[1]).toEqual({
+      type: 'GYRO',
+      quaternion: { x: 0, y: 0.7071, z: 0, w: 0.7071 },
+      receivedAtMs: 650.5,
     });
 
     if (res.ok) {
@@ -401,6 +421,39 @@ describe('GAN Web Bluetooth adapter — MAC cache, fallback prompt, and GATT ser
       type: 'DISCONNECT',
       receivedAtMs: 900.25,
     });
+  });
+});
+
+describe('Gyroscope quaternion coordinate mapping, home tare, and slerp', () => {
+  it('maps GAN (+X Red, +Y Blue, +Z White) into Three.js (+X Red, +Y White, +Z Green)', () => {
+    const s = Math.SQRT1_2;
+    // +90° yaw around GAN +Z (White) maps to +90° around scene +Y (White)
+    const yawScene = ganGyroToSceneQuaternion({ x: 0, y: 0, z: s, w: s });
+    expect(yawScene.x).toBeCloseTo(0, 5);
+    expect(yawScene.y).toBeCloseTo(s, 5);
+    expect(yawScene.z).toBeCloseTo(0, 5);
+    expect(yawScene.w).toBeCloseTo(s, 5);
+
+    // +90° roll around GAN +Y (Blue/Back) maps to -90° around scene +Z (Green/Front)
+    const rollScene = ganGyroToSceneQuaternion({ x: 0, y: s, z: 0, w: s });
+    expect(rollScene.x).toBeCloseTo(0, 5);
+    expect(rollScene.y).toBeCloseTo(0, 5);
+    expect(rollScene.z).toBeCloseTo(-s, 5);
+    expect(rollScene.w).toBeCloseTo(s, 5);
+  });
+
+  it('tares home orientation to identity and slerps shortest antipodal path', () => {
+    const home = ganGyroToSceneQuaternion({ x: 0.3, y: -0.4, z: 0.5, w: 0.7 });
+    const atHome = relativeGyroQuaternion(home, home);
+    expect(quaternionDelta(atHome, IDENTITY_QUATERNION)).toBeLessThan(1e-9);
+
+    // Antipodal representation (-q represents the exact same 3D orientation as +q)
+    const negIdentity = { x: -0, y: -0, z: -0, w: -1 };
+    expect(quaternionDelta(IDENTITY_QUATERNION, negIdentity)).toBeLessThan(
+      1e-9,
+    );
+    const mid = slerpQuaternion(IDENTITY_QUATERNION, negIdentity, 0.5);
+    expect(quaternionDelta(mid, IDENTITY_QUATERNION)).toBeLessThan(1e-9);
   });
 });
 

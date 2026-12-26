@@ -3,11 +3,12 @@
   import { offline, connectOffline, applyUpdate } from './ui/offline.svelte';
   import {
     Bluetooth,
-    BluetoothConnected,
     Box,
+    ChevronDown,
     CloudCheck,
     CloudOff,
     CloudAlert,
+    Compass,
     LoaderCircle,
     ChevronLeft,
     ChevronRight,
@@ -16,6 +17,8 @@
     Minimize,
     Crosshair,
     Expand,
+    Power,
+    RotateCcw,
     Shrink,
     Trash2,
     MessageSquare,
@@ -71,6 +74,8 @@
   let history = $state<SolveHistory>();
   let timer = $state<TimerSurface>();
   let smartPanel = $state<SmartCubePanel>();
+  let smartMenuOpen = $state(false);
+  let smartMenuWrap = $state<HTMLElement>();
   let previewSource = $state<'live' | 'scramble'>('live');
   let details = $state.raw<Detail>();
   let dialog: HTMLDialogElement;
@@ -130,6 +135,9 @@
     if (key === 's' || key === '?') settings.open(key === '?');
     else if (key === 'm' && tab !== 'stats') history?.enter();
     else if (tab === 'timer' && key === 'f') toggleFocus();
+    else if (tab === 'timer' && key === 'g' && smartCube.connected)
+      smartCube.resetGyro();
+    else if (key === 'escape' && smartMenuOpen) smartMenuOpen = false;
     else if (key === 'escape' && manualFocus) toggleFocus();
     else if (tab === 'timer' && key === 'n' && view.current) {
       void queue.next();
@@ -231,7 +239,18 @@
     const closeDialog = () => {
       dialogEpoch++;
     };
+    const closeSmartMenu = (e: PointerEvent) => {
+      if (
+        smartMenuOpen &&
+        smartMenuWrap &&
+        e.target instanceof Node &&
+        !smartMenuWrap.contains(e.target)
+      ) {
+        smartMenuOpen = false;
+      }
+    };
     document.addEventListener('close', closeDialog, true);
+    document.addEventListener('pointerdown', closeSmartMenu);
     const disconnect = connectOffline();
     const refresh = () => {
       checkedAt = Date.now();
@@ -252,6 +271,7 @@
       media.removeEventListener('change', sync);
       document.removeEventListener('fullscreenchange', sync);
       document.removeEventListener('close', closeDialog, true);
+      document.removeEventListener('pointerdown', closeSmartMenu);
       store.destroy();
       smartCube.destroy();
       disconnect();
@@ -314,6 +334,9 @@
   $effect(() => {
     if (snapshot.state !== 'IDLE' && snapshot.state !== 'STOPPED')
       stopThemeTransition();
+  });
+  $effect(() => {
+    if (!smartCube.connected) smartMenuOpen = false;
   });
   $effect(() => {
     if (!options.keepAwake) return;
@@ -567,6 +590,7 @@
       focused: manualFocus,
       auto,
       inspecting: snapshot.inspectingMs != null,
+      'smart-connected': smartCube.connected,
       'ambient-calm': !ambientIdle,
       'no-history': !options.left,
       'no-stats': !options.right,
@@ -767,29 +791,101 @@
         </button>
       {/if}
       <span class="toolbar-divider"></span>
-      <button
-        type="button"
-        class={[
-          'manage',
-          'smart-cube-trigger',
-          { 'is-connected': smartCube.connected },
-        ]}
-        data-testid="smart-cube-trigger"
-        disabled={active}
-        onclick={() => smartPanel?.open()}
-        aria-label={t('Smart cube')}
-        title={t('Smart cube')}
-      >
-        {#if smartCube.connected}<BluetoothConnected
-            size={16}
-          />{:else}<Bluetooth size={16} />{/if}
-        <span class="smart-trigger-label">
-          {smartCube.connected ? smartCube.deviceName || 'GAN' : 'GAN Cube'}
-        </span>
-        {#if smartCube.connected && smartCube.batteryLevel !== null}
-          <span class="smart-trigger-bat">{smartCube.batteryLevel}%</span>
+      <div class="smart-menu-anchor" bind:this={smartMenuWrap}>
+        <button
+          type="button"
+          class={[
+            'manage',
+            'smart-cube-trigger',
+            { 'is-connected': smartCube.connected, 'is-open': smartMenuOpen },
+          ]}
+          data-testid="smart-cube-trigger"
+          disabled={active && !smartCube.connected}
+          aria-haspopup={smartCube.connected ? 'menu' : 'dialog'}
+          aria-expanded={smartCube.connected ? smartMenuOpen : undefined}
+          onclick={() => {
+            if (smartCube.connected) {
+              smartMenuOpen = !smartMenuOpen;
+            } else {
+              smartPanel?.open();
+            }
+          }}
+          aria-label={t('Smart cube')}
+          title={t('Smart cube')}
+        >
+          {#if smartCube.connected}
+            <span class="smart-live-dot" aria-hidden="true"></span>
+            <span class="smart-trigger-label">
+              {smartCube.batteryLevel !== null
+                ? `${smartCube.batteryLevel}%`
+                : smartCube.deviceName || 'GAN'}
+            </span>
+            <ChevronDown size={14} class="smart-chevron" />
+          {:else}
+            <Bluetooth size={16} />
+            <span class="smart-trigger-label">GAN Cube</span>
+          {/if}
+        </button>
+
+        {#if smartCube.connected && smartMenuOpen}
+          <div
+            class="smart-dropdown panel"
+            role="menu"
+            aria-label={t('Smart cube')}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              disabled={active}
+              onclick={() => {
+                smartMenuOpen = false;
+                void smartCube.resetSolved();
+              }}
+            >
+              <RotateCcw size={15} />
+              <span>{t('Reset cube')}</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onclick={() => {
+                smartMenuOpen = false;
+                smartCube.resetGyro();
+              }}
+            >
+              <Compass size={15} />
+              <span>{t('Reset gyro')}</span>
+              <kbd class="smart-menu-kbd" aria-hidden="true">G</kbd>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={active}
+              onclick={() => {
+                smartMenuOpen = false;
+                smartPanel?.open();
+              }}
+            >
+              <Box size={15} />
+              <span>{t('Cube details')}</span>
+            </button>
+            <div class="smart-menu-sep" role="separator"></div>
+            <button
+              type="button"
+              role="menuitem"
+              class="is-danger"
+              disabled={active}
+              onclick={() => {
+                smartMenuOpen = false;
+                void smartCube.disconnect();
+              }}
+            >
+              <Power size={15} />
+              <span>{t('Disconnect')}</span>
+            </button>
+          </div>
         {/if}
-      </button>
+      </div>
     </div>
     <div class="inspection-options">
       <label class="inspect-toggle">
@@ -1047,13 +1143,31 @@
                       {move.notation}
                     </span>{/each}{:else}{view.current}{/if}
               </p>{/key}
-            {#if smartCube.connected}
+            {#if smartCube.connected && snapshot.state !== 'RUNNING'}
               <div class="smart-scramble-bar" role="status">
-                {#if snapshot.state === 'RUNNING'}
-                  <span class="smart-pill is-live">
-                    {smartCube.solveMoves}
-                    {t('moves')}
+                {#if smartCube.syncTimedOut && smartCube.scrambleState.phase === 'SYNCING'}
+                  <span class="smart-pill is-warn">
+                    {t('No data from cube yet — turn a face or re-enter MAC.')}
                   </span>
+                  <button
+                    type="button"
+                    class="smart-inline-btn"
+                    disabled={active}
+                    onclick={() => void smartCube.refreshState()}
+                  >
+                    {t('Sync state')}
+                  </button>
+                  <button
+                    type="button"
+                    class="smart-inline-btn"
+                    disabled={active}
+                    onclick={async () => {
+                      await smartCube.forgetMacAndDisconnect();
+                      smartPanel?.open();
+                    }}
+                  >
+                    {t('Re-enter MAC')}
+                  </button>
                 {:else if smartCube.scrambleState.phase === 'SYNCING'}
                   <span class="smart-pill">{t('Syncing cube…')}</span>
                 {:else if smartCube.scrambleState.correctionMoves.length > 0}
@@ -1077,24 +1191,8 @@
                     disabled={active}
                     onclick={() => void smartCube.resetSolved()}
                   >
-                    {t('Reset to solved')}
+                    {t('Reset cube')}
                   </button>
-                {:else}
-                  <span class="smart-pill">
-                    {t('Follow scramble on cube')} ·
-                    {smartCube.scrambleState.completedMoves}/{smartCube
-                      .scrambleState.moves.length}
-                  </span>
-                {/if}
-                {#if snapshot.state === 'STOPPED' && smartCube.lastSolveMoves !== null && smartCube.lastSolveDurationMs}
-                  <span class="smart-pill is-telemetry">
-                    {smartCube.lastSolveMoves}
-                    {t('moves')} ·
-                    {(
-                      smartCube.lastSolveMoves /
-                      Math.max(0.001, smartCube.lastSolveDurationMs / 1000)
-                    ).toFixed(2)} TPS
-                  </span>
                 {/if}
               </div>
             {/if}
@@ -1114,6 +1212,19 @@
           {#if feedback}<small role="status">{feedback}</small>{/if}
         </section>
 
+        {#if smartCube.connected}
+          <div class="smart-center-stage" data-testid="smart-center-stage">
+            <CubeOrbit
+              scramble={view.current ?? ''}
+              live={true}
+              stage={true}
+              subscribeLiveCube={(fn) => smartCube.subscribeLiveCube(fn)}
+              subscribeGyro={(fn) => smartCube.subscribeGyro(fn)}
+              onResetGyro={() => smartCube.resetGyro()}
+            />
+          </div>
+        {/if}
+
         {#key (store.current?.id ?? '') + options.holdDurationMs}<TimerSurface
             bind:this={timer}
             {options}
@@ -1131,6 +1242,17 @@
             {snapshot}
             smartConnected={smartCube.connected}
             smartReady={smartCube.scrambleState.phase === 'READY'}
+            smartTurns={snapshot.state === 'RUNNING'
+              ? smartCube.solveMoves
+              : smartCube.lastSolveMoves}
+            smartTps={snapshot.state === 'STOPPED' &&
+            smartCube.lastSolveMoves !== null &&
+            smartCube.lastSolveDurationMs
+              ? (
+                  smartCube.lastSolveMoves /
+                  Math.max(0.001, smartCube.lastSolveDurationMs / 1000)
+                ).toFixed(2)
+              : null}
             onSnapshot={receiveSnapshot}
             onKeep={keepResult}
             hasMemoryData={() => store.busy || !!store.error}
@@ -1251,34 +1373,32 @@
               </button>
             </div>
           {/if}
-          <div
-            class="preview-modes"
-            data-mode={previewMode}
-            role="group"
-            aria-label={t('Cube preview')}
-          >
-            {#each ['2D', '3D'] as const as mode (mode)}
-              <button
-                type="button"
-                aria-pressed={previewMode === mode}
-                onclick={() => (previewMode = mode)}
-              >
-                {mode}
-              </button>
-            {/each}
-          </div>
+          {#if !smartCube.connected}
+            <div
+              class="preview-modes"
+              data-mode={previewMode}
+              role="group"
+              aria-label={t('Cube preview')}
+            >
+              {#each ['2D', '3D'] as const as mode (mode)}
+                <button
+                  type="button"
+                  aria-pressed={previewMode === mode}
+                  onclick={() => (previewMode = mode)}
+                >
+                  {mode}
+                </button>
+              {/each}
+            </div>
+          {/if}
         {/snippet}
         {#snippet preview(scramble: string)}
-          <div class="preview-stage" data-mode={previewMode}>
-            {#if previewMode === '3D'}
-              <CubeOrbit
-                {scramble}
-                live={showLiveCube}
-                baseFacelets={smartCube.orbitBaseFacelets}
-                syncSeq={smartCube.orbitSyncSeq}
-                moveSeq={smartCube.orbitMoveSeq}
-                lastMove={smartCube.orbitLastMove}
-              />
+          <div
+            class="preview-stage"
+            data-mode={smartCube.connected ? '2D' : previewMode}
+          >
+            {#if !smartCube.connected && previewMode === '3D'}
+              <CubeOrbit {scramble} />
             {:else}
               <CubePreview
                 {scramble}

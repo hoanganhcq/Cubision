@@ -24,6 +24,8 @@
     snapshot,
     smartConnected = false,
     smartReady = false,
+    smartTurns = null,
+    smartTps = null,
     onSnapshot,
     onKeep,
     hasMemoryData,
@@ -38,6 +40,8 @@
     snapshot: TimerSnapshot;
     smartConnected?: boolean;
     smartReady?: boolean;
+    smartTurns?: number | null;
+    smartTps?: string | null;
     onSnapshot: (snapshot: TimerSnapshot) => void;
     onKeep: () => void;
     hasMemoryData: () => boolean;
@@ -517,7 +521,18 @@
     <span class="timer-guide" id="timer-instruction">
       {#if notice}{#key notice}<span class="pb-toast" role="status">
             {notice}
-          </span>{/key}{:else if options.hints && snapshot.state !== 'READY' && snapshot.state !== 'HOLDING' && !snapshot.needsReview}{#if hintParts.length === 2}{hintParts[0]}<kbd
+          </span>{/key}{:else if smartConnected && snapshot.state === 'STOPPED' && smartTps !== null && smartTurns !== null && !snapshot.needsReview}
+        <span class="smart-solve-stats" data-testid="smart-solve-stats">
+          <span>{smartTps} TPS</span>
+          <span class="smart-stats-sep" aria-hidden="true">|</span>
+          <span>{smartTurns} {t('turns')}</span>
+        </span>
+      {:else if smartConnected && running && smartTurns !== null}
+        <span class="smart-solve-stats is-running">
+          {smartTurns}
+          {t('turns')}
+        </span>
+      {:else if options.hints && snapshot.state !== 'READY' && snapshot.state !== 'HOLDING' && !snapshot.needsReview}{#if hintParts.length === 2}{hintParts[0]}<kbd
             class="keycap"
           >
             Space

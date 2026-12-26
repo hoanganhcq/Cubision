@@ -1,4 +1,5 @@
 import type { GanCubeCommand, GanCubeEvent } from 'gan-web-bluetooth';
+import type { CubeQuaternion } from '../../core/cube/smart-cube';
 import type { MonotonicClock } from '../../core/timer/timer-engine';
 
 const MAC_STORAGE_KEY = 'cubision:gan-mac-v1';
@@ -35,6 +36,11 @@ export type GanAdapterEvent =
       readonly hardwareVersion: string;
       readonly softwareVersion: string;
       readonly gyroSupported: boolean;
+      readonly receivedAtMs: number;
+    }
+  | {
+      readonly type: 'GYRO';
+      readonly quaternion: CubeQuaternion;
       readonly receivedAtMs: number;
     }
   | {
@@ -93,6 +99,8 @@ export interface ConnectGanOptions {
   readonly requestMacAddress: (device: GanDeviceHint) => Promise<string | null>;
   readonly clock?: MonotonicClock;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  readonly settleDelayMs?: number | undefined;
+  readonly faceletsRetryMs?: number | undefined;
   readonly connectImpl?: (
     provider?: GanMacProvider,
   ) => Promise<GanConnectionLike>;
@@ -275,6 +283,7 @@ export async function connectGanSmartCube(
 
   let cancelledByMacPrompt = false;
   let selectedDevice: GanDeviceIdentity = {};
+  let pendingManualMac: string | null = null;
 
   const macProvider: GanMacProvider = async (device, isFallbackCall) => {
     selectedDevice = { id: device.id, name: device.name };
@@ -293,7 +302,8 @@ export async function connectGanSmartCube(
     }
     const normalized = normalizeMacAddress(entered);
     if (!normalized) return null;
-    saveGanMac(selectedDevice, normalized, storage);
+    // Defer persisting manual MAC until a valid decrypted BLE event confirms the key is right.
+    pendingManualMac = normalized;
     return normalized;
   };
 
@@ -302,21 +312,48 @@ export async function connectGanSmartCube(
       options.connectImpl ?? (await preloadGanBluetooth()).connectGanCube;
     const conn = await connectFn(macProvider);
 
-    // Persist auto-discovered MAC address so future sessions connect instantaneously without watchAdvertisements delay.
+    const deviceIdentity: GanDeviceIdentity = {
+      id: selectedDevice.id,
+      name: conn.deviceName || selectedDevice.name,
+    };
+
+    // Auto-persist immediately only when discovered via BLE advertisement (not unverified manual input).
     const autoMac = normalizeMacAddress(conn.deviceMAC);
-    if (autoMac && autoMac !== '00:00:00:00:00:00') {
-      saveGanMac(
-        { id: selectedDevice.id, name: conn.deviceName || selectedDevice.name },
-        autoMac,
-        storage,
-      );
+    if (!pendingManualMac && autoMac && autoMac !== '00:00:00:00:00:00') {
+      saveGanMac(deviceIdentity, autoMac, storage);
     }
 
     let closed = false;
+    let verifiedDecryption = false;
+    let receivedFacelets = false;
+    let receivedBattery = false;
+    let retryTimer: ReturnType<typeof setInterval> | undefined;
+
+    const clearRetryTimer = (): void => {
+      if (retryTimer !== undefined) {
+        clearInterval(retryTimer);
+        retryTimer = undefined;
+      }
+    };
+
+    const markVerified = (): void => {
+      if (verifiedDecryption) return;
+      verifiedDecryption = true;
+      const confirmedMac =
+        pendingManualMac ??
+        (autoMac && autoMac !== '00:00:00:00:00:00' ? autoMac : null);
+      if (confirmedMac) {
+        saveGanMac(deviceIdentity, confirmedMac, storage);
+      }
+    };
+
     const subscription = conn.events$.subscribe((raw: GanCubeEvent) => {
       const receivedAtMs = clock.now();
       switch (raw.type) {
         case 'FACELETS':
+          receivedFacelets = true;
+          markVerified();
+          if (receivedBattery) clearRetryTimer();
           options.onEvent({
             type: 'FACELETS',
             facelets: raw.facelets,
@@ -325,6 +362,7 @@ export async function connectGanSmartCube(
           });
           break;
         case 'MOVE':
+          markVerified();
           options.onEvent({
             type: 'MOVE',
             move: raw.move,
@@ -334,6 +372,9 @@ export async function connectGanSmartCube(
           });
           break;
         case 'BATTERY':
+          receivedBattery = true;
+          markVerified();
+          if (receivedFacelets) clearRetryTimer();
           options.onEvent({
             type: 'BATTERY',
             level: raw.batteryLevel,
@@ -341,6 +382,7 @@ export async function connectGanSmartCube(
           });
           break;
         case 'HARDWARE':
+          markVerified();
           options.onEvent({
             type: 'HARDWARE',
             hardwareName: (raw.hardwareName ?? '').replace(/\0/g, '').trim(),
@@ -351,6 +393,7 @@ export async function connectGanSmartCube(
           });
           break;
         case 'DISCONNECT':
+          clearRetryTimer();
           if (!closed) {
             closed = true;
             subscription.unsubscribe();
@@ -358,6 +401,12 @@ export async function connectGanSmartCube(
           }
           break;
         case 'GYRO':
+          markVerified();
+          options.onEvent({
+            type: 'GYRO',
+            quaternion: raw.quaternion,
+            receivedAtMs,
+          });
           break;
       }
     });
@@ -375,10 +424,31 @@ export async function connectGanSmartCube(
       return commandQueue;
     };
 
+    const settleMs = options.settleDelayMs ?? (options.connectImpl ? 0 : 60);
+    if (settleMs > 0) {
+      await new Promise((r) => setTimeout(r, settleMs));
+    }
+
     // Initial state sync sequence: serialized over BLE GATT so writes never collide.
     await sendSafe({ type: 'REQUEST_FACELETS' });
     void sendSafe({ type: 'REQUEST_HARDWARE' });
     void sendSafe({ type: 'REQUEST_BATTERY' });
+
+    // Retry REQUEST_FACELETS if the first write right after startNotifications() was ignored by firmware.
+    const retryIntervalMs =
+      options.faceletsRetryMs ?? (options.connectImpl ? 0 : 850);
+    if (retryIntervalMs > 0 && (!receivedFacelets || !receivedBattery)) {
+      let attempts = 0;
+      retryTimer = setInterval(() => {
+        attempts += 1;
+        if (closed || (receivedFacelets && receivedBattery) || attempts > 6) {
+          clearRetryTimer();
+          return;
+        }
+        if (!receivedFacelets) void sendSafe({ type: 'REQUEST_FACELETS' });
+        if (!receivedBattery) void sendSafe({ type: 'REQUEST_BATTERY' });
+      }, retryIntervalMs);
+    }
 
     const handle: GanSmartCubeHandle = {
       deviceId: selectedDevice.id,
@@ -391,6 +461,7 @@ export async function connectGanSmartCube(
         await sendSafe({ type: 'REQUEST_FACELETS' });
       },
       disconnect: async () => {
+        clearRetryTimer();
         if (closed) return;
         await conn.disconnect().catch(() => {});
         if (!closed) {

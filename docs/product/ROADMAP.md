@@ -665,3 +665,23 @@ Windows Node20.20.2/pnpm10.34.5: check/lint PASS, unit 92/92 PASS, production bu
 
 Windows Node20.20.2/pnpm10.34.5. check/lint PASS sau format; unit 92/92 PASS; production build và baseline API build PASS (cảnh báo build cũ giữ nguyên). PREVIEW_BUILD=1 CI=true, retries=0, 3 workers. Stress backup + universal-import --repeat-each=5: **30/30 PASS** (mỗi test 5 desktop + 5 mobile). Full run 1: **56 PASS / 2 skip có sẵn / 0 fail**, 3,2 phút. Các kết quả tiếp ghi bên dưới; không suy CI Ubuntu/Node24 từ local.
 - Full run 2: **56 PASS / 2 skip có sẵn / 0 fail**, 2,9 phút. Full run 3: **56 PASS / 2 skip có sẵn / 0 fail**, 3,0 phút. Ba lượt liên tiếp không retry, bao gồm offline và update desktop/mobile. Không giảm workers. Không chạy benchmark opt-in hoặc Firefox/WebKit/thiết bị thật trong task này.
+
+
+## TASK 07 — GAN Smart Cube BLE & 3D Gyro Stage (2026-12-26)
+
+### Phạm vi và thay đổi
+
+- Thêm `gan-web-bluetooth@3.0.2` (MIT; kéo theo `aes-js@3.1.2` MIT và `rxjs@7.8.2` Apache-2.0), tải động qua `import('gan-web-bluetooth')` thành chunk riêng (`72,07 kB`, gzip `25,55 kB`), được Workbox precache cho offline PWA.
+- Thêm pure domain [smart-cube.ts](../../src/core/cube/smart-cube.ts) (54 facelets Kociemba, bước xáo/nửa bước `2`/hoàn tác bước sai, chuyển đổi sang orbit & transformation của `cubing.js`, chuyển trục quaternion Gyro GAN → Three.js, tare `Reset Gyro` và `slerp`) và mở rộng [TimerEngine](../../src/core/timer/timer-engine.ts) với `SMART_INSPECT`, `SMART_START`, `SMART_STOP` (`source="SMART_CUBE"`, `clockSource="DISPATCH"`).
+- Thêm adapter [gan-cube.ts](../../src/adapters/bluetooth/gan-cube.ts) (tuần tự hóa lệnh BLE GATT, sự kiện `FACELETS`/`MOVE`/`GYRO`/`BATTERY`/`HARDWARE`/`DISCONNECT`, chuẩn hóa/lưu cache MAC ở `localStorage`, hộp thoại nhập MAC dự phòng, xử lý mất kết nối giữa lượt qua `INTERRUPT`), controller [smart-cube.svelte.ts](../../src/features/cube/smart-cube.svelte.ts) và hộp thoại [SmartCubePanel.svelte](../../src/features/cube/SmartCubePanel.svelte).
+- Giao diện kết nối theo phong cách `acubemy`: khối 3D trực tiếp luôn hiển thị ngay trung tâm phía trên chữ số đồng hồ ([CubeOrbit.svelte](../../src/features/cube/CubeOrbit.svelte) gắn `Object3D.quaternion` theo luồng Gyro + diễn hoạt từng mặt xoay), chỉ số `TPS | bước` bên dưới đồng hồ, và menu nhanh `● % pin ▾` (`Đặt lại khối`, `Đặt lại hướng Gyro`, `Thông tin khối`, `Ngắt kết nối`).
+- Mở rộng `Solve.source` thêm `SMART_CUBE` trong JSON backup v1, CSV round-trip và bộ lọc Lịch sử mà không đổi cấu trúc bảng/index IndexedDB v1.
+
+### Bằng chứng kiểm tra thực tế
+
+- `pnpm check`: **PASS** (`svelte-check` 0 errors / 0 warnings, `tsc -p tsconfig.node.json` đạt).
+- `pnpm lint`: **PASS** (ESLint + Prettier đạt).
+- `pnpm test`: **PASS** **105/105 tests** trên **8 files** (13 bài kiểm trong [smart-cube.test.ts](../../tests/unit/smart-cube.test.ts)).
+- `pnpm build`: **PASS** (Vite production build + `VitePWA` `injectManifest` precache 62 entries).
+- `PREVIEW_BUILD=1 CI=true pnpm exec playwright test tests/e2e/smart-cube.spec.ts tests/e2e/cube-preview.spec.ts`: **PASS** **4/4** trên Chromium desktop & Pixel 7 mobile (kiểm chứng giải mã BLE Gen4 AES-128-CBC, xoay 3D theo `GYRO` + `Reset Gyro`, xoay từng mặt `MOVE` trực tiếp không remount `TwistyPlayer`, tự start/stop lượt và offline 3D/2D).
+- Chưa kiểm thực tế trên phần cứng GAN i4 vật lý qua Web Bluetooth của trình duyệt người dùng (cần mở HTTPS hoặc `http://127.0.0.1:5173` / `4173` trên Chrome/Edge và ghép đôi trực tiếp).

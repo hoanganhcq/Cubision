@@ -9,7 +9,7 @@
 
 ## TASK 07 — GAN Smart Cube BLE (2026-12-26)
 
-[Smart cube unit](../../tests/unit/smart-cube.test.ts): đối chiếu phép xoay 54 facelets và chuyển đổi orbit/transformation với `cubing/puzzles` `KPuzzle`, theo dõi tiến độ scramble (bước đơn, nửa bước `2`, gợi ý hoàn tác bước sai, đổi scramble), FSM `SMART_INSPECT`/`SMART_START`/`SMART_STOP` với phạt inspection và gián đoạn khi mất kết nối, chuẩn hóa/lưu cache MAC, tuần tự hóa lệnh BLE GATT và round-trip backup JSON/CSV với `source="SMART_CUBE"`.
+[Smart cube unit](../../tests/unit/smart-cube.test.ts): đối chiếu phép xoay 54 facelets và chuyển đổi orbit/transformation với `cubing/puzzles` `KPuzzle`, ánh xạ hệ trục quaternion Gyro GAN → Three.js + tare `Reset Gyro` + `slerp` đường ngắn nhất, theo dõi tiến độ scramble (bước đơn, nửa bước `2`, gợi ý hoàn tác bước sai, đổi scramble), FSM `SMART_INSPECT`/`SMART_START`/`SMART_STOP` với phạt inspection và gián đoạn khi mất kết nối, chỉ lưu cache MAC sau khi giải mã gói tin hợp lệ, tuần tự hóa lệnh BLE GATT và round-trip backup JSON/CSV với `source="SMART_CUBE"`. [Smart cube E2E](../../tests/e2e/smart-cube.spec.ts): giả lập GATT Gen4 mã hóa AES-128-CBC trên Chromium desktop/mobile, xác minh hộp thoại nhập MAC, khối 3D trung tâm xoay `Object3D.quaternion` theo `GYRO` + `Reset Gyro`, cập nhật `currentPattern` theo từng `MOVE` mà không dựng lại `TwistyPlayer`, tự bắt đầu/dừng lượt và hiển thị `TPS | bước`.
 
 ## TASK 05C.1 — Universal Import (2026-12-23)
 

@@ -9,7 +9,7 @@
 
 ## TASK 07 — GAN Smart Cube BLE (2026-12-26)
 
-Thanh công cụ có nút `GAN Cube` (thu gọn thành nút biểu tượng 38×38 kèm chấm trạng thái trên màn hình `≤640px`, không gây tràn ngang ở 320px). Hộp thoại Smart Cube hiển thị trạng thái kết nối, tên thiết bị/firmware, pin, MAC, nút Đặt lại đã giải / Đồng bộ lại / Đổi MAC và biểu mẫu nhập MAC dự phòng khi trình duyệt không tự đọc advertisement. Khi đã kết nối, dòng Scramble đánh dấu trực tiếp từng bước đã xong, bước kế tiếp (hoặc nửa bước `2`) và bước hoàn tác khi xoay sai; khung xem trước 2D/3D có chuyển đổi `Live` (khối vật lý trực tiếp) và `Alg` (scramble mục tiêu).
+Khi kết nối smart cube GAN, khu vực trung tâm hiển thị cố định **khối 3D trực tiếp** nằm ngay giữa dòng Scramble và chữ số đồng hồ (luôn hiển thị xuyên suốt lúc xáo, inspection, giải và dừng như bố cục `acubemy`), vừa diễn hoạt từng bước xoay mặt vừa nghiêng/xoay không gian 3D theo cảm biến Gyro của khối (nhấn đúp khối 3D hoặc phím `G` khi nghỉ để đặt lại hướng Gyro). Bên dưới chữ số đồng hồ hiển thị trực tiếp `TPS | số bước`. Trên thanh công cụ, nút `GAN Cube` chuyển thành pill trạng thái `● % pin ▾` mở nhanh menu `Đặt lại khối`, `Đặt lại hướng Gyro`, `Thông tin khối` (xem firmware/MAC, đồng bộ lại, đổi MAC, bật/tắt Gyro) và `Ngắt kết nối`. Khung bên phải trên màn hình lớn hiển thị sơ đồ phẳng 2D sáu mặt (`Live` / `Alg`) để quan sát cả các mặt khuất mà không nhân đôi ngữ cảnh WebGL.
 
 ## TASK 05C.1 — Universal Import (2026-12-23)
 

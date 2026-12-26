@@ -9,7 +9,7 @@
 
 ## TASK 07 — GAN Smart Cube BLE (2026-12-26)
 
-FR-TIMER-001…003, FR-SCRAMBLE-002, FR-INSPECTION-001, FR-IMPORT-001 / FR-EXPORT-001 → [smart-cube core](../../src/core/cube/smart-cube.ts), [TimerEngine](../../src/core/timer/timer-engine.ts), [GAN BLE adapter](../../src/adapters/bluetooth/gan-cube.ts), [controller](../../src/features/cube/smart-cube.svelte.ts), [backup schema](../../src/data/backup/schema.ts) → [smart-cube unit tests](../../tests/unit/smart-cube.test.ts).
+FR-TIMER-001…003, FR-SCRAMBLE-002, FR-INSPECTION-001, FR-IMPORT-001 / FR-EXPORT-001 → [smart-cube core](../../src/core/cube/smart-cube.ts), [TimerEngine](../../src/core/timer/timer-engine.ts), [GAN BLE adapter](../../src/adapters/bluetooth/gan-cube.ts), [controller](../../src/features/cube/smart-cube.svelte.ts), [backup schema](../../src/data/backup/schema.ts) → [smart-cube unit tests](../../tests/unit/smart-cube.test.ts), [smart-cube E2E](../../tests/e2e/smart-cube.spec.ts).
 
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
