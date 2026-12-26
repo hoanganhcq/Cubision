@@ -171,3 +171,7 @@ Mẫu số coverage là từng definition FR/NFR tại heading SRS, không đế
 ## TASK 06 — Alpha static deployment
 
 Không thêm FR/schema. Evidence hosting/PWA scope hiện có: [hướng dẫn](../deployment/CLOUDFLARE_PAGES.md), [CI](../../.github/workflows/ci.yml), [production](../../tests/e2e/production.spec.ts), [offline 3D](../../tests/e2e/cube-preview.spec.ts), [safe update](../../tests/e2e/update.spec.ts). [Actual/blockers](../product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24); không đánh dấu toàn bộ MVP nghiệm thu.
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.

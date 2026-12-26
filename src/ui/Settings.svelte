@@ -15,6 +15,7 @@
   import { t, type Message } from './i18n.svelte';
   import { label } from '../core/statistics';
   import DataPanel from './DataPanel.svelte';
+  import InstallApp from './InstallApp.svelte';
   import { revealTheme } from './theme-transition';
   import { supportsWakeLock } from '../adapters/wake-lock';
   const wakeLockSupported = supportsWakeLock();
@@ -175,6 +176,7 @@
                 {syncDraft}
               />
             {:else if section === 'General'}
+              <InstallApp />
               <label class="setting">
                 {t('Theme')}<select bind:value={draft.theme}>
                   <option value="dark">{t('Dark')}</option><option

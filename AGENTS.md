@@ -57,3 +57,7 @@ Hoàn tất scope/AC được giao, checks phù hợp thực chạy, không regr
 ## TASK 06 — Alpha hosting
 
 Đã chuẩn bị Cloudflare Pages static SPA, Node 24/pnpm 10.34.5; chưa deploy thực tế. Thay thế ghi chú “chưa thiết lập deployment/Cloudflare Pages” phía trên: cấu hình đã có, hosting chưa kiểm. [Hướng dẫn](docs/deployment/CLOUDFLARE_PAGES.md), [actual/blockers](docs/product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24). Giữ nguyên scope hiện có và IndexedDB v1.
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.

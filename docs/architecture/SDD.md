@@ -335,3 +335,7 @@ Future cloud cần migration/sync conflict/outbox policy riêng; userId không b
 ## TASK 06 — Static hosting (2026-12-24)
 
 Cloudflare Pages Git integration, main, pnpm build → dist, base /; Node 24/pnpm 10.34.5. Không router/backend/SSR, không cần _redirects. [Headers](../../public/_headers) revalidate unversioned resources và immutable riêng Vite hashed assets; không CSP/COEP/COOP. Không thay UI, timer/statistics/scramble hoặc IndexedDB v1. [Vận hành](../deployment/CLOUDFLARE_PAGES.md). Hosting thật/Linux/Node24 chưa kiểm tại máy Windows.
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.

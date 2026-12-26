@@ -407,6 +407,9 @@ const vi = {
   Excluded: 'Không tính',
   'PB metric': 'Chỉ số PB',
   'No data in this range.': 'Chưa có dữ liệu trong khoảng này.',
+  'Add to Home Screen': 'Thêm vào màn hình chính',
+  'On iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen and Add.':
+    'Trên iPhone hoặc iPad, mở trang này bằng Safari, nhấn Chia sẻ, chọn Thêm vào MH chính rồi nhấn Thêm.',
 } as const;
 export type Message = keyof typeof vi;
 export const locale = $state<{ language: 'vi' | 'en' }>({ language: 'vi' });

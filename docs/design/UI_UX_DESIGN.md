@@ -221,3 +221,7 @@ Toast success chỉ sau commit. Undo quá hạn/stale báo rõ, không im lặng
 ## 9. Handover và điểm cần kiểm chứng
 
 Liên quan FR-INPUT-003, FR-SETTINGS-001/002, NFR-UX-001/002, UC-008. M02 làm tokens/shell; M14 kiểm contrast, focus, responsive, screen reader trên máy thật. Wireframe này chưa phải thiết kế pixel-perfect hoặc kết quả accessibility audit. Cần xác nhận ngôn ngữ/theme/hold/stop/precision tại [Open Questions](../management/OPEN_QUESTIONS.md), không mở thêm feature ngoài MVP.
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.

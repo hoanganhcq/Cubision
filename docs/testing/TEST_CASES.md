@@ -1094,3 +1094,7 @@ Sau triển khai ghi Run ID, build, OS/browser/device, actual, evidence và defe
 ## TASK 06 — Hosting regression
 
 Bổ sung production offline lần đầu mở 3D/kéo xoay trong [cube-preview](../../tests/e2e/cube-preview.spec.ts); giữ oracle timer/data/stats. Headers HTML/SW/manifest/hashed worker/WASM trên Pages thật: NOT RUN tại local Vite preview. [Actual TASK 06](../product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24).
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.

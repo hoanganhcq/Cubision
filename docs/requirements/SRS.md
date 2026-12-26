@@ -1023,3 +1023,7 @@ Nguồn truy cập **2026-12-22**:
 ## 9. Guard cho export và cách nghiệm thu round-trip
 
 FR-EXPORT-001 dùng cùng giới hạn 128 MiB/100000 solves như BR-018; kiểm trước download, báo chưa tạo được backup nếu vượt, không tạo file ngoài khả năng import rồi báo thành công. Không xóa bớt dữ liệu. Hỗ trợ backup lớn hơn là phần cần chốt ở OQ-017 trước M13. Round-trip kiểm các entity theo IDs trong payload và stats của session được nhập; một default session local có sẵn được giữ theo merge, không phải lỗi hoặc lý do để tự xóa.
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.

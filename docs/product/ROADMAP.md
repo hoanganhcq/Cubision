@@ -749,3 +749,7 @@ Windows Node20.20.2/pnpm10.34.5. check/lint PASS sau format; unit 92/92 PASS; pr
 - `pnpm build`: **PASS** (Vite production build + `VitePWA` `injectManifest` precache 62 entries).
 - `PREVIEW_BUILD=1 CI=true pnpm exec playwright test tests/e2e/smart-cube.spec.ts tests/e2e/cube-preview.spec.ts`: **PASS** **4/4** trên Chromium desktop & Pixel 7 mobile (kiểm chứng giải mã BLE Gen4 AES-128-CBC, xoay 3D theo `GYRO` + `Reset Gyro`, xoay từng mặt `MOVE` trực tiếp không remount `TwistyPlayer`, tự start/stop lượt và offline 3D/2D).
 - Chưa kiểm thực tế trên phần cứng GAN i4 vật lý qua Web Bluetooth của trình duyệt người dùng (cần mở HTTPS hoặc `http://127.0.0.1:5173` / `4173` trên Chrome/Edge và ghép đôi trực tiếp).
+
+
+## A2HS — 2026-12-26
+Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.
