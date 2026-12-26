@@ -260,3 +260,7 @@ Round-trip đối chiếu các entity có ID thuộc payload backup, thứ tự 
 # Bổ sung TASK 07 — Inspection smart cube
 
 Preferences thêm boolean `smartInspectionEnabled`, mặc định false, độc lập `inspectionEnabled`. Backup v1 thiếu trường này được chuẩn hóa false; không đổi IndexedDB version.
+
+## Custom Background
+
+IndexedDB riêng `cubision-backgrounds` v1, table `media` khóa `id` UUID, mỗi mục chứa `name`, `kind`, `blob`, `thumbnail`. Quota ứng dụng kiểm trong transaction thêm mục. `cubision.background` trong localStorage giữ ID và cấu hình hiển thị được validate khi đọc. Media bị mất thì quay về nền mặc định; không sửa schema DB chính hay backup JSON/CSV.

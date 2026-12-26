@@ -1,4 +1,47 @@
 const vi = {
+  Background: 'Hình nền',
+  'My Backgrounds': 'Thư viện hình nền',
+  'Reset to Default': 'Đặt lại mặc định',
+  'Background preview': 'Xem trước hình nền',
+  Brightness: 'Độ sáng',
+  Blur: 'Làm mờ',
+  'Dark Overlay': 'Lớp phủ tối',
+  Saturation: 'Độ bão hòa',
+  'Playback Speed': 'Tốc độ phát',
+  'Horizontal position': 'Vị trí ngang',
+  'Vertical position': 'Vị trí dọc',
+  Cover: 'Phủ kín',
+  Contain: 'Hiện toàn bộ',
+  Fill: 'Kéo giãn',
+  'Background Fit': 'Cách hiển thị',
+  'Pause while solving': 'Tạm dừng khi giải',
+  'Dim while solving': 'Giảm sáng khi giải',
+  'Checking background…': 'Đang kiểm tra hình nền…',
+  'Drop an image or video here, or choose a file':
+    'Thả ảnh hoặc video vào đây, hoặc nhấn để chọn tệp',
+  'Selected background is missing. Showing the default.':
+    'Không tìm thấy hình nền đã chọn. Đang dùng hình nền mặc định.',
+  'Choose one background at a time.': 'Chỉ chọn một hình nền mỗi lần.',
+  'Unsupported background format or codec.':
+    'Định dạng hoặc codec không được hỗ trợ.',
+  'This background could not be decoded.': 'Không thể giải mã hình nền này.',
+  'Video must be at most 50 MB.': 'Video không được vượt quá 50 MB.',
+  'Image must be at most 10 MB.': 'Ảnh không được vượt quá 10 MB.',
+  'Image must be at most 8.3 megapixels.':
+    'Ảnh không được vượt quá 8,3 megapixel.',
+  'Video must be 4K UHD or smaller (3840 × 2160).':
+    'Video phải có độ phân giải 4K UHD (3840 × 2160) hoặc thấp hơn.',
+  'Delete background': 'Xóa hình nền',
+  'Video must be at most 60 seconds.': 'Video không được dài quá 60 giây.',
+  'Background library is full (10 files or 200 MB).':
+    'Thư viện đã đầy (10 tệp hoặc 200 MB).',
+  'Not enough storage to save this background.':
+    'Không đủ dung lượng để lưu hình nền.',
+  'This background could not be decoded or saved.':
+    'Không thể giải mã hoặc lưu hình nền.',
+  'Background storage is unavailable.': 'Không thể truy cập kho hình nền.',
+  'Background settings could not be saved.':
+    'Không thể lưu tùy chỉnh hình nền.',
   'Solve cube again to continue': 'Hãy giải lại khối để tiếp tục',
   Percentage: 'Tỷ lệ',
   'F2L totals': 'Tổng F2L',

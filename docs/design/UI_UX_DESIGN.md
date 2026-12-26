@@ -258,3 +258,19 @@ CFOP tooltips emphasize total duration (24px), TPS (17px, phase accent), separat
 
 ### Light theme overflow background - 2026-12-26
 The fixed ambient layer paints the active theme background, including overflow below the viewport-sized workspace when CFOP details expand. No BLE, metric or data changes. Tooltip labels use the self-hosted Geist font. Browser visual verification not run.
+
+## Custom Background
+
+Video nền hỗ trợ tới 4K UHD theo cả chiều ngang lẫn chiều dọc. Mỗi mục trong thư viện có nút thùng rác ở bên phải, luôn chừa chỗ cho nút kể cả khi tên tệp dài. Xóa nền đang dùng sẽ trở về nền mặc định.
+
+Khi dùng hình nền tùy chỉnh, các tab điều hướng và nút biểu tượng trên header nằm trong hai khung nền mờ riêng để dễ nhìn. Tab đang chọn giữ màu nhấn; trên mobile, điều hướng vẫn nằm ở đáy màn hình.
+
+Khu vực Scramble có khung nền mờ riêng để dễ đọc chuỗi bước xoay trên hình nền có màu tương tự. Kiểu hiển thị mặc định giữ nguyên khi không dùng ảnh hoặc video tùy chỉnh.
+
+Khi inspection chạy trên hình nền tùy chỉnh, mặt đồng hồ và các nhãn dùng lớp nền theo theme để chữ số và vòng cảnh báo nổi rõ. Lớp nền biến mất khi thoát inspection; giữ nguyên màu cảnh báo và thao tác timer.
+
+Lịch sử, Xem khối và Thống kê phiên mỗi bảng có một tay nắm mũi tên dài, mảnh và bán trong suốt ngay giữa mép hướng vào Timer. Khi thu gọn, bảng trượt nhẹ và mờ dần về phía ngoài, chỉ còn tay nắm sát rìa trái hoặc phải của màn hình để mở lại. Ba bảng hoạt động độc lập, không đổi vị trí Timer. Giữ nguyên tùy chọn ẩn bảng trong Cài đặt và bỏ chuyển động nếu bật giảm chuyển động.
+
+Khi hình nền tùy chỉnh đang được dùng, các thẻ lịch sử, xem khối, thống kê và nút trên thanh công cụ dùng lớp nền bán trong suốt theo theme. Chỉ làm mờ hình nền phía sau thẻ, không làm mờ chữ, icon hay khối Rubik. Hộp thoại và menu vẫn giữ nền hiện có; đặt lại hình nền sẽ khôi phục kiểu thẻ mặc định.
+
+Hiển thị vị trí thả/chọn tệp, dung lượng thư viện, danh sách thumbnail, tên/kích thước, nút xóa và đặt lại mặc định. Preview trong Appearance thay đổi ngay theo slider; lưu ngay và ngôn ngữ theo VI/EN hiện hành. Layer nền không nhận input, không tạo scroll; khi xem preview chỉ preview được phát video.

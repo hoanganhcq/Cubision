@@ -81,3 +81,7 @@ Hộp chọn phiên dùng FilterSelect, giữ session UUID/count, disable theo a
 
 ### Smart cube correction limit - 2026-12-26
 Show at most 12 correction moves. Above 12, show only the localized message "Solve cube again to continue" in both the algorithm area and status; hide the long sequence and Wrong turn label. Preserve tracker, solved-state detection and user data. Real BLE verification not run.
+
+## Custom Background
+
+Custom Background: camera/BLE và timer FSM không đổi. Blob/thumbnail ở IndexedDB riêng, lựa chọn và tùy chỉnh lưu ngay trong localStorage. Không đưa media vào luồng backup/restore solves/sessions. Xem [SRS](docs/requirements/SRS.md#custom-background).

@@ -14,6 +14,8 @@
   import type { Practice } from '../features/practice.svelte';
   import { t, type Message } from './i18n.svelte';
   import { label } from '../core/statistics';
+  import BackgroundSettings from '../features/background/BackgroundSettings.svelte';
+  import type { BackgroundLibrary } from '../features/background/library.svelte';
   import DataPanel from './DataPanel.svelte';
   import InstallApp from './InstallApp.svelte';
   import { revealTheme } from './theme-transition';
@@ -21,10 +23,18 @@
   const wakeLockSupported = supportsWakeLock();
   let {
     store,
+    backgrounds,
+    backgroundPreview = $bindable(false),
+    playBackground,
+    dimBackground,
     focus,
     navigate,
   }: {
     store: Practice;
+    backgrounds: BackgroundLibrary;
+    backgroundPreview: boolean;
+    playBackground: boolean;
+    dimBackground: boolean;
     focus: () => void;
     navigate: (view: 'timer' | 'history' | 'stats') => void;
   } = $props();
@@ -44,6 +54,9 @@
     ['Shortcuts', Keyboard],
   ] as const;
   let section = $state<string>('General');
+  $effect(() => {
+    backgroundPreview = section === 'Appearance' && !reset;
+  });
   const metrics = [3, 5, 12, 50, 100] as const;
   const modes = ['Full precision', 'Tenths', 'Seconds', 'Hidden'] as const;
   const shortcuts = [
@@ -119,14 +132,14 @@
   aria-label={t('Settings')}
   bind:this={dialog}
   oncancel={(e) => {
-    if (working) e.preventDefault();
+    if (working || backgrounds.busy) e.preventDefault();
   }}
   onclose={() => (section = 'General')}
 >
   <header>
     <h2>{t('Settings')}</h2>
     <button
-      disabled={working}
+      disabled={working || backgrounds.busy}
       aria-label={t('Close')}
       onclick={() => dialog.close()}
     >
@@ -149,7 +162,7 @@
       <nav>
         {#each tabs as [name, Icon] (name)}<button
             aria-pressed={section === name}
-            disabled={working}
+            disabled={working || backgrounds.busy}
             onclick={() => (section = name)}
           >
             <Icon size={17} />{name === 'Timer' ||
@@ -307,6 +320,11 @@
                 'left',
                 'History panel',
               )}{@render toggle('right', 'Right panel')}
+              <BackgroundSettings
+                library={backgrounds}
+                playing={playBackground}
+                dimmed={dimBackground}
+              />
             {:else}
               {#each shortcuts as [key, action] (key)}<div class="setting">
                   {action === 'Focus Mode' ? action : t(action)}<kbd>{key}</kbd>
@@ -317,10 +335,13 @@
       </div>
     </div>
     <footer>
-      <button disabled={working} onclick={() => (reset = true)}>
+      <button
+        disabled={working || backgrounds.busy}
+        onclick={() => (reset = true)}
+      >
         {t('Reset settings')}
       </button><button
-        disabled={working}
+        disabled={working || backgrounds.busy}
         class="primary"
         onclick={(event) => apply(event.currentTarget)}
       >

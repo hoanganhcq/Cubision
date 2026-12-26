@@ -195,3 +195,7 @@ Hộp chọn phiên dùng FilterSelect, giữ session UUID/count, disable theo a
 
 ### Smart cube correction limit - 2026-12-26
 Show at most 12 correction moves. Above 12, show only the localized message "Solve cube again to continue" in both the algorithm area and status; hide the long sequence and Wrong turn label. Preserve tracker, solved-state detection and user data. Real BLE verification not run.
+
+## Custom Background
+
+FR-BG-001 → TC-BG-001 (xác thực, thư viện). FR-BG-002 → TC-BG-001/002 (tùy chỉnh, lưu, poster, một video). Kiểm quota hệ điều hành và codec/phần cứng ngoài Chromium cần xác nhận riêng.

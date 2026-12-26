@@ -43,6 +43,8 @@
   import Button from './ui/button/Button.svelte';
   import Brand from './ui/Brand.svelte';
   import Settings from './ui/Settings.svelte';
+  import BackgroundMedia from './features/background/BackgroundMedia.svelte';
+  import { BackgroundLibrary } from './features/background/library.svelte';
   import { revealTheme, stopThemeTransition } from './ui/theme-transition';
   import { spotlight } from './ui/spotlight';
   import { keepScreenAwake } from './adapters/wake-lock';
@@ -74,6 +76,11 @@
   import { display } from './features/stats/display';
   const MAX_CORRECTION_MOVES = 12;
   let tab = $state('timer');
+  let panelsHidden = $state({
+    history: false,
+    preview: false,
+    statistics: false,
+  });
   let history = $state<SolveHistory>();
   let timer = $state<TimerSurface>();
   let smartPanel = $state<SmartCubePanel>();
@@ -98,6 +105,9 @@
     ].join(' · '),
   );
   let settings: Settings;
+  const backgrounds = new BackgroundLibrary();
+  let backgroundPreview = $state(false);
+  $effect(() => backgrounds.connect());
   let manualFocus = $state(false);
   let dismissed = $state(false);
   let checkedAt = $state(Date.now());
@@ -314,6 +324,13 @@
     needsReview: false,
     result: null,
   });
+  const solving = $derived(snapshot.state === 'RUNNING');
+  const playBackground = $derived(
+    !options.reduced &&
+      snapshot.inspectingMs == null &&
+      !(solving && backgrounds.appearance.pause),
+  );
+  const dimBackground = $derived(solving && backgrounds.appearance.dim);
   const auto = $derived(options.autoFocus && snapshot.state === 'RUNNING');
   const ambientTone = $derived.by(() => {
     const el = snapshot.inspectingMs;
@@ -581,6 +598,7 @@
     },
   ]}
   data-theme={theme}
+  data-custom-background={backgrounds.active ? '' : undefined}
   data-accent={options.accent}
   data-font={options.font}
   data-ambient={ambientTone}
@@ -592,29 +610,43 @@
     reduced={options.reduced}
   />
   <div class="ambient-bg" aria-hidden="true">
-    <div class="ambient-aurora"></div>
-    <div class="ambient-grid"></div>
+    {#if backgrounds.active}
+      <BackgroundMedia
+        entry={backgrounds.active}
+        appearance={backgrounds.appearance}
+        playing={playBackground && tab === 'timer'}
+        videoEnabled={!backgroundPreview}
+        dimmed={dimBackground}
+      />
+    {:else}
+      <div class="ambient-aurora"></div>
+      <div class="ambient-grid"></div>
 
-    <div class="ambient-motes">
-      {#each AMBIENT_MOTES as m, i (i)}
-        <span
-          class={['ambient-mote', { 'is-alt': m.alt }]}
-          style:left={m.x}
-          style:top={m.y}
-          style:width={m.s + 'px'}
-          style:height={m.s + 'px'}
-          style:--dx={m.dx}
-          style:--dy={m.dy}
-          style:--dur={m.dur}
-          style:--delay={m.delay}
-        ></span>
-      {/each}
-    </div>
-    <div class="ambient-vignette"></div>
-    <div class="ambient-grain"></div>
+      <div class="ambient-motes">
+        {#each AMBIENT_MOTES as m, i (i)}
+          <span
+            class={['ambient-mote', { 'is-alt': m.alt }]}
+            style:left={m.x}
+            style:top={m.y}
+            style:width={m.s + 'px'}
+            style:height={m.s + 'px'}
+            style:--dx={m.dx}
+            style:--dy={m.dy}
+            style:--dur={m.dur}
+            style:--delay={m.delay}
+          ></span>
+        {/each}
+      </div>
+      <div class="ambient-vignette"></div>
+      <div class="ambient-grain"></div>
+    {/if}
   </div>
   <Settings
     bind:this={settings}
+    {backgrounds}
+    bind:backgroundPreview
+    {playBackground}
+    {dimBackground}
     {store}
     focus={focusTimer}
     navigate={(view) => {
@@ -1020,21 +1052,51 @@
       </div>
     {/if}
   </dialog>
+  {#snippet panelHandle(
+    panel: keyof typeof panelsHidden,
+    id: string,
+    label: string,
+  )}
+    <button
+      type="button"
+      class="panel-toggle"
+      aria-label={label}
+      title={label}
+      aria-controls={id}
+      aria-expanded={!panelsHidden[panel]}
+      disabled={active}
+      onclick={() => (panelsHidden[panel] = !panelsHidden[panel])}
+    >
+      {#if (panel === 'history') !== panelsHidden[panel]}<ChevronLeft
+          size={16}
+        />{:else}<ChevronRight size={16} />{/if}
+    </button>
+  {/snippet}
   <main id="main" class={tab === 'timer' ? 'workspace' : 'page ' + tab}>
-    {#key store.current?.id}<SolveHistory
-        bind:this={history}
-        full={tab === 'history'}
-        {show}
-        {solves}
-        {bestCs}
-        {active}
-        {store}
-        scramble={view.current}
-        focus={focusTimer}
-        advance={() => {
-          void queue.advanceAfterSolve();
-        }}
-      />{/key}
+    <div class="panel-frame history-frame">
+      {#if tab === 'timer' && options.left}
+        {@render panelHandle(
+          'history',
+          'solve-history-panel',
+          t('History panel'),
+        )}
+      {/if}
+      {#key store.current?.id}<SolveHistory
+          bind:this={history}
+          full={tab === 'history'}
+          collapsed={tab === 'timer' && panelsHidden.history}
+          {show}
+          {solves}
+          {bestCs}
+          {active}
+          {store}
+          scramble={view.current}
+          focus={focusTimer}
+          advance={() => {
+            void queue.advanceAfterSolve();
+          }}
+        />{/key}
+    </div>
     {#if tab === 'stats'}
       {#await import('./features/stats/Dashboard.svelte')}<p>
           {t('Loading statistics…')}
@@ -1422,32 +1484,45 @@
             {/if}
           </div>
         {/snippet}
-        {#if options.preview}<section class="preview-panel panel">
-            <div class="panel-heading">
-              <h2>{t('Cube preview')}</h2>
-              <div class="preview-controls">
-                {@render previewModes()}
-                <button
-                  type="button"
-                  class="preview-expand"
-                  title={t('Expand preview')}
-                  aria-label={t('Expand preview')}
-                  disabled={active || !view.current}
-                  onclick={() => {
-                    previewOpen = true;
-                    previewDialog?.showModal();
-                  }}
-                >
-                  <Expand size={16} />
-                </button>
+        {#if options.preview}
+          <div class="panel-frame preview-frame">
+            {@render panelHandle(
+              'preview',
+              'timer-cube-preview',
+              t('Cube preview'),
+            )}
+            <section
+              id="timer-cube-preview"
+              class="preview-panel panel"
+              data-panel-slide="right"
+              inert={panelsHidden.preview}
+            >
+              <div class="panel-heading">
+                <h2>{t('Cube preview')}</h2>
+                <div class="preview-controls">
+                  {@render previewModes()}
+                  <button
+                    type="button"
+                    class="preview-expand"
+                    title={t('Expand preview')}
+                    aria-label={t('Expand preview')}
+                    disabled={active || !view.current}
+                    onclick={() => {
+                      previewOpen = true;
+                      previewDialog?.showModal();
+                    }}
+                  >
+                    <Expand size={16} />
+                  </button>
+                </div>
               </div>
-            </div>
-            {#if view.current}{#if !previewOpen}{@render preview(
-                  view.current,
-                )}{/if}{:else}<p class="preview-empty">
-                {t('Waiting for scramble')}
-              </p>{/if}
-          </section>
+              {#if view.current}{#if !previewOpen}{@render preview(
+                    view.current,
+                  )}{/if}{:else}<p class="preview-empty">
+                  {t('Waiting for scramble')}
+                </p>{/if}
+            </section>
+          </div>
           <dialog
             bind:this={previewDialog}
             onclose={() => {
@@ -1480,40 +1555,52 @@
               {#if previewOpen}{@render preview(view.current)}{/if}
             {/if}
           </dialog>{/if}
-        <section class="pb-panel panel">
-          <h2>{t('Session statistics')}</h2>
-          <table {@attach spotlight}>
-            <thead>
-              <tr><th></th><th>{t('Current')}</th><th>{t('Best')}</th></tr>
-            </thead>
-            <tbody>
-              {#each store.stats.series as s (s.n)}
-                <tr
-                  class={{
-                    'pb-fresh': !active && store.pbWins.includes(s.n),
-                  }}
-                >
-                  <th><span class="pb-label">{label(s.n)}</span></th><td>
-                    <button
-                      disabled={active || s.current === undefined}
-                      onclick={() => show(s.at(solves, solves.length - 1)!)}
-                    >
-                      {display(s.current)}
-                    </button>
-                  </td>
-                  <td class={{ 'pb-value': s.n === 1 }}>
-                    <button
-                      disabled={active || !s.best}
-                      onclick={() => s.best && show(s.best)}
-                    >
-                      {display(s.best?.ms)}
-                    </button>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </section>
+        <div class="panel-frame statistics-frame">
+          {@render panelHandle(
+            'statistics',
+            'timer-session-statistics',
+            t('Session statistics'),
+          )}
+          <section
+            id="timer-session-statistics"
+            class="pb-panel panel"
+            data-panel-slide="right"
+            inert={panelsHidden.statistics}
+          >
+            <h2>{t('Session statistics')}</h2>
+            <table {@attach spotlight}>
+              <thead>
+                <tr><th></th><th>{t('Current')}</th><th>{t('Best')}</th></tr>
+              </thead>
+              <tbody>
+                {#each store.stats.series as s (s.n)}
+                  <tr
+                    class={{
+                      'pb-fresh': !active && store.pbWins.includes(s.n),
+                    }}
+                  >
+                    <th><span class="pb-label">{label(s.n)}</span></th><td>
+                      <button
+                        disabled={active || s.current === undefined}
+                        onclick={() => show(s.at(solves, solves.length - 1)!)}
+                      >
+                        {display(s.current)}
+                      </button>
+                    </td>
+                    <td class={{ 'pb-value': s.n === 1 }}>
+                      <button
+                        disabled={active || !s.best}
+                        onclick={() => s.best && show(s.best)}
+                      >
+                        {display(s.best?.ms)}
+                      </button>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </section>
+        </div>
       </aside>{/if}
   </main>
 </div>

@@ -29,6 +29,7 @@
     sort = $state('new');
   let {
     full = false,
+    collapsed = false,
     show,
     active,
     store,
@@ -39,6 +40,7 @@
     bestCs,
   }: {
     full?: boolean;
+    collapsed?: boolean;
     show: (record: Detail) => void;
     active: boolean;
     store: Practice;
@@ -178,7 +180,10 @@
 
 <aside
   bind:this={panelEl}
+  id="solve-history-panel"
   class="history-panel panel"
+  data-panel-slide="left"
+  inert={collapsed}
   aria-labelledby="history-title"
 >
   <div class="panel-heading">

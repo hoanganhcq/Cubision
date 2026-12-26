@@ -359,3 +359,7 @@ Hộp chọn phiên dùng FilterSelect, giữ session UUID/count, disable theo a
 
 ### Smart cube correction limit - 2026-12-26
 Show at most 12 correction moves. Above 12, show only the localized message "Solve cube again to continue" in both the algorithm area and status; hide the long sequence and Wrong turn label. Preserve tracker, solved-state detection and user data. Real BLE verification not run.
+
+## Custom Background
+
+[Feature Background](../../src/features/background/) tách xác thực container/giải mã khỏi UI và thư viện Dexie. Layer cố định chuyển quyền phát giữa ambient và preview, xử lý visibility/reduced motion và chỉ đọc trạng thái timer; không thêm vòng lặp render/timing. Blob URL được thu hồi theo vòng đời media.

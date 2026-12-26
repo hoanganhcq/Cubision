@@ -655,6 +655,95 @@ dialog.panel {
 .app-shell[data-theme='light'] .panel {
   border-top-color: color-mix(in srgb, #000 5%, transparent);
 }
+.app-shell[data-custom-background] {
+  --background-glass: color-mix(in srgb, var(--surface) 52%, transparent);
+}
+.app-shell[data-custom-background][data-theme='light'] {
+  --background-glass: color-mix(in srgb, var(--surface) 61%, transparent);
+}
+.app-shell[data-custom-background] :is(.main-nav, .header-actions) {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  backdrop-filter: blur(8px);
+}
+.app-shell[data-custom-background] .scramble-panel {
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  padding: 12px clamp(18px, 2.4vw, 30px) 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, #fff 12%, transparent);
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent),
+    0 12px 32px rgb(0 0 0 / 0.24);
+}
+.app-shell[data-custom-background][data-theme='light'] .scramble-panel {
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border-color: color-mix(in srgb, #fff 55%, var(--border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 75%, transparent),
+    0 10px 28px rgb(15 23 42 / 0.12);
+}
+.app-shell[data-custom-background] .scramble-panel .algorithm {
+  max-width: 21.5em;
+}
+.app-shell[data-custom-background] .scramble-top {
+  color: var(--foreground);
+  margin-bottom: 6px;
+}
+.app-shell[data-custom-background] .scramble-panel small {
+  margin-top: 6px;
+}
+.app-shell[data-custom-background] .header-actions {
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.app-shell[data-custom-background] .main-nav .nav-item {
+  color: var(--foreground);
+}
+.app-shell[data-custom-background] .main-nav .nav-item.selected {
+  color: var(--accent);
+  background: var(--wash);
+}
+@media (width > 1000px) {
+  .app-shell[data-custom-background] .main-nav {
+    align-self: center;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .app-shell[data-custom-background] .nav-item {
+    height: 40px;
+    padding-inline: 12px;
+    border-radius: 8px;
+  }
+  .app-shell[data-custom-background] .nav-item.selected::after {
+    inset: auto 12px 2px;
+    height: 2px;
+  }
+}
+.app-shell[data-custom-background]
+  :is(.history-panel, .preview-panel, .pb-panel, .dashboard .panel) {
+  background: var(--background-glass);
+  backdrop-filter: blur(4px);
+}
+.app-shell[data-custom-background] .history-panel thead th {
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  backdrop-filter: blur(4px);
+}
+.app-shell[data-custom-background] .preview-panel .preview-stage {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.app-shell[data-custom-background]
+  .toolbar-selectors
+  :is(.session-picker > button, .manage, .smart-cube-trigger):not(:hover) {
+  background: var(--background-glass);
+}
 .panel-heading {
   justify-content: space-between;
 }
@@ -1206,6 +1295,29 @@ sup {
 }
 .timer-stage[data-ring='true'] .timer-digits {
   font-size: calc(var(--ring-size) * 0.39);
+}
+.app-shell[data-custom-background].inspecting .timer-stage {
+  --inspection-surface: color-mix(in srgb, var(--surface) 35%, transparent);
+}
+.app-shell[data-custom-background].inspecting .timer-dial {
+  background: var(--inspection-surface);
+  border-radius: 16px;
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 45%, transparent);
+}
+.app-shell[data-custom-background].inspecting
+  .timer-stage[data-ring='true']
+  .timer-dial {
+  border-radius: 50%;
+}
+.app-shell[data-custom-background].inspecting
+  :is(.timer-state, .timer-guide:not(:empty)) {
+  background: var(--inspection-surface);
+}
+.app-shell[data-custom-background].inspecting .timer-guide:not(:empty) {
+  color: var(--foreground);
+  border-radius: 8px;
+  padding: 2px 8px;
 }
 .inspect-enter-ring,
 .inspect-warning-ring {
@@ -2194,10 +2306,88 @@ sup {
   padding: 0 10px;
   font-size: 12px;
 }
-.no-history .workspace .history-panel,
+.no-history .workspace .history-frame,
 .no-stats .detail-column,
 .stats .history-panel {
   display: none;
+}
+.page .history-frame {
+  display: contents;
+}
+.workspace .panel-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.workspace .history-panel,
+.workspace .preview-frame {
+  flex: 1;
+}
+.workspace .preview-frame {
+  min-height: 218px;
+}
+.panel-toggle {
+  --screen-edge: min(calc(-1 * var(--edge)), calc((2048px - 100vw) / 2));
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  inset-inline-start: -9px;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 68px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface) 48%, transparent);
+  backdrop-filter: blur(4px);
+  color: var(--foreground);
+}
+.history-frame .panel-toggle {
+  inset-inline: auto -9px;
+}
+.panel-toggle[aria-expanded='false'] {
+  inset-inline: auto var(--screen-edge);
+  border-radius: 9px 0 0 9px;
+}
+.history-frame .panel-toggle[aria-expanded='false'] {
+  inset-inline: var(--screen-edge) auto;
+  border-radius: 0 9px 9px 0;
+}
+.panel-toggle:focus-visible {
+  outline-offset: -2px;
+}
+.panel-toggle:not(:disabled):hover {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  color: var(--accent);
+}
+.workspace [data-panel-slide] {
+  transition:
+    translate 200ms ease,
+    opacity 200ms ease,
+    visibility 0s;
+}
+.app-shell .workspace [data-panel-slide][inert] {
+  translate: 14px 0;
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 200ms;
+}
+.app-shell .workspace [data-panel-slide='left'][inert] {
+  translate: -14px 0;
+}
+.app-shell.reduce .workspace [data-panel-slide],
+.app-shell.reduce .workspace [data-panel-slide][inert] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace [data-panel-slide],
+  .app-shell .workspace [data-panel-slide][inert] {
+    transition: none;
+  }
 }
 .no-history .workspace {
   grid-template-columns: 1fr minmax(240px, 20vw);
@@ -2216,7 +2406,7 @@ sup {
 }
 .focused
   :is(
-    .history-panel,
+    .history-frame,
     .detail-column,
     .practice-toolbar,
     .main-nav,
@@ -2251,7 +2441,7 @@ sup {
     .app-header,
     .practice-toolbar,
     .detail-column,
-    .history-panel,
+    .history-frame,
     .scramble-panel,
     .quick-actions,
     .metrics-panel,
@@ -3290,7 +3480,7 @@ kbd {
     height: 560px;
   }
   .no-history .detail-column,
-  .no-stats .history-panel {
+  .no-stats .history-frame {
     grid-column: 1/-1;
   }
   .pb-panel {
@@ -3519,7 +3709,7 @@ kbd {
     flex-direction: column;
     gap: 0;
   }
-  .workspace :is(.history-panel, .preview-panel, .pb-panel) {
+  .workspace .panel-frame {
     display: none;
   }
   .workspace .detail-column {
@@ -3572,6 +3762,10 @@ kbd {
     flex: none;
     min-height: 0;
     padding: 2px 0 4px;
+  }
+  .app-shell[data-custom-background] .scramble-panel {
+    padding: 8px 14px 10px;
+    border-radius: 16px;
   }
   .scramble-panel .algorithm {
     font-size: clamp(15px, calc(var(--moves) * 0.76), 21px);
