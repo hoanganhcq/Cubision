@@ -15,7 +15,7 @@ Kết quả CFOP hiển thị nhận diện ước tính và chi tiết mở r�
 
 Khi xáo sai từ bước đã biết, dòng scramble thay bằng các bước hoàn tác màu đỏ, cập nhật theo move và tự trở lại công thức khi khớp. Đồng bộ xác nhận cùng trạng thái không xóa gợi ý; chuỗi dài vẫn cho phép hoàn tác, không hứa số bước ngắn nhất.
 
-Hộp thoại kết nối GAN có icon Bluetooth, hướng dẫn ba bước và model hỗ trợ thu gọn; khi đang kết nối hướng dẫn hoàn tất ghép nối trong cửa sổ trình duyệt. Thành công giữ hộp thoại để xem tên/pin/đồng bộ, người dùng đóng khi sẵn sàng. Lỗi cho phép thử lại; MAC fallback giữ nguyên.
+Hộp thoại kết nối GAN có icon Bluetooth (kèm hiệu ứng radar khi đang kết nối, tự tắt khi bật giảm chuyển động), **Live Stepper ba bước tương tác** (nhấn từng bước để mở mẹo đánh thức/đóng CubeStation, trình duyệt hỗ trợ và chip sao chép 1 chạm `chrome://bluetooth-internals/#devices`; khi nhấn kết nối tự cập nhật trực tiếp tiến trình từng bước `done` ✓ → `active` spinner + badge tên thiết bị đã chọn → hoàn tất bắt tay BLE/nhập MAC, hoặc đánh dấu đỏ đúng bước gặp lỗi kèm nút `Thử lại` tại chỗ) và model hỗ trợ thu gọn. Thành công giữ hộp thoại để xem tên/pin/đồng bộ, người dùng đóng khi sẵn sàng; MAC fallback giữ Live Stepper phía trên kèm nút sao chép đường dẫn tra cứu MAC.
 
 Khi kết nối GAN, Space/chạm không bắt đầu inspection hay điều khiển timer. Cài đặt “Inspection smart cube” riêng (mặc định tắt) tự bắt đầu inspection sau khi xáo đúng nếu bật; xoay bước đầu để giải. Hướng dẫn khi chưa xáo xong yêu cầu xáo theo công thức. Escape vẫn hủy inspection.
 
@@ -248,3 +248,13 @@ Ba bộ lọc phạt/nguồn/sắp xếp dùng FilterSelect (combobox/listbox DO
 
 ### Session picker & Hexagonal Energy Ripple — 2026-12-26
 Hộp chọn phiên dùng FilterSelect, giữ session UUID/count, disable theo active và callback transaction hiện có; bàn phím/click ngoài giữ semantics combobox. Chỉ thay UI chọn phiên, không đổi schema/logic ghi. Ripple click thay vòng tròn bằng 2 sóng SVG lục giác 24→70/100px, trễ 80ms, xoay 30°, glow Lavender; 6 hạt tỏa từ đỉnh, flash trắng tím và pulse 70% phục hồi spring nhẹ. Tổng 520ms; tọa độ click cố định, Web Animations chỉ transform/opacity, cancel/dọn khi hết hoặc click mới/ẩn/unmount, tắt với reduced-motion/touch/RUNNING. Giữ hình dáng cursor, hover và trail hiện có. Kiểm tra tự động Chromium desktop/mobile; chưa đo frame time, kiểm Firefox/WebKit hoặc thiết bị thật.
+
+
+### Smart cube correction limit - 2026-12-26
+Show at most 12 correction moves. Above 12, show only the localized message "Solve cube again to continue" in both the algorithm area and status; hide the long sequence and Wrong turn label. Preserve tracker, solved-state detection and user data. Real BLE verification not run.
+
+### CFOP metric visual hierarchy - 2026-12-26
+CFOP tooltips emphasize total duration (24px), TPS (17px, phase accent), separated metric rows, and a tinted F2L aggregate heading. Uses existing light/dark tokens and tabular numbers; values, BLE, interactions and schema unchanged. Visual browser/device verification not run.
+
+### Light theme overflow background - 2026-12-26
+The fixed ambient layer paints the active theme background, including overflow below the viewport-sized workspace when CFOP details expand. No BLE, metric or data changes. Tooltip labels use the self-hosted Geist font. Browser visual verification not run.

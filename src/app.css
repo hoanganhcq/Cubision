@@ -109,6 +109,8 @@
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
+  /* Content can extend beyond the viewport-height workspace (expanded CFOP). */
+  background: var(--background);
 }
 .ambient-aurora,
 .ambient-grid,
@@ -4313,13 +4315,54 @@ kbd {
   pointer-events: none;
 }
 .cfop-tooltip > strong {
-  color: var(--phase-color);
+  display: block;
+  padding: 0 0 10px 12px;
+  border-left: 3px solid var(--phase-color);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+  font-family: 'Geist Variable', 'Segoe UI', sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.02em;
 }
 .cfop-tooltip dl {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 5px 12px;
-  margin: 10px 0;
+  gap: 0 12px;
+  margin: 10px 0 0;
+  align-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cfop-tooltip dt,
+.cfop-tooltip dd {
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+.cfop-tooltip dt {
+  color: var(--muted-foreground);
+  font-family: 'Geist Variable', 'Segoe UI', sans-serif;
+}
+.cfop-tooltip dl:first-of-type dd:first-of-type {
+  color: var(--foreground);
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+.cfop-tooltip dl:first-of-type dd:nth-of-type(4) {
+  color: var(--phase-color);
+  font-size: 17px;
+}
+.cfop-tooltip > b {
+  display: block;
+  margin-top: 14px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--phase-color) 12%, var(--surface));
+  color: var(--foreground);
+  font-family: 'Geist Variable', 'Segoe UI', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .cfop-tooltip dd {
   margin: 0;
@@ -4572,7 +4615,13 @@ kbd {
   border-color: color-mix(in srgb, var(--green) 40%, var(--border));
   background: color-mix(in srgb, var(--green) 12%, transparent);
 }
+.smart-status-pill.is-connecting {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 .smart-connect-icon {
+  position: relative;
   display: grid;
   place-items: center;
   width: 40px;
@@ -4581,31 +4630,94 @@ kbd {
   border-radius: 12px;
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transition:
+    color var(--fast),
+    background-color var(--fast);
+}
+.smart-connect-icon.is-online {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 13%, transparent);
+}
+.smart-connect-icon.is-connecting::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 15px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: smart-radar 1.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  pointer-events: none;
+}
+@keyframes smart-radar {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
 }
 .smart-cube-dialog .dialog-title-group {
   flex-wrap: wrap;
   gap: 10px;
 }
 .smart-connect-heading {
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   font-weight: 600;
   color: var(--foreground);
 }
-.smart-connect-steps {
+.smart-stepper {
   display: grid;
-  gap: 14px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.smart-connect-steps li {
+.smart-step {
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
+  transition:
+    border-color var(--fast),
+    background-color var(--fast),
+    box-shadow var(--fast);
+}
+.smart-step:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+}
+.smart-step.is-active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.smart-step.is-done {
+  border-color: color-mix(in srgb, var(--green) 36%, var(--border));
+  background: color-mix(in srgb, var(--green) 6%, transparent);
+}
+.smart-step.is-error {
+  border-color: color-mix(in srgb, var(--red) 48%, var(--border));
+  background: color-mix(in srgb, var(--red) 7%, transparent);
+}
+.smart-step-trigger {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: var(--muted-foreground);
+  gap: 11px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 520;
+  text-align: left;
+  cursor: pointer;
 }
-.smart-connect-steps li > span {
+.smart-step-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.smart-step-badge {
   display: grid;
   place-items: center;
   width: 26px;
@@ -4613,27 +4725,109 @@ kbd {
   flex: none;
   border: 1px solid var(--border);
   border-radius: 50%;
+  background: var(--surface);
   color: var(--accent);
   font: 600 12px var(--mono);
+  transition:
+    color var(--fast),
+    border-color var(--fast),
+    background-color var(--fast);
 }
-.smart-connect-progress {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  font-size: 13px;
-}
-.smart-connect-progress > svg {
-  flex: none;
+.smart-step.is-active .smart-step-badge {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   color: var(--accent);
 }
-.smart-connect-progress p {
-  margin: 5px 0 0;
+.smart-step.is-done .smart-step-badge {
+  border-color: color-mix(in srgb, var(--green) 50%, var(--border));
+  background: color-mix(in srgb, var(--green) 16%, var(--surface));
+  color: var(--green);
+}
+.smart-step.is-error .smart-step-badge {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--border));
+  background: color-mix(in srgb, var(--red) 16%, var(--surface));
+  color: var(--red);
+}
+.smart-step-label {
+  flex: 1;
+  min-width: 0;
+}
+.smart-step.is-done .smart-step-label {
+  color: var(--muted-foreground);
+}
+.smart-step-device {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--green) 40%, var(--border));
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+  color: var(--green);
+  font: 600 11px/1.3 var(--mono);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.smart-step-chevron {
+  flex: none;
+  color: var(--muted-foreground);
+  transition: transform var(--fast);
+}
+.smart-step.is-open .smart-step-chevron {
+  transform: rotate(180deg);
+}
+.smart-step-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 12px 11px 49px;
+  font-size: 12.5px;
   color: var(--muted-foreground);
   line-height: 1.5;
+}
+.smart-step-detail p {
+  margin: 0;
+}
+.smart-step-detail .smart-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.smart-url-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.smart-url-chip code {
+  flex: 1;
+  min-width: 0;
+  font: 500 11.5px/1.4 var(--mono);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.smart-copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  flex: none;
+}
+.smart-copy-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .smart-supported-models {
   font-size: 12px;

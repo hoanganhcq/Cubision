@@ -64,6 +64,8 @@ export class SmartCubeController {
   private liveCubeListeners: ((ev: LiveCubeRenderEvent) => void)[] = [];
 
   status = $state<'disconnected' | 'connecting' | 'connected'>('disconnected');
+  connectStage = $state<'idle' | 'selecting' | 'pairing' | 'mac'>('idle');
+  pendingDeviceName = $state('');
   supported = $state(isWebBluetoothSupported());
   deviceId = $state<string | undefined>(undefined);
   deviceName = $state('');
@@ -196,10 +198,20 @@ export class SmartCubeController {
     }
 
     this.status = 'connecting';
+    this.connectStage = 'selecting';
+    this.pendingDeviceName = '';
     this.armSyncTimeout();
     let disconnectedEarly = false;
 
     const result = await connectGanSmartCube({
+      onStage: (stage, device) => {
+        if (device?.name?.trim()) {
+          this.pendingDeviceName = device.name.trim();
+        }
+        if (this.macPrompt === null) {
+          this.connectStage = stage;
+        }
+      },
       onEvent: (event) => {
         if (event.type === 'DISCONNECT') disconnectedEarly = true;
         this.handleEvent(event);
@@ -210,6 +222,8 @@ export class SmartCubeController {
     if (!result.ok || disconnectedEarly) {
       this.clearSyncTimeout();
       this.status = 'disconnected';
+      this.connectStage = 'idle';
+      this.pendingDeviceName = '';
       if (!result.ok && result.code !== 'CANCELLED') {
         this.errorCode = result.code;
       }
@@ -220,6 +234,8 @@ export class SmartCubeController {
     this.deviceId = result.handle.deviceId;
     this.deviceName = result.handle.deviceName;
     this.deviceMac = result.handle.deviceMac;
+    this.connectStage = 'idle';
+    this.pendingDeviceName = '';
     this.status = 'connected';
     return true;
   }
@@ -276,14 +292,20 @@ export class SmartCubeController {
 
   private promptForMac(device: GanDeviceHint): Promise<string | null> {
     this.clearSyncTimeout();
+    const label = device.name?.trim() || 'GAN Smart Cube';
+    this.pendingDeviceName = label;
+    this.connectStage = 'mac';
     return new Promise<string | null>((resolve) => {
       this.macResolver = (value) => {
-        if (value !== null) this.armSyncTimeout();
+        if (value !== null) {
+          this.connectStage = 'pairing';
+          this.armSyncTimeout();
+        }
         resolve(value);
       };
       this.macPrompt = {
         deviceId: device.id,
-        deviceName: device.name?.trim() || 'GAN Smart Cube',
+        deviceName: label,
         savedMac: device.savedMac,
       };
     });
@@ -496,6 +518,8 @@ export class SmartCubeController {
 
   private resetConnectionState(): void {
     this.status = 'disconnected';
+    this.connectStage = 'idle';
+    this.pendingDeviceName = '';
     this.deviceId = undefined;
     this.deviceName = '';
     this.deviceMac = '';

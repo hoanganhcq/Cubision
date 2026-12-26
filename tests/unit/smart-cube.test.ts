@@ -368,10 +368,13 @@ describe('GAN Web Bluetooth adapter — MAC cache, fallback prompt, and GATT ser
     };
 
     const received: GanAdapterEvent[] = [];
+    const stages: string[] = [];
     const res = await connectGanSmartCube({
       clock: { now: () => nowMs },
       storage,
       connectImpl,
+      onStage: (stage, dev) =>
+        stages.push(dev?.name ? `${stage}:${dev.name}` : stage),
       onEvent: (ev) => received.push(ev),
       requestMacAddress: async (hint) => {
         promptCalls += 1;
@@ -381,6 +384,7 @@ describe('GAN Web Bluetooth adapter — MAC cache, fallback prompt, and GATT ser
     });
 
     expect(res.ok).toBe(true);
+    expect(stages).toEqual(['selecting', 'pairing:GANi4_9F2A']);
     expect(promptCalls).toBe(1);
     // Manual MAC is NOT cached before a valid decrypted packet confirms the key
     expect(getSavedGanMac({ id: 'dev-gan-i4' }, storage)).toBeNull();

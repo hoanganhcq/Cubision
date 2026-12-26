@@ -94,8 +94,12 @@ export type GanMacProvider = (
   isFallbackCall?: boolean,
 ) => Promise<string | null>;
 
+export type GanConnectStage = 'selecting' | 'pairing';
+
 export interface ConnectGanOptions {
   readonly onEvent: (event: GanAdapterEvent) => void;
+  readonly onStage?:
+    ((stage: GanConnectStage, device?: GanDeviceIdentity) => void) | undefined;
   readonly requestMacAddress: (device: GanDeviceHint) => Promise<string | null>;
   readonly clock?: MonotonicClock;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -284,9 +288,14 @@ export async function connectGanSmartCube(
   let cancelledByMacPrompt = false;
   let selectedDevice: GanDeviceIdentity = {};
   let pendingManualMac: string | null = null;
+  let announcedPairing = false;
 
   const macProvider: GanMacProvider = async (device, isFallbackCall) => {
     selectedDevice = { id: device.id, name: device.name };
+    if (!announcedPairing) {
+      announcedPairing = true;
+      options.onStage?.('pairing', selectedDevice);
+    }
     const saved = getSavedGanMac(selectedDevice, storage);
     if (!isFallbackCall) {
       return saved;
@@ -310,7 +319,15 @@ export async function connectGanSmartCube(
   try {
     const connectFn =
       options.connectImpl ?? (await preloadGanBluetooth()).connectGanCube;
+    options.onStage?.('selecting');
     const conn = await connectFn(macProvider);
+    if (!announcedPairing) {
+      announcedPairing = true;
+      options.onStage?.('pairing', {
+        id: selectedDevice.id,
+        name: conn.deviceName || selectedDevice.name,
+      });
+    }
 
     const deviceIdentity: GanDeviceIdentity = {
       id: selectedDevice.id,

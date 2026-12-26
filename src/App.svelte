@@ -72,6 +72,7 @@
     type Point,
   } from './core/statistics';
   import { display } from './features/stats/display';
+  const MAX_CORRECTION_MOVES = 12;
   let tab = $state('timer');
   let history = $state<SolveHistory>();
   let timer = $state<TimerSurface>();
@@ -1109,7 +1110,11 @@
                 class="algorithm scramble-enter"
                 data-testid="scramble"
               >
-                {#if smartCube.connected && snapshot.state !== 'RUNNING' && smartCube.scrambleState.correctionMoves.length > 0}
+                {#if smartCube.connected && snapshot.state !== 'RUNNING' && smartCube.scrambleState.correctionMoves.length > MAX_CORRECTION_MOVES}
+                  <span class="scramble-correction">
+                    {t('Solve cube again to continue')}
+                  </span>
+                {:else if smartCube.connected && snapshot.state !== 'RUNNING' && smartCube.scrambleState.correctionMoves.length > 0}
                   <span
                     class="scramble-correction"
                     aria-label={t('Wrong turn · Undo')}
@@ -1167,6 +1172,10 @@
                   </button>
                 {:else if smartCube.scrambleState.phase === 'SYNCING'}
                   <span class="smart-pill">{t('Syncing cube…')}</span>
+                {:else if smartCube.scrambleState.correctionMoves.length > MAX_CORRECTION_MOVES}
+                  <span class="smart-pill is-warn">
+                    {t('Solve cube again to continue')}
+                  </span>
                 {:else if smartCube.scrambleState.correctionMoves.length > 0}
                   <span class="smart-pill is-warn">
                     {t('Wrong turn · Undo')}:

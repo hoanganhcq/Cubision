@@ -1,4 +1,5 @@
 const vi = {
+  'Solve cube again to continue': 'Hãy giải lại khối để tiếp tục',
   Percentage: 'Tỷ lệ',
   'F2L totals': 'Tổng F2L',
   Total: 'Tổng',
@@ -18,6 +19,17 @@ const vi = {
   'Supported GAN models': 'Các dòng GAN được hỗ trợ',
   'Waiting for pairing…': 'Đang chờ ghép nối…',
   'Retry connection': 'Thử kết nối lại',
+  'BLE wakes on any turn. Close CubeStation on your phone if the cube does not appear.':
+    'Xoay bất kỳ mặt nào để bật BLE. Nếu không thấy khối, hãy đóng hẳn CubeStation trên điện thoại.',
+  'Waiting for you to pick a GAN cube in the browser popup…':
+    'Đang chờ bạn chọn khối GAN trong cửa sổ Bluetooth của trình duyệt…',
+  'Works in Chrome or Edge (desktop/Android), or Bluefy on iPhone/iPad.':
+    'Hoạt động trên Chrome hoặc Edge (máy tính/Android), hoặc Bluefy trên iPhone/iPad.',
+  'Establishing encrypted BLE link and syncing 54 facelets…':
+    'Đang thiết lập kết nối BLE mã hóa và đồng bộ 54 mặt khối…',
+  'If prompted for a MAC address, open this in Chrome to inspect your cube:':
+    'Nếu cần địa chỉ MAC, mở đường dẫn sau trên Chrome để xem MAC của khối:',
+  'Copy URL': 'Sao chép đường dẫn',
   'Smart cube inspection': 'Inspection smart cube',
   'Drag to rotate the cube': 'Kéo để xoay khối',
   'Reset view': 'Đặt lại góc',

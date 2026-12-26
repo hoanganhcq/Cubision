@@ -233,10 +233,38 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
 
   const scramble = (await page.getByTestId('scramble').innerText()).trim();
 
-  // Open Smart Cube dialog & connect via MAC fallback prompt
+  // Open Smart Cube dialog & exercise interactive Live Stepper before/during pairing
   await page.getByTestId('smart-cube-trigger').click();
   const dialog = page.getByRole('dialog');
+  const stepper = dialog.getByTestId('smart-live-stepper');
+  await expect(stepper).toBeVisible();
+  await expect(stepper.locator('[data-step="1"]')).toHaveAttribute(
+    'data-step-state',
+    'pending',
+  );
+  // Expand Step 3 to inspect the bluetooth-internals helper chip
+  await stepper.locator('[data-step="3"] .smart-step-trigger').click();
+  await expect(
+    dialog.locator('code', {
+      hasText: 'chrome://bluetooth-internals/#devices',
+    }),
+  ).toBeVisible();
+
   await dialog.getByRole('button', { name: /Kết nối GAN Cube/ }).click();
+  // Once device is picked and MAC prompt opens, Steps 1 & 2 mark done with picked device badge while Step 3 is active
+  await expect(stepper.locator('[data-step="1"]')).toHaveAttribute(
+    'data-step-state',
+    'done',
+  );
+  await expect(stepper.locator('[data-step="2"]')).toHaveAttribute(
+    'data-step-state',
+    'done',
+  );
+  await expect(stepper.locator('[data-step="2"]')).toContainText('GANi4_Mock');
+  await expect(stepper.locator('[data-step="3"]')).toHaveAttribute(
+    'data-step-state',
+    'active',
+  );
   await dialog.getByPlaceholder('AA:BB:CC:DD:EE:FF').fill(TEST_MAC);
   await dialog.getByRole('button', { name: 'Xác nhận' }).click();
 
