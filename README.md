@@ -80,6 +80,6 @@ Xem kết quả theo từng nhiệm vụ trong [Roadmap](docs/product/ROADMAP.md
 
 Hướng dẫn cấu hình Pages, cache/PWA, cập nhật và rollback: [Cloudflare Pages](docs/deployment/CLOUDFLARE_PAGES.md). CI Ubuntu dùng Node 24/pnpm 10.34.5, frozen lockfile, check/lint/unit/build và E2E production desktop/mobile. Chưa commit/push/deploy; xem [bằng chứng và blockers](docs/product/ROADMAP.md#task-06--production-readiness--cloudflare-pages-2026-12-24) trước triển khai.
 
-
 ## A2HS — 2026-12-26
+
 Cài đặt → Chung hiển thị Thêm vào màn hình chính: dùng native install prompt khi trình duyệt cung cấp; iPhone/iPad hướng dẫn Safari → Chia sẻ → Thêm vào MH chính → Thêm. Đã cài/standalone hiển thị trạng thái thay nút. Không tự mở prompt hoặc reload; không đổi IndexedDB. Production cần HTTPS. Kiểm tra thiết bị Android/iOS thực chưa chạy.
