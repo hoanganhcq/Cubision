@@ -4,7 +4,7 @@ export const MAX_DURATION_MS = 86_400_000;
 
 export type TimerState =
   'IDLE' | 'INSPECTING' | 'HOLDING' | 'READY' | 'RUNNING' | 'STOPPED';
-export type InputSource = 'KEYBOARD' | 'TOUCH' | 'MOUSE';
+export type InputSource = 'KEYBOARD' | 'TOUCH' | 'MOUSE' | 'SMART_CUBE';
 export type InputId = 'space' | `pointer:${number}`;
 export interface MonotonicClock {
   now(): number;
@@ -40,6 +40,7 @@ export type TimerEvent =
     }
   | { type: 'UP' | 'CANCEL'; input: InputId }
   | { type: 'CANCEL_INSPECTION' }
+  | { type: 'SMART_INSPECT' | 'SMART_START' | 'SMART_STOP' }
   | { type: 'TICK' | 'INTERRUPT' | 'RESET' | 'RESOLVE' };
 
 const initialSnapshot = (): TimerSnapshot =>
@@ -104,6 +105,71 @@ export class TimerEngine {
         if (this.snapshot.state === 'STOPPED' && !this.snapshot.clockInvalid)
           this.update({ needsReview: false });
         return this.snapshot;
+      case 'SMART_INSPECT': {
+        if (
+          (this.snapshot.state !== 'IDLE' &&
+            this.snapshot.state !== 'STOPPED') ||
+          this.snapshot.needsReview ||
+          this.owner !== null ||
+          this.pressed.size > 0
+        )
+          return this.snapshot;
+        const nowMs = this.readClock();
+        if (nowMs === null) return this.snapshot;
+        this.attemptId = this.createId();
+        this.inspectionMs = null;
+        this.inspectionStartMs = nowMs;
+        this.source = 'SMART_CUBE';
+        this.update({
+          ...initialSnapshot(),
+          state: 'INSPECTING',
+          inspectingMs: 0,
+        });
+        return this.snapshot;
+      }
+      case 'SMART_START': {
+        if (
+          this.snapshot.needsReview ||
+          this.owner !== null ||
+          (this.snapshot.state !== 'IDLE' &&
+            this.snapshot.state !== 'STOPPED' &&
+            this.snapshot.state !== 'INSPECTING') ||
+          (this.snapshot.state !== 'INSPECTING' && this.pressed.size > 0)
+        )
+          return this.snapshot;
+        const nowMs = this.readClock();
+        if (nowMs === null) return this.snapshot;
+        const wasInspecting = this.snapshot.state === 'INSPECTING';
+        if (this.inspectionStartMs !== null) {
+          this.inspectionMs = Math.floor(nowMs - this.inspectionStartMs);
+          if (
+            this.snapshot.clockInvalid ||
+            this.inspectionMs > MAX_DURATION_MS
+          ) {
+            this.update({ state: 'INSPECTING', clockInvalid: true });
+            return this.snapshot;
+          }
+          this.inspectionStartMs = null;
+        } else {
+          this.attemptId = this.createId();
+          this.inspectionMs = null;
+        }
+        this.source = 'SMART_CUBE';
+        this.startedMs = nowMs;
+        this.update({
+          state: 'RUNNING',
+          inspectingMs: null,
+          durationMs: 0,
+          result: null,
+          interrupted: wasInspecting && this.snapshot.interrupted,
+          clockInvalid: wasInspecting && this.snapshot.clockInvalid,
+        });
+        return this.snapshot;
+      }
+      case 'SMART_STOP': {
+        if (this.snapshot.state !== 'RUNNING') return this.snapshot;
+        return this.stopRunning();
+      }
       case 'INTERRUPT':
         this.pressed.clear();
         if (this.inspectionStartMs !== null) this.update({ interrupted: true });
@@ -166,36 +232,7 @@ export class TimerEngine {
         this.pressed.add(event.input);
         if (this.owner !== null) return this.snapshot;
         if (this.snapshot.state === 'RUNNING') {
-          const nowMs = this.readClock();
-          const valid =
-            nowMs !== null &&
-            !this.snapshot.clockInvalid &&
-            nowMs - this.startedMs <= MAX_DURATION_MS;
-          const durationMs = valid
-            ? nowMs - this.startedMs
-            : this.snapshot.durationMs;
-          const result: TimerResult | null = valid
-            ? Object.freeze({
-                id: this.attemptId,
-                ...(this.inspectionMs === null
-                  ? {}
-                  : {
-                      inspectionMs: this.inspectionMs,
-                      penalty: inspectionPenalty(this.inspectionMs),
-                    }),
-                durationMs,
-                source: this.source,
-                clockSource: 'DISPATCH',
-                interrupted: this.snapshot.interrupted,
-              })
-            : null;
-          this.update({
-            state: 'STOPPED',
-            durationMs,
-            result,
-            clockInvalid: !valid,
-            needsReview: !valid || this.snapshot.interrupted,
-          });
+          return this.stopRunning();
         } else if (
           (this.snapshot.state === 'INSPECTING' ||
             this.snapshot.state === 'IDLE' ||
@@ -271,6 +308,40 @@ export class TimerEngine {
       default:
         return assertNever(event);
     }
+  }
+
+  private stopRunning(): TimerSnapshot {
+    const nowMs = this.readClock();
+    const valid =
+      nowMs !== null &&
+      !this.snapshot.clockInvalid &&
+      nowMs - this.startedMs <= MAX_DURATION_MS;
+    const durationMs = valid
+      ? nowMs - this.startedMs
+      : this.snapshot.durationMs;
+    const result: TimerResult | null = valid
+      ? Object.freeze({
+          id: this.attemptId,
+          ...(this.inspectionMs === null
+            ? {}
+            : {
+                inspectionMs: this.inspectionMs,
+                penalty: inspectionPenalty(this.inspectionMs),
+              }),
+          durationMs,
+          source: this.source,
+          clockSource: 'DISPATCH',
+          interrupted: this.snapshot.interrupted,
+        })
+      : null;
+    this.update({
+      state: 'STOPPED',
+      durationMs,
+      result,
+      clockInvalid: !valid,
+      needsReview: !valid || this.snapshot.interrupted,
+    });
+    return this.snapshot;
   }
 
   private readClock(): number | null {

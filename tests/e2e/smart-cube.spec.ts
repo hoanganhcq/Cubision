@@ -1,0 +1,369 @@
+import { createCipheriv } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import type { TwistyPlayer } from 'cubing/twisty';
+import { appReady } from './backup-helpers';
+
+const TEST_MAC = 'AB:12:34:56:78:90';
+const GAN_KEY = [
+  0x01, 0x02, 0x42, 0x28, 0x31, 0x91, 0x16, 0x07, 0x20, 0x05, 0x18, 0x54, 0x42,
+  0x11, 0x12, 0x53,
+];
+const GAN_IV = [
+  0x11, 0x03, 0x32, 0x28, 0x21, 0x01, 0x76, 0x27, 0x20, 0x95, 0x78, 0x14, 0x32,
+  0x12, 0x02, 0x43,
+];
+
+function createGen4Encryptor(mac: string): (plain20: Uint8Array) => number[] {
+  const salt = mac
+    .split(':')
+    .map((h) => parseInt(h, 16))
+    .reverse();
+  const key = Buffer.from(
+    GAN_KEY.map((b, i) => (i < 6 ? (b + salt[i]!) % 0xff : b)),
+  );
+  const iv = Buffer.from(
+    GAN_IV.map((b, i) => (i < 6 ? (b + salt[i]!) % 0xff : b)),
+  );
+  const encryptBlock = (buf: Buffer, offset: number): void => {
+    const cipher = createCipheriv('aes-128-cbc', key, iv);
+    cipher.setAutoPadding(false);
+    const enc = Buffer.concat([
+      cipher.update(buf.subarray(offset, offset + 16)),
+      cipher.final(),
+    ]);
+    enc.copy(buf, offset);
+  };
+  return (plain20: Uint8Array) => {
+    const out = Buffer.from(plain20);
+    encryptBlock(out, 0);
+    encryptBlock(out, out.length - 16);
+    return [...out];
+  };
+}
+
+function setBits(buf: Uint8Array, startBit: number, len: number, val: number) {
+  for (let i = 0; i < len; i++) {
+    const bit = (val >> (len - 1 - i)) & 1;
+    const pos = startBit + i;
+    const byteIdx = pos >> 3;
+    const bitIdx = 7 - (pos & 7);
+    if (bit) buf[byteIdx]! |= 1 << bitIdx;
+    else buf[byteIdx]! &= ~(1 << bitIdx);
+  }
+}
+
+function buildGen4SolvedFacelets(serial: number): Uint8Array {
+  const msg = new Uint8Array(20);
+  msg[0] = 0xed;
+  msg[1] = 0x0e;
+  const dv = new DataView(msg.buffer);
+  dv.setUint16(2, serial & 0xffff, true);
+  for (let i = 0; i < 7; i++) {
+    setBits(msg, 32 + i * 3, 3, i);
+    setBits(msg, 53 + i * 2, 2, 0);
+  }
+  for (let i = 0; i < 11; i++) {
+    setBits(msg, 69 + i * 4, 4, i);
+    setBits(msg, 113 + i, 1, 0);
+  }
+  return msg;
+}
+
+function buildGen4Battery(level: number): Uint8Array {
+  const msg = new Uint8Array(20);
+  msg[0] = 0xef;
+  msg[1] = 0x01;
+  msg[2] = level;
+  return msg;
+}
+
+function buildGen4Move(
+  moveToken: string,
+  serial: number,
+  cubeTimeMs: number,
+): Uint8Array {
+  const faceChar = moveToken[0]!;
+  const face = 'URFDLB'.indexOf(faceChar);
+  const direction = moveToken.endsWith("'") ? 1 : 0;
+  const faceMask = [2, 32, 8, 1, 16, 4][face]!;
+  const msg = new Uint8Array(20);
+  msg[0] = 0x01;
+  msg[1] = 0x08;
+  const dv = new DataView(msg.buffer);
+  dv.setUint32(2, cubeTimeMs >>> 0, true);
+  dv.setUint16(6, serial & 0xffff, true);
+  msg[8] = ((direction & 0x03) << 6) | (faceMask & 0x3f);
+  return msg;
+}
+
+function encodeSignMag15(v: number): number {
+  const clamped = Math.max(-1, Math.min(1, v));
+  const mag = Math.round(Math.abs(clamped) * 0x7fff);
+  return clamped < 0 ? 0x8000 | mag : mag;
+}
+
+function buildGen4Gyro(q: {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+}): Uint8Array {
+  const msg = new Uint8Array(20);
+  msg[0] = 0xec;
+  msg[1] = 0x0a;
+  const dv = new DataView(msg.buffer);
+  dv.setUint16(2, encodeSignMag15(q.w), false);
+  dv.setUint16(4, encodeSignMag15(q.x), false);
+  dv.setUint16(6, encodeSignMag15(q.y), false);
+  dv.setUint16(8, encodeSignMag15(q.z), false);
+  return msg;
+}
+
+function expandToQuarterTurns(alg: string): string[] {
+  const quarters: string[] = [];
+  for (const token of alg.trim().split(/\s+/)) {
+    if (!token) continue;
+    if (token.endsWith('2')) {
+      const f = token[0]!;
+      quarters.push(f, f);
+    } else {
+      quarters.push(token);
+    }
+  }
+  return quarters;
+}
+
+function invertQuarterTurns(quarters: readonly string[]): string[] {
+  return [...quarters]
+    .reverse()
+    .map((m) => (m.endsWith("'") ? m[0]! : `${m}'`));
+}
+
+test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free solve', async ({
+  page,
+}) => {
+  const encrypt = createGen4Encryptor(TEST_MAC);
+  const initialSolvedPacket = encrypt(buildGen4SolvedFacelets(10));
+  const initialBatteryPacket = encrypt(buildGen4Battery(85));
+
+  await page.addInitScript(
+    ({ solvedBytes, batteryBytes }) => {
+      let handshakeSent = false;
+      class MockCharacteristic extends EventTarget {
+        value: DataView | null = null;
+        constructor(readonly kind: 'cmd' | 'state') {
+          super();
+        }
+        async startNotifications() {
+          return this;
+        }
+        async stopNotifications() {
+          return this;
+        }
+        async writeValue() {
+          if (handshakeSent) return;
+          handshakeSent = true;
+          setTimeout(() => {
+            const emit = (
+              window as unknown as {
+                __emitGanPacket?: (bytes: number[]) => void;
+              }
+            ).__emitGanPacket;
+            emit?.(solvedBytes);
+            emit?.(batteryBytes);
+          }, 15);
+        }
+      }
+
+      const cmdChar = new MockCharacteristic('cmd');
+      const stateChar = new MockCharacteristic('state');
+
+      (
+        window as unknown as { __emitGanPacket: (bytes: number[]) => void }
+      ).__emitGanPacket = (bytes: number[]) => {
+        stateChar.value = new DataView(new Uint8Array(bytes).buffer);
+        stateChar.dispatchEvent(new Event('characteristicvaluechanged'));
+      };
+
+      const service = {
+        uuid: '00000010-0000-fff7-fff6-fff5fff4fff0',
+        async getCharacteristic(uuid: string) {
+          return uuid.startsWith('0000fff5') ? cmdChar : stateChar;
+        },
+      };
+
+      const device = Object.assign(new EventTarget(), {
+        id: 'mock-gan-i4-id',
+        name: 'GANi4_Mock',
+        gatt: {
+          connected: true,
+          async connect() {
+            return {
+              connected: true,
+              async getPrimaryServices() {
+                return [service];
+              },
+            };
+          },
+          disconnect() {
+            this.connected = false;
+            device.dispatchEvent(new Event('gattserverdisconnected'));
+          },
+        },
+      });
+
+      Object.defineProperty(navigator, 'bluetooth', {
+        configurable: true,
+        value: {
+          async requestDevice() {
+            return device;
+          },
+        },
+      });
+    },
+    {
+      solvedBytes: initialSolvedPacket,
+      batteryBytes: initialBatteryPacket,
+    },
+  );
+
+  await page.goto('/');
+  await expect(page.getByTestId('scramble')).toBeVisible();
+  await appReady(page);
+
+  const scramble = (await page.getByTestId('scramble').innerText()).trim();
+
+  // Open Smart Cube dialog & connect via MAC fallback prompt
+  await page.getByTestId('smart-cube-trigger').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /Kết nối GAN Cube/ }).click();
+  await dialog.getByPlaceholder('AA:BB:CC:DD:EE:FF').fill(TEST_MAC);
+  await dialog.getByRole('button', { name: 'Xác nhận' }).click();
+
+  // Connected battery pill (85%) and always-visible center 3D stage appear
+  await expect(page.getByTestId('smart-cube-trigger')).toContainText('85%');
+  // Connection now keeps device information open until explicitly dismissed.
+  await dialog
+    .locator('.dialog-footer')
+    .getByRole('button', { name: 'Đóng', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  const stagePlayer = page
+    .getByTestId('smart-center-stage')
+    .locator('twisty-player');
+  await expect(stagePlayer).toBeVisible();
+
+  // Wait until TwistyPlayer's ThreeJS puzzle object is ready and verify DOM stability marker
+  await expect
+    .poll(() =>
+      stagePlayer.evaluate(async (p: TwistyPlayer) => {
+        (p as TwistyPlayer & { __sameInstance?: boolean }).__sameInstance =
+          true;
+        const obj = await p.experimentalCurrentThreeJSPuzzleObject();
+        return Boolean(obj);
+      }),
+    )
+    .toBe(true);
+
+  const sendPacket = async (plain: Uint8Array) => {
+    const encrypted = encrypt(plain);
+    await page.evaluate((bytes) => {
+      (
+        window as unknown as { __emitGanPacket: (b: number[]) => void }
+      ).__emitGanPacket(bytes);
+    }, encrypted);
+  };
+
+  // 1. Verify GYRO quaternion rotates the 3D Three.js puzzle object, and Reset Gyro restores identity
+  await sendPacket(buildGen4Gyro({ x: 0, y: 0, z: 0, w: 1 }));
+  const s = Math.SQRT1_2;
+  await sendPacket(buildGen4Gyro({ x: 0, y: 0, z: s, w: s }));
+
+  await expect
+    .poll(() =>
+      stagePlayer.evaluate(async (p: TwistyPlayer) => {
+        const obj = await p.experimentalCurrentThreeJSPuzzleObject();
+        const q = obj.quaternion;
+        return Math.hypot(q.x, q.y, q.z);
+      }),
+    )
+    .toBeGreaterThan(0.25);
+
+  // Trigger Reset Gyro via battery dropdown menu
+  await page.getByTestId('smart-cube-trigger').click();
+  await page.getByRole('menuitem', { name: /Đặt lại hướng Gyro/ }).click();
+  await expect
+    .poll(() =>
+      stagePlayer.evaluate(async (p: TwistyPlayer) => {
+        const obj = await p.experimentalCurrentThreeJSPuzzleObject();
+        const q = obj.quaternion;
+        return Math.hypot(q.x, q.y, q.z);
+      }),
+    )
+    .toBeLessThan(0.01);
+
+  // 2. Scramble physical cube move-by-move and verify 3D TwistyPlayer state actually changes without remounting!
+  let serial = 10;
+  let cubeClock = 1000;
+  const scrambleQuarters = expandToQuarterTurns(scramble);
+  for (const qMove of scrambleQuarters) {
+    serial = (serial + 1) & 0xffff;
+    cubeClock += 60;
+    await sendPacket(buildGen4Move(qMove, serial, cubeClock));
+  }
+
+  // Confirm same TwistyPlayer instance (never destroyed on moves) AND non-solved scrambled 3D pattern!
+  expect(
+    await stagePlayer.evaluate(
+      (p) => (p as TwistyPlayer & { __sameInstance?: boolean }).__sameInstance,
+    ),
+  ).toBe(true);
+
+  await expect
+    .poll(() =>
+      stagePlayer.evaluate(async (p: TwistyPlayer) => {
+        const pat = await p.experimentalModel.currentPattern.get();
+        return pat.experimentalIsSolved({
+          ignorePuzzleOrientation: true,
+          ignoreCenterOrientation: true,
+        });
+      }),
+    )
+    .toBe(false);
+
+  // 3. Solve the cube via inverse quarter-turns -> timer auto-starts on 1st move and auto-stops on solved!
+  const solutionQuarters = invertQuarterTurns(scrambleQuarters);
+  await sendPacket(
+    buildGen4Move(solutionQuarters[0]!, ++serial & 0xffff, (cubeClock += 80)),
+  );
+  await expect(page.locator('.timer-stage')).toHaveAttribute(
+    'data-state',
+    'RUNNING',
+  );
+
+  for (const sMove of solutionQuarters.slice(1)) {
+    serial = (serial + 1) & 0xffff;
+    cubeClock += 45;
+    await sendPacket(buildGen4Move(sMove, serial, cubeClock));
+  }
+
+  await expect(page.locator('.timer-stage')).toHaveAttribute(
+    'data-state',
+    'STOPPED',
+  );
+  await expect(page.getByTestId('solve-count')).toHaveText('1');
+  await expect(page.getByTestId('smart-solve-stats')).toContainText('TPS');
+
+  // Verify 3D cube returned to solved pattern!
+  await expect
+    .poll(() =>
+      stagePlayer.evaluate(async (p: TwistyPlayer) => {
+        const pat = await p.experimentalModel.currentPattern.get();
+        return pat.experimentalIsSolved({
+          ignorePuzzleOrientation: true,
+          ignoreCenterOrientation: true,
+        });
+      }),
+    )
+    .toBe(true);
+});

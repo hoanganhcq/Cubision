@@ -207,7 +207,7 @@
       <select aria-label={t('Source')} bind:value={source}>
         <option value="">
           {t('All sources')}
-        </option>{#each ['KEYBOARD', 'TOUCH', 'MOUSE', 'MANUAL', 'CSTIMER'] as v (v)}<option>
+        </option>{#each ['KEYBOARD', 'TOUCH', 'MOUSE', 'SMART_CUBE', 'MANUAL', 'CSTIMER'] as v (v)}<option>
             {v}
           </option>{/each}
       </select>

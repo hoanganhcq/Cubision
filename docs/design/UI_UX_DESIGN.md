@@ -7,6 +7,18 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SRS](../requirements/SRS.md), [SDD](../architecture/SDD.md), [Test Plan](../testing/TEST_PLAN.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+Khi xáo sai từ bước đã biết, dòng scramble thay bằng các bước hoàn tác màu đỏ, cập nhật theo move và tự trở lại công thức khi khớp. Đồng bộ xác nhận cùng trạng thái không xóa gợi ý; chuỗi dài vẫn cho phép hoàn tác, không hứa số bước ngắn nhất.
+
+Hộp thoại kết nối GAN có icon Bluetooth, hướng dẫn ba bước và model hỗ trợ thu gọn; khi đang kết nối hướng dẫn hoàn tất ghép nối trong cửa sổ trình duyệt. Thành công giữ hộp thoại để xem tên/pin/đồng bộ, người dùng đóng khi sẵn sàng. Lỗi cho phép thử lại; MAC fallback giữ nguyên.
+
+Khi kết nối GAN, Space/chạm không bắt đầu inspection hay điều khiển timer. Cài đặt “Inspection smart cube” riêng (mặc định tắt) tự bắt đầu inspection sau khi xáo đúng nếu bật; xoay bước đầu để giải. Hướng dẫn khi chưa xáo xong yêu cầu xáo theo công thức. Escape vẫn hủy inspection.
+
+Kết quả sau lượt giải hiển thị TPS và số bước thành hai ô chỉ số riêng bên dưới thời gian: giá trị nổi bật, nhãn nhỏ, số tabular; chừa khoảng cách trước các nút phạt/chỉnh sửa. Khi đang giải vẫn dùng dòng số bước gọn. Không thay đổi cách tính kết quả.
+
+Khi kết nối smart cube GAN, khu vực trung tâm hiển thị cố định **khối 3D trực tiếp** nằm ngay giữa dòng Scramble và chữ số đồng hồ (luôn hiển thị xuyên suốt lúc xáo, inspection, giải và dừng như bố cục `acubemy`), vừa diễn hoạt từng bước xoay mặt vừa nghiêng/xoay không gian 3D theo cảm biến Gyro của khối (nhấn đúp khối 3D hoặc phím `G` khi nghỉ để đặt lại hướng Gyro). Bên dưới chữ số đồng hồ hiển thị trực tiếp `TPS | số bước`. Trên thanh công cụ, nút `GAN Cube` chuyển thành pill trạng thái `● % pin ▾` mở nhanh menu `Đặt lại khối`, `Đặt lại hướng Gyro`, `Thông tin khối` (xem firmware/MAC, đồng bộ lại, đổi MAC, bật/tắt Gyro) và `Ngắt kết nối`. Khung bên phải trên màn hình lớn hiển thị sơ đồ phẳng 2D sáu mặt (`Live` / `Alg`) để quan sát cả các mặt khuất mà không nhân đôi ngữ cảnh WebGL.
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 Dữ liệu và sao lưu → Nhập dữ liệu: một vùng kéo-thả/chọn JSON, CSV, TXT; tên/kích thước/nguồn sau nhận diện. Danh sách phiên có tên sửa được, event, số lượt, Single tốt nhất, khoảng ngày, chi tiết lỗi; chọn tất cả/bỏ chọn/xác nhận 3×3 hàng loạt. Có thể giữ nhóm phiên nguồn hoặc chọn một phiên đích. Sau commit hiển thị số tạo/hợp nhất/lượt/trùng/xung đột, mở phiên, lịch sử hoặc thống kê. Preview không ghi DB; dữ liệu cũ không phát thông báo PB.

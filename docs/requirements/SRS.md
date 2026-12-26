@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [PRD](../product/PRD.md), [SDD](../architecture/SDD.md), [Data Model](../architecture/DATA_MODEL.md), [Test Cases](../testing/TEST_CASES.md), [RTM](../management/REQUIREMENTS_TRACEABILITY.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+Hỗ trợ kết nối opt-in smart cube GAN (Gen2/Gen3/Gen4 gồm GAN i4) qua Web Bluetooth: hướng dẫn xáo theo scramble hiện tại, gợi ý hoàn tác khi xoay nhầm, tự kích hoạt Inspection 15s (nếu đang bật) khi xáo khớp scramble, tự bắt đầu lượt ở nước xoay đầu tiên và tự dừng khi 54 facelets đạt trạng thái đã giải. Cả hai đầu `start`/`stop` dùng cùng `performance.now()` (`clockSource="DISPATCH"`, `source="SMART_CUBE"`). Ngắt kết nối BLE khi đang `INSPECTING`/`RUNNING` đánh dấu `interrupted=true` và mở bảng xác nhận giữ/bỏ, không tự ghi thời gian hỏng. Bàn phím và cảm ứng vẫn dừng được lượt đang chạy.
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 TASK 05C.1 mở rộng FR-IMPORT-001/002: nhận diện CUBISION_JSON, CSTIMER_JSON, CUBISION_CSV theo nội dung (UNKNOWN báo lỗi), nhận .json/.txt/.csv, UTF-8 BOM, MIME rỗng/octet-stream, CRLF/LF. Preview chọn phiên và xác nhận event chưa rõ, không suy OH/BLD thành 333. CSV thiếu trường từ chối, legacy formula escapes bảo toàn nguyên văn; replace chỉ native full backup. Không bỏ qua dòng lỗi ngầm. csTimer thiếu metadata vẫn chọn được từng phiên; thiếu timestamp có chỉ số lượt và chặn xác nhận phiên lỗi.

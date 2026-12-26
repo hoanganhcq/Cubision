@@ -1,5 +1,41 @@
 # Roadmap — phát triển theo bằng chứng
 
+## TASK 07 — E2E theo giao diện kết nối mới (2026-12-26)
+
+- CI ảnh người dùng: 106 unit tests đạt; E2E 54 đạt / 4 lỗi / 2 skip. Hai nguyên nhân tái hiện local: locator Inspection khớp thêm smart cube; dialog kết nối giữ mở che menu gyro.
+- Settings dùng exact label; smart-cube test đóng dialog bằng nút footer rồi xác nhận đã ẩn trước thao tác menu. Không đổi production, timeout, retries hay skip.
+- Kiểm chứng local dev Chromium desktop/mobile cho hai luồng liên quan; chưa suy kết quả production CI từ dev run.
+
+## TASK 07 — Sửa bước xáo sai (2026-12-26)
+
+- Khi có lịch sử từ prefix scramble đã biết, hiện chuỗi hoàn tác màu đỏ thay dòng công thức; sau mỗi move cập nhật và trở lại công thức khi khớp prefix.
+- Snapshot BLE xác nhận cùng facelets không xóa đường sửa; không bỏ đường sửa sau sáu bước sai. Chuỗi hoàn tác rút gọn các bước cùng mặt liền nhau, không cam kết tối ưu toàn cục.
+- Trạng thái bất kỳ khi mới kết nối hoặc mất lịch sử vẫn yêu cầu giải/reset thật; không giả lập reset để che lệch trạng thái.
+
+## TASK 07 — Hộp thoại kết nối GAN (2026-12-26)
+
+- Hướng dẫn ba bước đánh thức khối / chọn GAN / ghép nối; model hỗ trợ thu gọn. Trạng thái chờ ghép nối có hướng dẫn và spinner riêng, lỗi có nút thử lại.
+- Kết nối thành công giữ hộp thoại để xem thiết bị, pin và trạng thái đồng bộ. Cửa sổ chọn Bluetooth vẫn do trình duyệt quản lý; không thay adapter/protocol.
+
+## TASK 07 — Inspection riêng cho smart cube (2026-12-26)
+
+- `smartInspectionEnabled` độc lập inspection thường, mặc định false; Settings → Inspection và toggle trên timer khi kết nối dùng cài đặt riêng này.
+- Kết nối smart cube chặn Space/pointer điều khiển timer. Xáo đúng tự inspection nếu bật, bước xoay đầu bắt đầu giải; Escape vẫn hủy inspection. Không đổi clock/duration.
+- Backup thiếu trường mới nhận false; IndexedDB giữ v1. Chưa kiểm chứng thiết bị thật cho thay đổi này.
+
+## TASK 07 — Hiển thị kết quả smart cube (2026-12-26)
+
+- Sau lượt giải, TPS và số bước hiển thị thành hai ô chỉ số có nhãn riêng, chữ số tabular và khoảng cách với thanh thao tác. Dành thêm chiều cao cho kết quả để tránh chồng lấn; không đổi công thức TPS, timer, penalty hay dữ liệu lưu.
+- Chưa kiểm chứng bố cục trên thiết bị GAN thật sau thay đổi này.
+
+## TASK 07 — GAN Bluetooth: kiểm chứng ban đầu (2026-12-26)
+
+- Triển khai adapter GAN, theo dõi scramble, auto-start/stop và preview live 2D/3D; giữ IndexedDB v1.
+- Người dùng xác nhận GAN i4 kết nối thành công, độ trễ cảm nhận khá ổn và 2D realtime hoạt động. Sau sửa preview 3D, người dùng phản hồi hiện tại khá ổn; chưa có phép đo độ trễ định lượng hay xác nhận riêng mọi edge case.
+- Sửa effect 2D tự theo dõi SVG đầu ra gây render lặp; effect khởi tạo 3D không còn theo dõi bộ đếm move để tránh tạo lại player mỗi lần xoay.
+- Windows local: `pnpm check`, `pnpm lint`, `pnpm test` PASS (103 tests / 8 files). E2E preview desktop Chromium PASS sau sửa. Production build đã PASS trước bản sửa 3D; chưa chạy lại full E2E sau hai bản sửa. Không coi các lỗi E2E trước sửa là đã được xác nhận hết.
+- Còn kiểm chứng: full E2E, auto-start/stop và disconnect/cancel trên thiết bị thật. TASK 07 chưa đóng hoàn tất.
+
 | Metadata | Giá trị |
 |---|---|
 | Document Version | 0.1 |
@@ -657,3 +693,23 @@ Windows Node20.20.2/pnpm10.34.5: check/lint PASS, unit 92/92 PASS, production bu
 
 Windows Node20.20.2/pnpm10.34.5. check/lint PASS sau format; unit 92/92 PASS; production build và baseline API build PASS (cảnh báo build cũ giữ nguyên). PREVIEW_BUILD=1 CI=true, retries=0, 3 workers. Stress backup + universal-import --repeat-each=5: **30/30 PASS** (mỗi test 5 desktop + 5 mobile). Full run 1: **56 PASS / 2 skip có sẵn / 0 fail**, 3,2 phút. Các kết quả tiếp ghi bên dưới; không suy CI Ubuntu/Node24 từ local.
 - Full run 2: **56 PASS / 2 skip có sẵn / 0 fail**, 2,9 phút. Full run 3: **56 PASS / 2 skip có sẵn / 0 fail**, 3,0 phút. Ba lượt liên tiếp không retry, bao gồm offline và update desktop/mobile. Không giảm workers. Không chạy benchmark opt-in hoặc Firefox/WebKit/thiết bị thật trong task này.
+
+
+## TASK 07 — GAN Smart Cube BLE & 3D Gyro Stage (2026-12-26)
+
+### Phạm vi và thay đổi
+
+- Thêm `gan-web-bluetooth@3.0.2` (MIT; kéo theo `aes-js@3.1.2` MIT và `rxjs@7.8.2` Apache-2.0), tải động qua `import('gan-web-bluetooth')` thành chunk riêng (`72,07 kB`, gzip `25,55 kB`), được Workbox precache cho offline PWA.
+- Thêm pure domain [smart-cube.ts](../../src/core/cube/smart-cube.ts) (54 facelets Kociemba, bước xáo/nửa bước `2`/hoàn tác bước sai, chuyển đổi sang orbit & transformation của `cubing.js`, chuyển trục quaternion Gyro GAN → Three.js, tare `Reset Gyro` và `slerp`) và mở rộng [TimerEngine](../../src/core/timer/timer-engine.ts) với `SMART_INSPECT`, `SMART_START`, `SMART_STOP` (`source="SMART_CUBE"`, `clockSource="DISPATCH"`).
+- Thêm adapter [gan-cube.ts](../../src/adapters/bluetooth/gan-cube.ts) (tuần tự hóa lệnh BLE GATT, sự kiện `FACELETS`/`MOVE`/`GYRO`/`BATTERY`/`HARDWARE`/`DISCONNECT`, chuẩn hóa/lưu cache MAC ở `localStorage`, hộp thoại nhập MAC dự phòng, xử lý mất kết nối giữa lượt qua `INTERRUPT`), controller [smart-cube.svelte.ts](../../src/features/cube/smart-cube.svelte.ts) và hộp thoại [SmartCubePanel.svelte](../../src/features/cube/SmartCubePanel.svelte).
+- Giao diện kết nối theo phong cách `acubemy`: khối 3D trực tiếp luôn hiển thị ngay trung tâm phía trên chữ số đồng hồ ([CubeOrbit.svelte](../../src/features/cube/CubeOrbit.svelte) gắn `Object3D.quaternion` theo luồng Gyro + diễn hoạt từng mặt xoay), chỉ số `TPS | bước` bên dưới đồng hồ, và menu nhanh `● % pin ▾` (`Đặt lại khối`, `Đặt lại hướng Gyro`, `Thông tin khối`, `Ngắt kết nối`).
+- Mở rộng `Solve.source` thêm `SMART_CUBE` trong JSON backup v1, CSV round-trip và bộ lọc Lịch sử mà không đổi cấu trúc bảng/index IndexedDB v1.
+
+### Bằng chứng kiểm tra thực tế
+
+- `pnpm check`: **PASS** (`svelte-check` 0 errors / 0 warnings, `tsc -p tsconfig.node.json` đạt).
+- `pnpm lint`: **PASS** (ESLint + Prettier đạt).
+- `pnpm test`: **PASS** **105/105 tests** trên **8 files** (13 bài kiểm trong [smart-cube.test.ts](../../tests/unit/smart-cube.test.ts)).
+- `pnpm build`: **PASS** (Vite production build + `VitePWA` `injectManifest` precache 62 entries).
+- `PREVIEW_BUILD=1 CI=true pnpm exec playwright test tests/e2e/smart-cube.spec.ts tests/e2e/cube-preview.spec.ts`: **PASS** **4/4** trên Chromium desktop & Pixel 7 mobile (kiểm chứng giải mã BLE Gen4 AES-128-CBC, xoay 3D theo `GYRO` + `Reset Gyro`, xoay từng mặt `MOVE` trực tiếp không remount `TwistyPlayer`, tự start/stop lượt và offline 3D/2D).
+- Chưa kiểm thực tế trên phần cứng GAN i4 vật lý qua Web Bluetooth của trình duyệt người dùng (cần mở HTTPS hoặc `http://127.0.0.1:5173` / `4173` trên Chrome/Edge và ghép đôi trực tiếp).

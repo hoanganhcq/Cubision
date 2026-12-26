@@ -22,6 +22,10 @@
     notice,
     options,
     snapshot,
+    smartConnected = false,
+    smartReady = false,
+    smartTurns = null,
+    smartTps = null,
     onSnapshot,
     onKeep,
     hasMemoryData,
@@ -34,12 +38,29 @@
     notice: string;
     options: Preferences;
     snapshot: TimerSnapshot;
+    smartConnected?: boolean;
+    smartReady?: boolean;
+    smartTurns?: number | null;
+    smartTps?: string | null;
     onSnapshot: (snapshot: TimerSnapshot) => void;
     onKeep: () => void;
     hasMemoryData: () => boolean;
   } = $props();
   let surface: HTMLButtonElement;
   let controller: BrowserTimer | undefined;
+
+  export function smartInspect(atMs?: number): void {
+    controller?.smartInspect(atMs);
+  }
+  export function smartStart(atMs?: number): void {
+    controller?.smartStart(atMs);
+  }
+  export function smartStop(atMs?: number): void {
+    controller?.smartStop(atMs);
+  }
+  export function interrupt(atMs?: number): void {
+    controller?.interrupt(atMs);
+  }
   let confirmDiscard = $state(false);
   let coarse = $state(false);
   let rippleKey = $state(0);
@@ -251,12 +272,22 @@
   });
   const hint = $derived(
     running
-      ? t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
-      : inspection && elapsed == null
-        ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
-        : t(
-            coarse ? 'Touch and hold to start' : 'Hold Space or touch to start',
-          ),
+      ? smartConnected
+        ? t('Solve cube to stop automatically')
+        : t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
+      : smartConnected && elapsed != null
+        ? t('Turn cube to start')
+        : smartConnected && smartReady
+          ? t('Scrambled · Turn cube to start')
+          : smartConnected
+            ? t('Follow scramble on cube')
+            : inspection && elapsed == null
+              ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
+              : t(
+                  coarse
+                    ? 'Touch and hold to start'
+                    : 'Hold Space or touch to start',
+                ),
   );
   const hintParts = $derived(hint.split('Space'));
   onMount(() => {
@@ -277,6 +308,7 @@
       hasMemoryData,
       () => ({
         ready,
+        smartConnected,
         inspection,
         sound,
         volume: options.volume,
@@ -492,7 +524,21 @@
     <span class="timer-guide" id="timer-instruction">
       {#if notice}{#key notice}<span class="pb-toast" role="status">
             {notice}
-          </span>{/key}{:else if options.hints && snapshot.state !== 'READY' && snapshot.state !== 'HOLDING' && !snapshot.needsReview}{#if hintParts.length === 2}{hintParts[0]}<kbd
+          </span>{/key}{:else if smartConnected && snapshot.state === 'STOPPED' && smartTps !== null && smartTurns !== null && !snapshot.needsReview}
+        <span class="smart-solve-stats" data-testid="smart-solve-stats">
+          <span class="smart-result-metric">
+            <strong>{smartTps}</strong><span>TPS</span>
+          </span>
+          <span class="smart-result-metric">
+            <strong>{smartTurns}</strong><span>{t('turns')}</span>
+          </span>
+        </span>
+      {:else if smartConnected && running && smartTurns !== null}
+        <span class="smart-solve-stats is-running">
+          {smartTurns}
+          {t('turns')}
+        </span>
+      {:else if options.hints && snapshot.state !== 'READY' && snapshot.state !== 'HOLDING' && !snapshot.needsReview}{#if hintParts.length === 2}{hintParts[0]}<kbd
             class="keycap"
           >
             Space

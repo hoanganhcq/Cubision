@@ -9,9 +9,9 @@
 
 ## Dự án và giai đoạn
 
-Web timer 3×3 local/offline-first, định hướng camera analysis về sau. Đã triển khai đến **TASK 05C.1**: timer FSM, scramble 333 + preview SVG 2D / khối 3D xoay được, inspection, quản lý phiên, lịch sử/chỉnh phạt/nhập tay/hoàn tác, thống kê + Dashboard ECharts, cài đặt Việt/Anh + Focus Mode, sao lưu/nhập đa định dạng (JSON Cubision v1, CSV, csTimer JSON/TXT), đồng bộ thay đổi giữa các tab và PWA offline.
+Web timer 3×3 local/offline-first, định hướng camera analysis về sau. Đã triển khai đến **TASK 07 (GAN Smart Cube BLE)**: timer FSM, kết nối smart cube GAN (Gen2/Gen3/Gen4 gồm GAN i4) qua Web Bluetooth (`gan-web-bluetooth`), theo dõi bước xáo trực tiếp, tự bắt đầu/dừng lượt và đồng bộ mô hình 2D/3D theo thời gian thực, scramble 333 + preview SVG 2D / khối 3D xoay được, inspection, quản lý phiên, lịch sử/chỉnh phạt/nhập tay/hoàn tác, thống kê + Dashboard ECharts, cài đặt Việt/Anh + Focus Mode, sao lưu/nhập đa định dạng (JSON Cubision v1, CSV, csTimer JSON/TXT), đồng bộ thay đổi giữa các tab và PWA offline.
 
-Chưa triển khai: multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth, recording/splits, cloud, AI và camera. Không tự mở rộng scope, đổi stack hoặc triển khai các mục tương lai khi chưa được giao.
+Chưa triển khai: multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth timer rời, recording/splits, cloud, AI và camera. Không tự mở rộng scope, đổi stack hoặc triển khai các mục tương lai khi chưa được giao.
 
 ## Source of truth và documentation map
 
@@ -25,7 +25,7 @@ Chưa triển khai: multi-puzzle (TASK 05A tạm hoãn), Stackmat/Bluetooth, rec
 
 ## Stack và coding conventions
 
-Svelte 5 + Vite 8 + TypeScript 5.9 strict + pnpm 10; Tailwind CSS 4 + shadcn-svelte Button source local + `@lucide/svelte`; `cubing.js` 0.54.5; Dexie 4 / IndexedDB v1; Zod 4; Papa Parse 5.7; ECharts 6 (tải động ở tab Thống kê); `vite-plugin-pwa` / Workbox; font Geist & Geist Mono tự host (không runtime CDN). Kiểm thử/tooling: Vitest 4, Playwright, ESLint 10, Prettier, `svelte-check`. CI GitHub Actions ở [.github/workflows/ci.yml](.github/workflows/ci.yml); chưa thiết lập deployment/Cloudflare Pages.
+Svelte 5 + Vite 8 + TypeScript 5.9 strict + pnpm 10; Tailwind CSS 4 + shadcn-svelte Button source local + `@lucide/svelte`; `cubing.js` 0.54.5; `gan-web-bluetooth` 3.0.2 (tải động khi kết nối smart cube); Dexie 4 / IndexedDB v1; Zod 4; Papa Parse 5.7; ECharts 6 (tải động ở tab Thống kê); `vite-plugin-pwa` / Workbox; font Geist & Geist Mono tự host (không runtime CDN). Kiểm thử/tooling: Vitest 4, Playwright, ESLint 10, Prettier, `svelte-check`. CI GitHub Actions ở [.github/workflows/ci.yml](.github/workflows/ci.yml); cấu hình Cloudflare Pages ở TASK 06.
 
 - Một app modular (`src/core/`, `src/adapters/`, `src/data/`, `src/features/`, `src/ui/`), không tự dựng monorepo/microservices. Domain pure TS không import DOM/Svelte/DB; adapters sở hữu side effects.
 - TS strict, không implicit/explicit `any` để né kiểm kiểu, không `@ts-ignore` không lý do, không unsafe casts dữ liệu import; `unknown` rồi validate bằng Zod/allowlist, tagged union cho DNF/missing/error. Exhaustive state/result switches.

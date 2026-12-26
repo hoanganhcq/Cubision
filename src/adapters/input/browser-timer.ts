@@ -7,6 +7,10 @@ import {
 } from '../../core/timer/timer-engine';
 
 export interface BrowserTimer {
+  smartInspect(atMs?: number): void;
+  smartStart(atMs?: number): void;
+  smartStop(atMs?: number): void;
+  interrupt(atMs?: number): void;
   cancelInspection(): void;
   resolve(): void;
   discard(): void;
@@ -23,6 +27,7 @@ export function connectBrowserTimer(
   hasMemoryData: () => boolean,
   settings: () => {
     ready: boolean;
+    smartConnected?: boolean;
     inspection: boolean;
     sound: boolean;
     hold: number;
@@ -95,6 +100,11 @@ export function connectBrowserTimer(
       event = { ...event, inspection: config.inspection };
       if (config.inspection && config.sound && previous.state !== 'RUNNING')
         unlock();
+    } else if (event.type === 'SMART_INSPECT' || event.type === 'SMART_START') {
+      const config = settings();
+      if (!config.ready) return;
+      if (event.type === 'SMART_INSPECT' && config.inspection && config.sound)
+        unlock();
     }
     const next = engine.dispatch(event);
     if (next.inspectingMs != null && settings().sound) {
@@ -143,6 +153,7 @@ export function connectBrowserTimer(
       }
       if (event.code !== 'Space' || protectedTarget(event.target)) return;
       event.preventDefault();
+      if (settings().smartConnected) return;
       spaceHeld = true;
       send({ type: 'DOWN', input: 'space', source: 'KEYBOARD' }, atMs);
     },
@@ -167,6 +178,7 @@ export function connectBrowserTimer(
       const atMs = performance.now();
       if (!event.isPrimary || event.button !== 0 || capturedPointer !== null)
         return;
+      if (settings().smartConnected) return;
       event.preventDefault();
       surface.focus({ preventScroll: true });
       capturedPointer = event.pointerId;
@@ -212,8 +224,7 @@ export function connectBrowserTimer(
   );
 
   // No click listener: synthetic/ghost clicks cannot create a second action.
-  function interrupt(): void {
-    const atMs = performance.now();
+  function interrupt(atMs = performance.now()): void {
     spaceHeld = false;
     const pointerId = capturedPointer;
     capturedPointer = null;
@@ -221,7 +232,7 @@ export function connectBrowserTimer(
     if (pointerId !== null && surface.hasPointerCapture(pointerId))
       surface.releasePointerCapture(pointerId);
   }
-  window.addEventListener('blur', interrupt, options);
+  window.addEventListener('blur', () => interrupt(), options);
   document.addEventListener(
     'visibilitychange',
     () => {
@@ -258,6 +269,12 @@ export function connectBrowserTimer(
 
   publish(engine.getSnapshot());
   return {
+    smartInspect: (atMs = performance.now()) =>
+      send({ type: 'SMART_INSPECT' }, atMs),
+    smartStart: (atMs = performance.now()) =>
+      send({ type: 'SMART_START' }, atMs),
+    smartStop: (atMs = performance.now()) => send({ type: 'SMART_STOP' }, atMs),
+    interrupt: (atMs = performance.now()) => interrupt(atMs),
     cancelInspection: () =>
       send({ type: 'CANCEL_INSPECTION' }, performance.now()),
     resolve: () => send({ type: 'RESOLVE' }, performance.now()),

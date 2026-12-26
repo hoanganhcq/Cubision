@@ -7,6 +7,10 @@
 | Last Updated | 2026-12-23 |
 | Related Documents | [SRS](../requirements/SRS.md), [Data Model](DATA_MODEL.md), [UI/UX](../design/UI_UX_DESIGN.md), [ADRs](adr/0001-frontend-framework.md), [Roadmap](../product/ROADMAP.md) |
 
+## TASK 07 — GAN Smart Cube BLE (2026-12-26)
+
+[Core smart-cube](../../src/core/cube/smart-cube.ts) thuần TypeScript mô hình hóa 54 facelets Kociemba, đối chiếu từng bước scramble (gồm nửa bước `2` và gợi ý hoàn tác bước sai), ánh xạ sang orbit/transformation của `cubing.js` và xử lý toán học quaternion Gyro (`+X Red, +Y Blue, +Z White` → `+X Red, +Y White, +Z Green`, tare `Reset Gyro`, `slerp`) mà không phụ thuộc DOM/BLE. [Adapter GAN](../../src/adapters/bluetooth/gan-cube.ts) cô lập Web Bluetooth + `gan-web-bluetooth` 3.0.2 (Gen2/Gen3/Gen4, tải động), tuần tự hóa hàng đợi lệnh BLE GATT, phát trực tiếp sự kiện `FACELETS`/`MOVE`/`GYRO`/`BATTERY`/`HARDWARE`/`DISCONNECT` với `performance.now()` ngay đầu callback (`DISPATCH` cùng origin) và lưu cache MAC cục bộ kèm hộp thoại nhập tay dự phòng. Khối 3D trung tâm nhận luồng Gyro qua subscription ngoài chu kỳ reconcile DOM của Svelte và nội suy `requestAnimationFrame` lên `Object3D.quaternion`. [TimerEngine](../../src/core/timer/timer-engine.ts) nhận semantic events `SMART_INSPECT`, `SMART_START`, `SMART_STOP`; mất kết nối giữa lượt phát `INTERRUPT` yêu cầu người dùng xác nhận giữ hoặc bỏ.
+
 ## TASK 05C.1 — Universal Import (2026-12-23)
 
 [Nhận diện](../../src/data/backup/detect.ts) đọc UTF-8/BOM và nội dung, không chặn theo extension/MIME. Cùng job worker cho picker/drop; JSON hỏng không thử lại thành CSV. Adapter CSV dùng Papa Parse 5.7.2 (MIT), chỉ dấu phẩy/chấm phẩy. [Selection](../../src/data/backup/selection.ts) lọc/đổi tên và worker map phiên đích trước preview; cùng transaction và guard TASK 05C. CSV so sánh trùng trên các trường nguồn có trong CSV, không dùng metadata được suy ra để ghi đè local.

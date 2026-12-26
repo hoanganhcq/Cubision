@@ -124,7 +124,7 @@ test('shortcut guards, inspection preferences and quick edit, undo', async ({
   await dialog.getByRole('button', { name: 'Timer' }).click();
   await dialog.getByLabel('Thời gian giữ').selectOption({ label: '0 ms' });
   await dialog.getByRole('button', { name: 'Inspection' }).click();
-  await dialog.getByLabel('Inspection').check();
+  await dialog.getByLabel('Inspection', { exact: true }).check();
   await dialog.getByLabel('Âm báo').check();
   await dialog.getByLabel('Đếm ngược').uncheck();
   await dialog.getByLabel('Cảnh báo màu').uncheck();
