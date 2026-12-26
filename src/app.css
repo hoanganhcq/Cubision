@@ -4179,6 +4179,8 @@ kbd {
   justify-content: center;
   position: relative;
   z-index: 2;
+  overflow: hidden;
+  isolation: isolate;
 }
 .smart-center-stage .orbit-wrap.is-stage {
   width: min(100%, 340px);
@@ -4195,8 +4197,14 @@ kbd {
   filter: drop-shadow(0 12px 24px rgb(15 23 42 / 0.14));
 }
 .smart-connected .scramble-panel {
+  flex-shrink: 0;
   min-height: 0;
   padding-bottom: 2px;
+}
+.smart-connected .center-column {
+  /* Results add height after a solve: grow the column instead of compressing
+     the scramble underneath the fixed-height WebGL stage. */
+  flex-shrink: 0;
 }
 .smart-connected .timer-stage {
   min-height: 150px;

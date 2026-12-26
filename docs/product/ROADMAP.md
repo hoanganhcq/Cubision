@@ -1,5 +1,10 @@
 # Roadmap — phát triển theo bằng chứng
 
+## TASK 07 — Scramble không bị khối che sau lượt giải (2026-12-26)
+
+- Scramble trong chế độ smart cube không bị flex-shrink khi kết quả xuất hiện. Stage 3D giới hạn nội dung vẽ trong vùng riêng, tránh canvas tràn lên hướng dẫn; giữ nguyên dữ liệu và timer.
+- Chưa kiểm chứng lại trên deployment/thiết bị thật.
+
 ## TASK 07 — E2E theo giao diện kết nối mới (2026-12-26)
 
 - CI ảnh người dùng: 106 unit tests đạt; E2E 54 đạt / 4 lỗi / 2 skip. Hai nguyên nhân tái hiện local: locator Inspection khớp thêm smart cube; dialog kết nối giữ mở che menu gyro.

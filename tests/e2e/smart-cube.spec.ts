@@ -353,6 +353,16 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
   );
   await expect(page.getByTestId('solve-count')).toHaveText('1');
   await expect(page.getByTestId('smart-solve-stats')).toContainText('TPS');
+  // Result metrics must not shrink the scramble beneath the 3D stage.
+  await expect(async () => {
+    const scrambleBox = await page.locator('.scramble-panel').boundingBox();
+    const cubeBox = await page.getByTestId('smart-center-stage').boundingBox();
+    expect(scrambleBox).not.toBeNull();
+    expect(cubeBox).not.toBeNull();
+    expect(cubeBox!.y).toBeGreaterThanOrEqual(
+      scrambleBox!.y + scrambleBox!.height - 1,
+    );
+  }).toPass();
 
   // Verify 3D cube returned to solved pattern!
   await expect
