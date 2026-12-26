@@ -97,7 +97,10 @@
 >
   <div class="dialog-header">
     <div class="dialog-title-group">
-      <h2>{t('Smart cube')}</h2>
+      <span class="smart-connect-icon" aria-hidden="true">
+        <Bluetooth size={22} />
+      </span>
+      <h2>{cube.connected ? t('Smart cube') : t('Connect GAN Cube')}</h2>
       <span
         class={[
           'count-badge',
@@ -290,10 +293,36 @@
           </button>
         </div>
       {:else}
-        <p class="detail-note">
-          GAN Gen2 / Gen3 / Gen4 (GAN i4, i Carry, GAN12 ui, GAN14 ui, 356 i3…)
-          · Web Bluetooth BLE
-        </p>
+        <div class="smart-connect-intro">
+          <p class="smart-connect-heading">{t('Your cube, live on screen')}</p>
+          <ol class="smart-connect-steps">
+            <li><span>1</span>{t('Turn a face to wake your cube')}</li>
+            <li>
+              <span>2</span>{t('Choose your GAN in the Bluetooth window')}
+            </li>
+            <li><span>3</span>{t('Select Pair to connect')}</li>
+          </ol>
+        </div>
+        {#if cube.status === 'connecting'}
+          <div class="smart-connect-progress" role="status">
+            <LoaderCircle size={20} class="spin" aria-hidden="true" />
+            <div>
+              <strong>{t('Complete Bluetooth pairing')}</strong>
+              <p>
+                {t(
+                  'Choose your cube in the browser window, then wait for sync.',
+                )}
+              </p>
+            </div>
+          </div>
+        {/if}
+        <details class="smart-supported-models">
+          <summary>{t('Supported GAN models')}</summary>
+          <p class="detail-note">
+            GAN Gen2 / Gen3 / Gen4 (GAN i4, i Carry, GAN12 ui, GAN14 ui, 356
+            i3…) · Web Bluetooth BLE
+          </p>
+        </details>
         <div class="dialog-footer">
           <button type="button" onclick={() => dialog.close()}>
             {t('Close')}
@@ -303,14 +332,15 @@
             class="primary smart-connect-btn"
             disabled={cube.status === 'connecting' || active}
             onclick={async () => {
-              const ok = await cube.connect();
-              if (ok && !cube.macPrompt) dialog.close();
+              await cube.connect();
             }}
           >
             {#if cube.status === 'connecting'}
-              <LoaderCircle size={15} class="spin" />{t('Connecting…')}
+              {t('Waiting for pairing…')}
             {:else}
-              <Bluetooth size={15} />{t('Connect GAN Cube')}
+              <Bluetooth size={15} />{errorMessage
+                ? t('Retry connection')
+                : t('Connect GAN Cube')}
             {/if}
           </button>
         </div>

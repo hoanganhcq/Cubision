@@ -257,3 +257,6 @@ Xem [Vision Research](../research/VISION_RESEARCH.md) về provenance, uncertain
 Giới hạn đề xuất là 128 MiB và 100000 solves cho một backup/import; chưa được benchmark bộ nhớ trên mobile. Export áp dụng cùng guard trước download: nếu snapshot vượt giới hạn phải báo rõ chưa tạo được backup có thể phục hồi bằng bản MVP, không xuất file rồi tuyên bố có thể import. Không xóa/bớt solve âm thầm để vừa file. Cần chốt khả năng backup lịch sử vượt giới hạn tại OQ-017 trước nghiệm thu M13; chưa thiết kế chunked backup trong MVP. Dataset 100k với scramble chuẩn cần đo actual file size và peak memory, không mặc định luôn vừa giới hạn.
 
 Round-trip đối chiếu các entity có ID thuộc payload backup, thứ tự và metric theo các session được phục hồi. App mới có thể đã tạo default session local; merge giữ session đó, không tự xóa để làm tổng số row bằng backup. Metadata counts phải bằng arrays trong file, không nhất thiết bằng toàn DB đích sau merge. Settings import vẫn opt-in.
+# Bổ sung TASK 07 — Inspection smart cube
+
+Preferences thêm boolean `smartInspectionEnabled`, mặc định false, độc lập `inspectionEnabled`. Backup v1 thiếu trường này được chuẩn hóa false; không đổi IndexedDB version.

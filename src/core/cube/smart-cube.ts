@@ -454,8 +454,6 @@ export interface SmartMoveOutcome {
   readonly isSolved: boolean;
 }
 
-const MAX_CORRECTION_MOVES = 6;
-
 /** Pure tracker matching physical smart-cube facelets/moves against a target 3x3 scramble. */
 export class SmartScrambleTracker {
   private scramble = '';
@@ -490,6 +488,8 @@ export class SmartScrambleTracker {
 
   syncFacelets(facelets: string): SmartScrambleSnapshot {
     if (!isValidFacelets(facelets)) return this.snapshot;
+    // A confirming BLE snapshot must not erase the known recovery path.
+    if (facelets === this.currentFacelets) return this.snapshot;
     this.currentFacelets = facelets;
     this.reconcileFromFacelets();
     return this.snapshot;
@@ -524,16 +524,10 @@ export class SmartScrambleTracker {
       this.snapshot = this.buildSnapshot(matched.step, matched.halfTurn, []);
     } else if (this.anchorStep >= 0) {
       this.offTrackTurns = appendSimplifiedTurn(this.offTrackTurns, turn);
-      if (this.offTrackTurns.length > MAX_CORRECTION_MOVES) {
-        this.anchorStep = -1;
-        this.offTrackTurns = [];
-        this.snapshot = this.buildSnapshot(0, false, []);
-      } else {
-        const corrections = [...this.offTrackTurns]
-          .reverse()
-          .map((t) => invertTurn(t).notation);
-        this.snapshot = this.buildSnapshot(this.anchorStep, false, corrections);
-      }
+      const corrections = [...this.offTrackTurns]
+        .reverse()
+        .map((t) => invertTurn(t).notation);
+      this.snapshot = this.buildSnapshot(this.anchorStep, false, corrections);
     } else {
       this.snapshot = this.buildSnapshot(0, false, []);
     }

@@ -80,6 +80,7 @@ const settings = z.strictObject({
   reduced: flag,
   keepAwake: flag.default(false),
   inspectionEnabled: flag,
+  smartInspectionEnabled: flag.default(false),
   inspectionSoundEnabled: flag,
   volume: z.int().min(0).max(100),
   visual: flag,

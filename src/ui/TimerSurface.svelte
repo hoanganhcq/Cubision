@@ -279,13 +279,15 @@
         ? t('Turn cube to start')
         : smartConnected && smartReady
           ? t('Scrambled · Turn cube to start')
-          : inspection && elapsed == null
-            ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
-            : t(
-                coarse
-                  ? 'Touch and hold to start'
-                  : 'Hold Space or touch to start',
-              ),
+          : smartConnected
+            ? t('Follow scramble on cube')
+            : inspection && elapsed == null
+              ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
+              : t(
+                  coarse
+                    ? 'Touch and hold to start'
+                    : 'Hold Space or touch to start',
+                ),
   );
   const hintParts = $derived(hint.split('Space'));
   onMount(() => {
@@ -306,6 +308,7 @@
       hasMemoryData,
       () => ({
         ready,
+        smartConnected,
         inspection,
         sound,
         volume: options.volume,
@@ -523,9 +526,12 @@
             {notice}
           </span>{/key}{:else if smartConnected && snapshot.state === 'STOPPED' && smartTps !== null && smartTurns !== null && !snapshot.needsReview}
         <span class="smart-solve-stats" data-testid="smart-solve-stats">
-          <span>{smartTps} TPS</span>
-          <span class="smart-stats-sep" aria-hidden="true">|</span>
-          <span>{smartTurns} {t('turns')}</span>
+          <span class="smart-result-metric">
+            <strong>{smartTps}</strong><span>TPS</span>
+          </span>
+          <span class="smart-result-metric">
+            <strong>{smartTurns}</strong><span>{t('turns')}</span>
+          </span>
         </span>
       {:else if smartConnected && running && smartTurns !== null}
         <span class="smart-solve-stats is-running">

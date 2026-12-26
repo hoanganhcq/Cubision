@@ -1,5 +1,27 @@
 # Roadmap — phát triển theo bằng chứng
 
+## TASK 07 — Sửa bước xáo sai (2026-12-26)
+
+- Khi có lịch sử từ prefix scramble đã biết, hiện chuỗi hoàn tác màu đỏ thay dòng công thức; sau mỗi move cập nhật và trở lại công thức khi khớp prefix.
+- Snapshot BLE xác nhận cùng facelets không xóa đường sửa; không bỏ đường sửa sau sáu bước sai. Chuỗi hoàn tác rút gọn các bước cùng mặt liền nhau, không cam kết tối ưu toàn cục.
+- Trạng thái bất kỳ khi mới kết nối hoặc mất lịch sử vẫn yêu cầu giải/reset thật; không giả lập reset để che lệch trạng thái.
+
+## TASK 07 — Hộp thoại kết nối GAN (2026-12-26)
+
+- Hướng dẫn ba bước đánh thức khối / chọn GAN / ghép nối; model hỗ trợ thu gọn. Trạng thái chờ ghép nối có hướng dẫn và spinner riêng, lỗi có nút thử lại.
+- Kết nối thành công giữ hộp thoại để xem thiết bị, pin và trạng thái đồng bộ. Cửa sổ chọn Bluetooth vẫn do trình duyệt quản lý; không thay adapter/protocol.
+
+## TASK 07 — Inspection riêng cho smart cube (2026-12-26)
+
+- `smartInspectionEnabled` độc lập inspection thường, mặc định false; Settings → Inspection và toggle trên timer khi kết nối dùng cài đặt riêng này.
+- Kết nối smart cube chặn Space/pointer điều khiển timer. Xáo đúng tự inspection nếu bật, bước xoay đầu bắt đầu giải; Escape vẫn hủy inspection. Không đổi clock/duration.
+- Backup thiếu trường mới nhận false; IndexedDB giữ v1. Chưa kiểm chứng thiết bị thật cho thay đổi này.
+
+## TASK 07 — Hiển thị kết quả smart cube (2026-12-26)
+
+- Sau lượt giải, TPS và số bước hiển thị thành hai ô chỉ số có nhãn riêng, chữ số tabular và khoảng cách với thanh thao tác. Dành thêm chiều cao cho kết quả để tránh chồng lấn; không đổi công thức TPS, timer, penalty hay dữ liệu lưu.
+- Chưa kiểm chứng bố cục trên thiết bị GAN thật sau thay đổi này.
+
 ## TASK 07 — GAN Bluetooth: kiểm chứng ban đầu (2026-12-26)
 
 - Triển khai adapter GAN, theo dõi scramble, auto-start/stop và preview live 2D/3D; giữ IndexedDB v1.

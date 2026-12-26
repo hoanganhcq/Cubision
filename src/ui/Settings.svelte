@@ -249,6 +249,10 @@
               )}
             {:else if section === 'Inspection'}
               {@render toggle(
+                'smartInspectionEnabled',
+                'Smart cube inspection',
+              )}
+              {@render toggle(
                 'inspectionEnabled',
                 'Inspection',
               )}{@render toggle('inspectionSoundEnabled', 'Sound at 8 / 12s')}

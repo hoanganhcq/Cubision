@@ -1,4 +1,15 @@
 const vi = {
+  'Your cube, live on screen': 'Đưa khối của bạn lên màn hình',
+  'Turn a face to wake your cube': 'Xoay một mặt để đánh thức khối',
+  'Choose your GAN in the Bluetooth window': 'Chọn GAN trong cửa sổ Bluetooth',
+  'Select Pair to connect': 'Nhấn Ghép nối để kết nối',
+  'Complete Bluetooth pairing': 'Hoàn tất ghép nối Bluetooth',
+  'Choose your cube in the browser window, then wait for sync.':
+    'Chọn khối trong cửa sổ trình duyệt, sau đó chờ đồng bộ.',
+  'Supported GAN models': 'Các dòng GAN được hỗ trợ',
+  'Waiting for pairing…': 'Đang chờ ghép nối…',
+  'Retry connection': 'Thử kết nối lại',
+  'Smart cube inspection': 'Inspection smart cube',
   'Drag to rotate the cube': 'Kéo để xoay khối',
   'Reset view': 'Đặt lại góc',
   'U white · F green': 'U trắng · F xanh lá',

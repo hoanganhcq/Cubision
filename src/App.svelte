@@ -205,7 +205,6 @@
     canBack: false,
   });
   let feedback = $state('');
-  const inspection = $derived(store.prefs?.inspectionEnabled ?? false);
   const sound = $derived(store.prefs?.inspectionSoundEnabled ?? false);
   const timerReady = $derived(
     !offline.applying &&
@@ -215,10 +214,11 @@
       !store.error,
   );
   let armed = '';
-  const smartCube = new SmartCubeController({
+  const smartCube: SmartCubeController = new SmartCubeController({
     getTimerSnapshot: () => snapshot,
     isTimerReady: () => timerReady,
-    isInspectionEnabled: () => inspection,
+    isInspectionEnabled: (): boolean =>
+      store.prefs?.smartInspectionEnabled ?? false,
     onSmartInspect: (atMs) => timer?.smartInspect(atMs),
     onSmartStart: (atMs) => timer?.smartStart(atMs),
     onSmartStop: (atMs) => timer?.smartStop(atMs),
@@ -228,6 +228,11 @@
     smartCube.connected &&
       smartCube.liveFacelets !== null &&
       previewSource === 'live',
+  );
+  const inspection: boolean = $derived(
+    smartCube.connected
+      ? (store.prefs?.smartInspectionEnabled ?? false)
+      : (store.prefs?.inspectionEnabled ?? false),
   );
   const queue = new ScrambleQueue((next) => {
     view = next;
@@ -896,12 +901,16 @@
           checked={inspection}
           onchange={(e) => {
             void store.preferences({
-              inspectionEnabled: e.currentTarget.checked,
+              ...(smartCube.connected
+                ? { smartInspectionEnabled: e.currentTarget.checked }
+                : { inspectionEnabled: e.currentTarget.checked }),
             });
             focusTimer();
           }}
         />
-        <span class="inspect-label-full">Inspection 15s</span>
+        <span class="inspect-label-full">
+          {smartCube.connected ? t('Smart cube inspection') : 'Inspection 15s'}
+        </span>
         <span class="inspect-label-short" aria-hidden="true">15s</span>
       </label>
       <label
@@ -1119,7 +1128,14 @@
                 class="algorithm scramble-enter"
                 data-testid="scramble"
               >
-                {#if smartCube.connected && smartCube.liveFacelets !== null && snapshot.state !== 'RUNNING' && smartCube.scrambleState.moves.length > 0}{#each smartCube.scrambleState.moves as move, idx (idx)}{idx >
+                {#if smartCube.connected && snapshot.state !== 'RUNNING' && smartCube.scrambleState.correctionMoves.length > 0}
+                  <span
+                    class="scramble-correction"
+                    aria-label={t('Wrong turn · Undo')}
+                  >
+                    {smartCube.scrambleState.correctionMoves.join(' ')}
+                  </span>
+                {:else if smartCube.connected && smartCube.liveFacelets !== null && snapshot.state !== 'RUNNING' && smartCube.scrambleState.moves.length > 0}{#each smartCube.scrambleState.moves as move, idx (idx)}{idx >
                     0
                       ? ' '
                       : ''}<span

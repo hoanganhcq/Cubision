@@ -123,6 +123,22 @@ describe('Smart cube 54-facelet domain & cubing.js KPuzzle oracle', () => {
 });
 
 describe('SmartScrambleTracker — guided scramble, half-turns, and mistake recovery', () => {
+  it('preserves recovery across confirming snapshots and more than six mistakes', () => {
+    const tracker = new SmartScrambleTracker();
+    tracker.setScramble('R U F');
+    tracker.syncFacelets(SOLVED_FACELETS);
+    tracker.applyMove('R');
+    for (const move of ['L', 'D', 'B', 'L', 'D', 'B', 'L'])
+      tracker.applyMove(move);
+    const wrong = tracker.getSnapshot();
+    expect(wrong.correctionMoves.length).toBeGreaterThan(6);
+    expect(tracker.syncFacelets(wrong.currentFacelets!)).toEqual(wrong);
+    for (const move of wrong.correctionMoves) tracker.applyMove(move);
+    expect(tracker.getSnapshot().completedMoves).toBe(1);
+    expect(tracker.getSnapshot().correctionMoves).toEqual([]);
+    tracker.applyMove('U');
+    expect(tracker.applyMove('F').justMatchedScramble).toBe(true);
+  });
   it('tracks single moves, half-turns of X2 moves, and wrong-turn undo suggestions', () => {
     const tracker = new SmartScrambleTracker();
     tracker.setScramble("R U2 F'");

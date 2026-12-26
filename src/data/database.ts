@@ -20,6 +20,7 @@ export interface Preferences {
   reduced: boolean;
   keepAwake: boolean;
   inspectionEnabled: boolean;
+  smartInspectionEnabled: boolean;
   inspectionSoundEnabled: boolean;
   volume: number;
   visual: boolean;
@@ -49,6 +50,7 @@ export const initial: Preferences = {
   reduced: false,
   keepAwake: false,
   inspectionEnabled: false,
+  smartInspectionEnabled: false,
   inspectionSoundEnabled: false,
   volume: 70,
   visual: true,

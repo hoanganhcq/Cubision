@@ -27,6 +27,7 @@ export function connectBrowserTimer(
   hasMemoryData: () => boolean,
   settings: () => {
     ready: boolean;
+    smartConnected?: boolean;
     inspection: boolean;
     sound: boolean;
     hold: number;
@@ -152,6 +153,7 @@ export function connectBrowserTimer(
       }
       if (event.code !== 'Space' || protectedTarget(event.target)) return;
       event.preventDefault();
+      if (settings().smartConnected) return;
       spaceHeld = true;
       send({ type: 'DOWN', input: 'space', source: 'KEYBOARD' }, atMs);
     },
@@ -176,6 +178,7 @@ export function connectBrowserTimer(
       const atMs = performance.now();
       if (!event.isPrimary || event.button !== 0 || capturedPointer !== null)
         return;
+      if (settings().smartConnected) return;
       event.preventDefault();
       surface.focus({ preventScroll: true });
       capturedPointer = event.pointerId;
