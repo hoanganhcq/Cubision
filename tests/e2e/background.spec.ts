@@ -145,7 +145,17 @@ test('plays one muted video and falls back to a still for reduced motion', async
   );
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(ambient).toHaveJSProperty('paused', false);
-  await page.getByTestId('timer-surface').focus();
+  await page.getByLabel('Inspection 15s').check();
+  const surface = page.getByTestId('timer-surface');
+  await expect(surface).toHaveAttribute('aria-disabled', 'false');
+  await expect(surface).toHaveAttribute('aria-label', /inspection/i);
+  await surface.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.timer-stage')).toHaveAttribute(
+    'data-state',
+    'INSPECTING',
+  );
+  await expect(ambient).toHaveJSProperty('paused', false);
   await page.keyboard.down('Space');
   await expect(page.locator('.timer-stage')).toHaveAttribute(
     'data-state',

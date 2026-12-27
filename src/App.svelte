@@ -369,9 +369,7 @@
   });
   const solving = $derived(snapshot.state === 'RUNNING');
   const playBackground = $derived(
-    !options.reduced &&
-      snapshot.inspectingMs == null &&
-      !(solving && backgrounds.appearance.pause),
+    !options.reduced && !(solving && backgrounds.appearance.pause),
   );
   const dimBackground = $derived(solving && backgrounds.appearance.dim);
   const auto = $derived(options.autoFocus && snapshot.state === 'RUNNING');
@@ -657,7 +655,7 @@
       <BackgroundMedia
         entry={backgrounds.active}
         appearance={backgrounds.appearance}
-        playing={playBackground && (tab === 'timer' || tab === 'battle')}
+        playing={playBackground}
         videoEnabled={!backgroundPreview}
         dimmed={dimBackground}
       />

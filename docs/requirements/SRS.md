@@ -1052,7 +1052,7 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 
 **FR-BG-001.** Cài đặt → Hiển thị → Hình nền chấp nhận JPEG/PNG/WebP/AVIF tĩnh (10 MB, 8,3 MP) và MP4 H.264/WebM VP8 hoặc VP9 (50 MB, tối đa 3840 × 2160 ngang hoặc 2160 × 3840 dọc, 60 giây). Kiểm tra container/codec, metadata và frame giải mã; tối đa 10 mục và 200 MB gồm thumbnail. Dữ liệu chỉ lưu cục bộ.
 
-**FR-BG-002.** Thư viện cho phép chọn, xóa, đặt lại mặc định; live preview chỉnh sáng, mờ, phủ tối, bão hòa, fit, vị trí và tốc độ video. Video luôn im lặng; dừng khi inspection hoặc tab trình duyệt bị ẩn, mặc định dừng và giảm sáng khi giải. Reduced motion hoặc lỗi phát dùng thumbnail tĩnh. Không đổi endpoint timer.
+**FR-BG-002.** Thư viện cho phép chọn, xóa, đặt lại mặc định; live preview chỉnh sáng, mờ, phủ tối, bão hòa, fit, vị trí và tốc độ video. Video luôn im lặng và tiếp tục phát ở mọi tab (Timer, History, Statistics, Battle) và trong inspection; dừng khi tab trình duyệt bị ẩn, mặc định dừng và giảm sáng khi giải. Reduced motion hoặc lỗi phát dùng thumbnail tĩnh. Không đổi endpoint timer.
 
 ## Dual Cube
 
