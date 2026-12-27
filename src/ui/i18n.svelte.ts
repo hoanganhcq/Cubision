@@ -1,5 +1,7 @@
 const vi = {
   Keyboard: 'Bàn phím',
+  'Keyboard / Touch': 'Bàn phím / Chạm',
+  'Hold key or touch this side': 'Giữ phím hoặc chạm vào nửa màn hình này',
   'Smart Cube': 'Cube thông minh',
   'Timer key': 'Phím bấm giờ',
   'Hold 300 ms': 'Giữ 300 ms',

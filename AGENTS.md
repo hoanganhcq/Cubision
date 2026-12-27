@@ -115,3 +115,11 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 Hybrid Battle: mỗi bên dùng Smart Cube hoặc Keyboard. Không tính Moves/TPS thiếu vào trung bình, giữ Timer thường độc lập.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Battle — Bố cục xoay ngang
+
+BATTLE-07: Landscape cao ≤ 520px chia mỗi bên thành cột khối 3D (mép ngoài) và cột thông tin; lật đối xứng theo vị trí hiển thị bằng biến CSS, không di chuyển DOM renderer. Chỉ CSS, không đổi luật hoặc dữ liệu.
+
+## Battle — Chạm cảm ứng
+
+BATTLE-08: Chế độ "Bàn phím / Chạm" nhận phím hoặc chạm theo nửa màn hình, cùng hàm press() và giữ 300 ms. Mỗi bên một pointer để hai người giữ đồng thời (ngoại lệ có chủ đích với quy tắc secondary pointer của Timer thường). Không đổi Smart Cube, Timer thường hoặc dữ liệu.

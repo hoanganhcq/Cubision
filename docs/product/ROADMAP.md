@@ -807,3 +807,11 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 Hybrid Battle hỗ trợ bốn tổ hợp với Classic và Race; kiểm tra bằng GAN giả lập không thay thế phần cứng.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Battle — Bố cục xoay ngang (2026-12-28)
+
+BATTLE-07: Bố cục 2 cột cho điện thoại xoay ngang, đối xứng theo vị trí. Chromium desktop/mobile emulation: E2E Battle/Hybrid/dual GAN 20 PASS, phone landscape 4 PASS; pnpm check/lint PASS. Chưa kiểm thiết bị thật, Firefox/WebKit.
+
+## Battle — Chạm cảm ứng (2026-12-28)
+
+BATTLE-08: Chạm giữ/thả/nhấn dừng cho người chơi không dùng Smart Cube, dùng chung logic với phím. Chromium desktop + Pixel 7 emulation: E2E Battle/Hybrid/dual GAN/landscape/touch 26 PASS; pnpm check/lint/test (124) PASS. Sự kiện chạm trong E2E là PointerEvent tổng hợp; chưa kiểm điện thoại thật, Firefox/WebKit.

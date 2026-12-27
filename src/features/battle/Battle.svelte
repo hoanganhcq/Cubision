@@ -150,6 +150,7 @@
   function cancelAll() {
     cancel(0);
     cancel(1);
+    touches.fill(null);
   }
   function changeMode(i: number, value: boolean) {
     if (locked) return;
@@ -192,8 +193,7 @@
       e.shiftKey ||
       e.isComposing ||
       e.defaultPrevented ||
-      !view.current ||
-      document.querySelector('dialog[open]') ||
+      blocked() ||
       (e.target instanceof Element &&
         e.target.closest(
           'input,textarea,select,[contenteditable],[role=combobox],[role=menu]',
@@ -202,10 +202,51 @@
       return;
     e.preventDefault();
     if (e.repeat) return;
+    press(i, e.type === 'keydown', ms, hold);
+  }
+  function blocked() {
+    return !view.current || !!document.querySelector('dialog[open]');
+  }
+  // One pointer per side, so two players can hold at the same time on one screen.
+  const touches: (number | null)[] = [null, null];
+  function handlePointer(i: number, e: PointerEvent) {
+    const ms = performance.now();
+    if (!keyboard[i]) return;
+    if (e.type === 'pointerdown') {
+      if (
+        touches[i] !== null ||
+        (e.pointerType === 'mouse' && e.button !== 0) ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            'button,select,input,textarea,a,label,[contenteditable],[role=combobox]',
+          )) ||
+        blocked()
+      )
+        return;
+      touches[i] = e.pointerId;
+      e.preventDefault();
+      try {
+        if (e.currentTarget instanceof Element)
+          e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Pointer already released; pointerup/cancel still reaches this side.
+      }
+      press(i, true, ms);
+      return;
+    }
+    if (e.pointerId !== touches[i]) return;
+    touches[i] = null;
+    const hold = holds.get(i);
+    cancel(i);
+    if (e.type !== 'pointerup' || blocked()) return;
+    press(i, false, ms, hold);
+  }
+  /** Shared press/release handling for timer keys and touch. */
+  function press(i: number, down: boolean, ms: number, hold = holds.get(i)) {
     if (active) advance(active, ms);
     const l = active?.lanes[i];
     if (l && l.stopMs !== null) return;
-    if (e.type === 'keydown') {
+    if (down) {
       if (l && l.startMs !== null) {
         l.stopMs = ms;
         return;
@@ -408,6 +449,7 @@
         keyLabel={keys[player.id - 1]!}
         {locked}
         changeMode={(v) => changeMode(player.id - 1, v)}
+        onpointer={(e) => handlePointer(player.id - 1, e)}
         armed={armed[player.id - 1]! && !active?.lanes[player.id - 1]?.dnf}
         confirmed={!active && confirmed[player.id - 1]!}
         manualInspection={!race && inspection}
@@ -809,13 +851,54 @@
   }
   @media (orientation: landscape) and (max-height: 520px) {
     .battle {
+      position: relative;
       min-height: calc(100dvh - 54px);
     }
     .match-bar {
       padding: 0;
+      min-height: 42px;
+    }
+    .scoreboard strong {
+      font-size: clamp(28px, 9vh, 40px);
+    }
+    .tools span,
+    h1 small {
+      display: none;
+    }
+    .tools :global(button) {
+      padding: 0;
+      width: 38px;
+    }
+    /* Status pill floats over the arena so it never pushes the two halves down. */
+    .both-ready {
+      position: absolute;
+      top: 44px;
+      left: 50%;
+      translate: -50% 0;
+      z-index: 3;
+      padding: 2px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--surface) 90%, transparent);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .arena {
+      min-height: 0;
+    }
+    /* Mirror the visually right-hand player so both cubes sit on the outer edges. */
+    .arena:not(.swapped) :global(.side.orange),
+    .arena.swapped :global(.side:not(.orange)) {
+      --cols: minmax(0, 1.15fr) minmax(0, 1fr);
+      --model-col: 2;
+      --info-col: 1;
     }
     details {
       margin-top: 0;
+    }
+    summary {
+      min-height: 34px;
+      font-size: 13px;
     }
   }
 </style>

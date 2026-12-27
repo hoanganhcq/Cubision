@@ -229,3 +229,11 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 BATTLE-06 → Battle, BattlePlayer, scoring → [E2E](../../tests/e2e/smart-cube.spec.ts), [unit](../../tests/unit/scoring.test.ts).
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Battle — Bố cục điện thoại xoay ngang
+
+BATTLE-07 → [Battle](../../src/features/battle/Battle.svelte), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte) → [E2E phone landscape](../../tests/e2e/smart-cube.spec.ts).
+
+## Battle — Chạm cảm ứng cho chế độ Bàn phím
+
+BATTLE-08 → [Battle](../../src/features/battle/Battle.svelte) (press/handlePointer), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte) → [E2E Battle touch](../../tests/e2e/smart-cube.spec.ts).

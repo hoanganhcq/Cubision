@@ -851,3 +851,97 @@ for (const control of ['q', 'Space'])
       await expect(page.locator('.entry')).toHaveCount(1);
     },
   );
+
+for (const size of [
+  { width: 844, height: 390 },
+  { width: 740, height: 360 },
+])
+  test(
+    'Battle phone landscape ' + size.width + 'x' + size.height,
+    async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto('/battle');
+      await expect(page.getByTestId('battle-scramble').first()).not.toHaveText(
+        /Generating|Đang tạo|—/,
+      );
+      const box = async (side: number, part: string) =>
+        (await page.locator('.side').nth(side).locator(part).boundingBox())!;
+      const geometry = async () => ({
+        left: { cube: await box(0, '.model'), clock: await box(0, '.clock') },
+        right: { cube: await box(1, '.model'), clock: await box(1, '.clock') },
+      });
+      // Cubes on the outer edges, info columns beside them, no vertical scroll.
+      let g = await geometry();
+      expect(g.left.cube.x).toBeLessThan(g.left.clock.x);
+      expect(g.right.cube.x).toBeGreaterThan(g.right.clock.x);
+      expect(g.left.cube.height).toBeGreaterThan(size.height * 0.55);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight - innerHeight,
+        ),
+      ).toBeLessThanOrEqual(1);
+      // Swapping mirrors by position: player 2 now on the left, cube still outside.
+      await page
+        .getByRole('button', { name: /Match settings|Cài đặt trận đấu/ })
+        .click();
+      await page
+        .getByRole('button', { name: /Swap players|Đổi vị trí/ })
+        .click();
+      g = await geometry();
+      expect(g.right.cube.x).toBeLessThan(g.right.clock.x);
+      expect(g.left.cube.x).toBeGreaterThan(g.left.clock.x);
+    },
+  );
+
+test('Battle touch: hold per side, simultaneous players, extra finger ignored, tap to stop', async ({
+  page,
+}) => {
+  await page.goto('/battle');
+  const sides = page.locator('.arena section');
+  await expect(page.getByTestId('battle-scramble').first()).toHaveText(
+    /^[URFDLB]/,
+  );
+  for (const i of [0, 1])
+    await sides.nth(i).locator('select').selectOption('key');
+  const touch = (side: number, part: string, type: string, pointerId: number) =>
+    sides
+      .nth(side)
+      .locator(part)
+      .dispatchEvent(type, {
+        pointerId,
+        pointerType: 'touch',
+        isPrimary: pointerId === 1,
+        button: 0,
+      });
+  const status = (i: number) => sides.nth(i).getByRole('status');
+  // A quick tap shorter than the 300 ms hold does not start.
+  await touch(0, '.clock', 'pointerdown', 1);
+  await touch(0, '.clock', 'pointerup', 1);
+  await expect(status(0)).not.toContainText('Đang giải');
+  // Both players hold at once; the cube area is part of the pad.
+  await touch(0, '.clock', 'pointerdown', 1);
+  await touch(0, '.shared', 'pointerdown', 3);
+  await touch(1, '.model', 'pointerdown', 2);
+  await page.waitForTimeout(400);
+  for (const i of [0, 1])
+    await expect(sides.nth(i).locator('.clock')).toHaveAttribute(
+      'style',
+      /--green/,
+    );
+  await touch(0, '.shared', 'pointerup', 3);
+  await expect(status(0)).not.toContainText('Đang giải');
+  await touch(0, '.clock', 'pointerup', 1);
+  await touch(1, '.model', 'pointerup', 2);
+  for (const i of [0, 1]) await expect(status(i)).toContainText('Đang giải');
+  await page.waitForTimeout(150);
+  for (const [i, id] of [
+    [0, 4],
+    [1, 5],
+  ] as const) {
+    await touch(i, '.clock', 'pointerdown', id);
+    await touch(i, '.clock', 'pointerup', id);
+    await expect(status(i)).toContainText('Đã giải');
+  }
+  await expect(sides.first().locator('.clock')).not.toHaveText('0.00');
+  await expect(page.locator('.both-ready')).toBeVisible();
+});

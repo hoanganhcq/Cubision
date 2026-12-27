@@ -1161,3 +1161,11 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 BATTLE-06: Classic và Race với KK, KS, SK, SS. Kiểm tra giữ đồng thời, đổi phím, repeat, khóa phương thức, lịch sử và bỏ qua Moves/TPS thiếu.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Battle — Bố cục điện thoại xoay ngang
+
+BATTLE-07: Ở 844×390 và 740×360: khối 3D nằm mép ngoài hai bên, cao hơn 55% viewport, trang không cuộn dọc; Đổi vị trí vẫn giữ khối ở mép ngoài. Trên thiết bị thật: xoay dọc ↔ ngang khi đang kết nối GAN và đang giải, kiểm tra 3D/gyro không mất kết nối, notch/safe-area và bàn phím Hybrid.
+
+## Battle — Chạm cảm ứng cho chế độ Bàn phím
+
+BATTLE-08: Chạm nhanh < 300 ms không bắt đầu; hai bên cùng giữ rồi thả đều chạy; ngón thứ hai cùng bên không thả/khởi động thay; chạm vùng khối 3D có tác dụng; chạm để dừng. Trên điện thoại thật: hai người chạm đồng thời, vuốt không cuộn trang, nhấn giữ không mở menu, chạm select/tên/DNF không khởi động, Classic có inspection và Race.

@@ -304,3 +304,11 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 Chọn phương thức cạnh tên. Keyboard thay BLE bằng nhãn phím và cube đích; giữ đủ 300 ms hiện xanh. Không hiển thị Moves/TPS không đo được. Race cảnh báo không phát hiện xoay sớm.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Battle — Bố cục điện thoại xoay ngang
+
+BATTLE-07: Landscape cao ≤ 520px: mỗi người chơi gồm cột khối 3D (mép ngoài) và cột thông tin (giữa màn hình), tỷ lệ 1 : 1,15. Thanh tỷ số gọn 42px, nút Cài đặt trận đấu chỉ còn icon; trạng thái chung là pill nổi ở giữa phía trên. Màn hình dọc và desktop giữ nguyên.
+
+## Battle — Chạm cảm ứng cho chế độ Bàn phím
+
+BATTLE-08: Tùy chọn phương thức đổi tên thành "Bàn phím / Chạm". Cả nửa màn hình của người chơi là vùng chạm, kể cả vùng khối 3D. Nhãn phím có thêm biểu tượng bàn tay trên thiết bị pointer: coarse. Đồng hồ chuyển xanh lá khi đã giữ đủ 300 ms, giống phím.

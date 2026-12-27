@@ -6,6 +6,7 @@
     Unplug,
     Compass,
     RefreshCw,
+    Hand,
   } from '@lucide/svelte';
   import { tick } from 'svelte';
   import { t } from '../../ui/i18n.svelte';
@@ -23,6 +24,7 @@
     keyLabel,
     locked,
     changeMode,
+    onpointer,
     armed,
     confirmed,
     manualInspection,
@@ -42,6 +44,7 @@
     keyLabel: string;
     locked: boolean;
     changeMode: (value: boolean) => void;
+    onpointer: (event: PointerEvent) => void;
     armed: boolean;
     confirmed: boolean;
     manualInspection: boolean;
@@ -74,11 +77,17 @@
 </script>
 
 <section
-  class={['side', { orange: id === 2, active: !!lane }]}
+  class={['side', { orange: id === 2, active: !!lane, touchpad: keyboard }]}
   style:background={winner
     ? 'linear-gradient(180deg,color-mix(in srgb,var(--tone) 13%,transparent),transparent)'
     : undefined}
   aria-label={displayName}
+  onpointerdown={onpointer}
+  onpointerup={onpointer}
+  onpointercancel={onpointer}
+  oncontextmenu={(e) => {
+    if (keyboard) e.preventDefault();
+  }}
 >
   <div class="identity">
     {#if editing}
@@ -126,10 +135,12 @@
       }}
     >
       <option value="smart">{t('Smart Cube')}</option><option value="key">
-        {t('Keyboard')}
+        {t('Keyboard / Touch')}
       </option>
     </select>
-    {#if keyboard}<kbd>{keyLabel}</kbd>{:else}
+    {#if keyboard}<kbd title={t('Hold key or touch this side')}>
+        {keyLabel}<Hand size={12} class="touch-hint" />
+      </kbd>{:else}
       <div class="connection" title={cube.name || t(cube.status)}>
         <Bluetooth size={15} /><span>
           {online ? cube.name : t(cube.status)}
@@ -326,6 +337,30 @@
     font-weight: 700;
   }
 
+  /* Keyboard/touch mode: the whole half is a hold-to-start pad. */
+  .touchpad {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touchpad .orbit-host {
+    pointer-events: none;
+  }
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  kbd :global(.touch-hint) {
+    display: none;
+  }
+  @media (pointer: coarse) {
+    kbd :global(.touch-hint) {
+      display: block;
+    }
+  }
   .active .shared {
     display: none;
   }
@@ -562,65 +597,117 @@
       bottom: 0;
     }
   }
+  /* Phone landscape: each half becomes cube column + info column.
+     Battle.svelte mirrors the right-hand side through --cols/--model-col/--info-col. */
   @media (orientation: landscape) and (max-height: 520px) {
     .side {
-      gap: 2px;
-      padding-block: 0;
+      display: grid;
+      grid-template-columns: var(--cols, minmax(0, 1fr) minmax(0, 1.15fr));
+      grid-template-rows: 1fr repeat(6, auto) 1fr;
+      align-items: center;
+      justify-items: center;
+      column-gap: 8px;
+      gap: 0 8px;
+      padding: 2px 8px;
+      min-height: 0;
+    }
+    .identity,
+    .shared,
+    p,
+    .clock,
+    .metrics,
+    small {
+      grid-column: var(--info-col, 2);
+      max-width: 100%;
     }
     .identity {
+      grid-row: 2;
       flex-direction: row;
-    }
-    .name,
-    .connection {
-      height: 30px;
-    }
-    .model {
-      min-height: 110px;
+      gap: 0 10px;
     }
     .shared {
-      min-height: 3em;
-      font-size: 13px;
+      grid-row: 3;
+      min-height: 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+      margin-block: 4px;
+    }
+    p[role='status'] {
+      grid-row: 4;
+      padding: 2px 0;
+    }
+    p[role='alert'] {
+      grid-row: 5;
+      padding: 2px 0;
     }
     .clock {
-      font-size: 36px;
+      grid-row: 6;
+      font-size: clamp(30px, 11vh, 52px);
+    }
+    .active .clock {
+      font-size: clamp(38px, 17vh, 76px);
+    }
+    .metrics,
+    small {
+      grid-row: 7;
+      font-size: 12px;
+    }
+    .metrics span {
+      padding: 0 8px;
+      gap: 4px;
+    }
+    .name {
+      height: 28px;
+      font-size: 15px;
+    }
+    .connection {
+      height: 26px;
+      font-size: 11px;
+      gap: 3px;
+    }
+    .connection span {
+      max-width: 12ch;
+    }
+    select,
+    kbd {
+      font-size: 11px;
+      padding: 3px 6px;
+    }
+    .model {
+      grid-column: var(--model-col, 1);
+      grid-row: 1 / -1;
+      align-self: stretch;
+      justify-self: stretch;
+      min-height: 0;
     }
     .orbit-host :global(.orbit) {
       min-height: 0;
     }
-  }
-  @media (orientation: landscape) and (max-height: 360px) {
-    .side {
-      display: grid;
-      grid-template-columns: auto auto;
-      justify-items: center;
-      padding: 0 6px;
-    }
-    .identity,
-    .shared,
-    .model,
-    p {
-      grid-column: 1 / -1;
-    }
-    .model {
-      min-height: 82px;
-      height: 100%;
-    }
-    .clock {
-      font-size: 28px;
-    }
-    .connection {
-      max-width: 48%;
-    }
-    .identity {
-      column-gap: 6px;
-    }
-    .name {
-      max-width: 47%;
-      font-size: 14px;
+    .model :global(.connect) {
+      padding-inline: 14px;
+      font-size: 13px;
     }
     .controls {
-      right: 0;
       flex-direction: column;
+      right: 0;
+      bottom: 0;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 360px) {
+    .shared {
+      font-size: 11.5px;
+      margin-block: 2px;
+    }
+    .name {
+      height: 26px;
+      font-size: 14px;
+    }
+    .clock {
+      font-size: clamp(28px, 10vh, 40px);
+    }
+    p[role='status'] {
+      font-size: 12px;
+      min-height: 1.3em;
     }
   }
 </style>

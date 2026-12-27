@@ -1083,3 +1083,11 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 BATTLE-06: Classic độc lập, nhấn bắt đầu inspection nếu bật, giữ 300 ms và thả để chạy. Race giữ và thả để READY, chạy chung khi GO. Nhấn dừng. A/L tùy chỉnh, không trùng nhau hoặc phím tắt; bỏ repeat và nhập liệu. Khóa phương thức trong ván.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Battle — Bố cục điện thoại xoay ngang
+
+BATTLE-07: Khi xoay ngang trên màn hình thấp (landscape, cao ≤ 520px), mỗi nửa chia 2 cột: khối 3D cao hết vùng ở mép ngoài, tên/phương thức/kết nối/scramble/trạng thái/đồng hồ/Moves-TPS ở cột trong. Bên phải được lật đối xứng theo vị trí hiển thị, kể cả sau Đổi vị trí. Trạng thái chung (Both Ready, đếm ngược, kết quả) nổi trên vùng thi đấu, không đẩy bố cục. Vùng thi đấu vừa viewport, không cần cuộn; Lịch sử trận nằm dưới. Chỉ đổi CSS, không đổi luật, timer, BLE hay dữ liệu.
+
+## Battle — Chạm cảm ứng cho chế độ Bàn phím
+
+BATTLE-08: Người chơi chọn "Bàn phím / Chạm" có thể dùng phím đã gán hoặc chạm vào nửa màn hình của mình với cùng luật: nhấn bắt đầu inspection nếu bật (Classic), giữ 300 ms rồi thả để chạy (Race: để READY), nhấn để dừng. Mỗi bên chỉ nhận một pointer tại một thời điểm, nên hai người có thể giữ cùng lúc; ngón thêm trên cùng bên bị bỏ qua. Thời điểm lấy bằng performance.now() ngay đầu handler. Chạm vào nút/select/input không kích hoạt; pointercancel, mất focus hoặc mở dialog hủy giữ. Ở chế độ này nửa màn hình chặn cuộn, chọn chữ, menu nhấn giữ và kéo xoay khối 3D. Smart Cube và Timer thường không đổi.
