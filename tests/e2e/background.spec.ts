@@ -81,6 +81,10 @@ test('validates, previews, persists, resets and removes a local background', asy
   await page.getByLabel('Inspection 15s').check();
   const timer = page.getByTestId('timer-surface');
   const dial = timer.locator('.timer-dial');
+  // The checkbox writes preferences asynchronously. Wait for the timer to
+  // consume the committed value before sending a single, non-retried key.
+  await expect(timer).toHaveAttribute('aria-disabled', 'false');
+  await expect(timer).toHaveAttribute('aria-label', /inspect/i);
   await timer.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.timer-stage')).toHaveAttribute(
