@@ -586,6 +586,7 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
   const encrypt = await mockDualGan(page);
   await page.goto('/');
   await appReady(page);
+  test.setTimeout(90000);
   const original = await page.getByTestId('scramble').innerText();
   await page.getByRole('button', { name: 'Đấu đôi' }).click();
   await expect(page).toHaveURL(/\/battle$/);
@@ -596,16 +597,12 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
   const b = page.getByRole('region', { name: 'Người chơi 2' });
   await a.getByRole('button', { name: 'Kết nối', exact: true }).click();
   await expect(a).toContainText('85%');
-  await b.getByRole('button', { name: 'Kết nối', exact: true }).click();
-  await expect(b.getByRole('alert')).toBeVisible();
-  await b.getByRole('button', { name: 'Kết nối', exact: true }).click();
-  await expect(b).toContainText('85%');
   await page.evaluate(
     (bytes) =>
       window.dispatchEvent(new CustomEvent('first', { detail: bytes })),
     encrypt(buildGen4Move('R', 11, 500)),
   );
-  await expect(a.locator('.metrics b').first()).toHaveText('1');
+  await expect(a.locator('.metrics b').first()).toHaveText('0');
   await expect(b.locator('.metrics b').first()).toHaveText('0');
   for (const panel of [a, b]) {
     await expect
@@ -628,21 +625,113 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Cài đặt trận đấu' });
   for (const format of ['5', '7', 'endless', 'target'])
-    await dialog.getByRole('combobox').selectOption(format);
-  await dialog.getByRole('spinbutton').fill('4');
-  await dialog.getByRole('checkbox').check();
+    await dialog.getByRole('combobox').first().selectOption(format);
+  await dialog.getByRole('spinbutton').fill('1');
+  await dialog.getByRole('checkbox').first().check();
   await dialog.getByText('Đổi vị trí').click();
-  await expect(page.locator('.scoreboard')).toContainText('Chạm 4 · 15s');
-  const right = page.locator('.arena section').last();
+  await expect(page.locator('.scoreboard')).toContainText('Chạm 1 · 15s');
+  const right = page.getByRole('region', { name: 'Minh' });
   await expect(right).toContainText('Minh');
-  await expect(right.locator('.metrics b').first()).toHaveText('1');
+  expect((await right.boundingBox())!.x).toBeGreaterThan(
+    (await b.boundingBox())!.x,
+  );
+  for (const panel of [right, b]) {
+    await expect
+      .poll(() =>
+        panel
+          .locator('twisty-player')
+          .evaluate(
+            async (p: TwistyPlayer) =>
+              [...(await p.experimentalCurrentVantages())].length,
+          ),
+      )
+      .toBe(1);
+  }
+  const quarters = expandToQuarterTurns(await alg.first().innerText());
+  const serial = { first: 11, second: 10 };
+  async function send(id: keyof typeof serial, move: string) {
+    const n = ++serial[id];
+    await page.evaluate(
+      ({ id, detail }) => window.dispatchEvent(new CustomEvent(id, { detail })),
+      { id, detail: encrypt(buildGen4Move(move, n, n * 100)) },
+    );
+  }
+  await send('first', "R'");
+  const wrong = quarters[0]![0] === 'U' ? 'F' : 'U';
+  await send('first', wrong);
+  await expect(right.getByRole('status')).toContainText(
+    'Hoàn tác ' + wrong + "'",
+  );
+  await send('first', wrong + "'");
+  for (const move of quarters) await send('first', move);
+  const banner = right.getByText(/Inspection ·/);
+  await expect(banner).toBeVisible();
+  await page.screenshot({
+    path: 'visual-results/battle-ready-' + page.viewportSize()?.width + '.png',
+  });
+  const solution = invertQuarterTurns(quarters);
+  for (const token of solution) await send('first', token);
+  await expect(right.getByRole('status')).toContainText('Đã giải');
+  const result = await right.locator('.clock').innerText();
+  await expect(page.getByText('Ván tiếp theo')).toHaveCount(0);
+  await expect(alg.last()).toBeVisible();
+  await b.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await expect(b.getByRole('alert')).toBeVisible();
+  await b.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await expect(b).toContainText('85%');
+  for (const move of quarters) await send('second', move);
+  await expect(b.getByRole('status')).toContainText('Inspection');
+  await send('second', solution[0]!);
+  await expect(b.getByRole('status')).toContainText('Đang giải');
+  await page.waitForTimeout(1000);
+  for (const token of solution.slice(1)) await send('second', token);
+  await expect(b.getByRole('status')).toContainText('Đã giải');
+  await expect(right.locator('.clock')).toHaveText(result);
+  await expect(right.locator('.metrics b').first()).toHaveText(
+    String(solution.length),
+  );
+
+  const summary = page.getByRole('dialog', { name: 'Tổng kết trận đấu' });
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText('100%');
+  await summary.getByText('Đấu lại').click();
+  await expect(page.locator('.scoreboard strong')).toHaveText(['0', '0']);
+  await expect(right.locator('.current')).toHaveCount(1);
+  await expect(b).toContainText('85%');
+  await expect(right.locator('.metrics b').first()).toHaveText('0');
   await expect(right.locator('.clock')).toHaveText('0.00');
   await settings.click();
   await dialog.getByText('Đặt lại trận').click();
   await expect(right.locator('.metrics b').first()).toHaveText('0');
   await expect(right).toContainText('85%');
-  await page.locator('.battle summary').click();
-  await expect(page.getByText(/Chưa có ván đấu/)).toBeVisible();
+  await expect(right.locator('.current')).toHaveCount(1);
+  await settings.click();
+  await dialog.getByRole('checkbox').first().uncheck();
+  await dialog.getByRole('checkbox').last().check();
+  await page.keyboard.press('Escape');
+  for (const token of expandToQuarterTurns(await alg.first().innerText())) {
+    await send('first', token);
+    await send('second', token);
+  }
+  await expect(page.locator('.both-ready')).toHaveText(/[123]/);
+  await send('first', 'R');
+  await expect(right.getByRole('status')).toContainText('Xuất phát sớm');
+  await expect(b.getByRole('status')).toContainText('Đang giải');
+  await b.getByRole('button', { name: 'Ngắt kết nối' }).click();
+  await expect(b.locator('.clock')).toHaveText('DNF');
+  await expect(page.locator('.scoreboard b')).toHaveText('Ván 2');
+  await expect(alg.last()).toBeVisible();
+  await expect(right.locator('.clock')).toHaveText('0.00');
+  await expect(right).toContainText('85%');
+  await page.locator('.battle > details > summary').click();
+
+  await expect(page.locator('.entry')).toHaveCount(2);
+  await page.locator('.entry summary').first().click();
+  await expect(page.locator('.entry code').first()).toBeVisible();
+  await settings.click();
+  page.once('dialog', (d) => d.accept());
+  await dialog.getByText('Đặt lại trận').click();
+  await expect(page.locator('.clock').first()).toHaveText('0.00');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -658,4 +747,107 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
         id + ':characteristicvaluechanged',
       ),
     ).toBe('removed');
+  await page.goto('/battle');
+  await page.locator('.battle > details > summary').click();
+  await expect(page.locator('.entry')).toHaveCount(2);
 });
+
+for (const race of [false, true])
+  for (const mode of ['KK', 'KS', 'SK']) {
+    test('Hybrid ' + mode + (race ? ' Race' : ' Classic'), async ({ page }) => {
+      test.setTimeout(60000);
+      const encrypt = await mockDualGan(page);
+      await page.goto('/battle');
+      const sides = page.locator('.arena section');
+      const alg = page.getByTestId('battle-scramble').first();
+      await expect(alg).toHaveText(/^[URFDLB]/);
+      const moves = expandToQuarterTurns(await alg.innerText());
+      const keys: string[] = [];
+      for (const [i, m] of [...mode].entries()) {
+        const side = sides.nth(i);
+        if (m === 'K') {
+          await side.locator('select').selectOption('key');
+          await expect(side.locator('.metrics')).toHaveCount(0);
+          keys.push(i ? 'l' : 'a');
+        } else {
+          await side
+            .getByRole('button', { name: 'Kết nối', exact: true })
+            .click();
+          await expect(side).toContainText('85%');
+        }
+      }
+      await page.getByTitle('Cài đặt trận đấu').click();
+      const dialog = page.getByRole('dialog');
+      await dialog
+        .getByRole('checkbox')
+        .nth(race ? 1 : 0)
+        .check();
+      await page.keyboard.press('Escape');
+      let serial = 10;
+      async function send(move: string) {
+        const detail = encrypt(buildGen4Move(move, ++serial, serial * 100));
+        await page.evaluate(
+          (detail) =>
+            window.dispatchEvent(new CustomEvent('first', { detail })),
+          detail,
+        );
+      }
+      if (mode.includes('S')) for (const move of moves) await send(move);
+      if (!race) for (const key of keys) await page.keyboard.press(key);
+      for (const key of keys) await page.keyboard.down(key);
+      await page.waitForTimeout(400);
+      for (const key of keys) await page.keyboard.up(key);
+      for (const i of [0, 1]) {
+        if (race || mode[i] === 'K')
+          await expect(sides.nth(i).getByRole('status')).toContainText(
+            'Đang giải',
+          );
+      }
+      for (const key of keys) await page.keyboard.press(key);
+      if (mode.includes('S'))
+        for (const move of invertQuarterTurns(moves)) await send(move);
+      await page.locator('.battle > details > summary').click();
+      await expect(page.locator('.entry')).toHaveCount(1);
+      await page.locator('.entry summary').click();
+      await expect(page.locator('.entry')).toContainText('Bàn phím');
+    });
+  }
+
+for (const control of ['q', 'Space'])
+  test(
+    'Hybrid custom key ' +
+      control +
+      ' , simultaneous holds without inspection and repeat protection',
+    async ({ page }) => {
+      await page.goto('/battle');
+      const sides = page.locator('.arena section');
+      await expect(page.getByTestId('battle-scramble').first()).toHaveText(
+        /^[URFDLB]/,
+      );
+      for (const i of [0, 1])
+        await sides.nth(i).locator('select').selectOption('key');
+      await page.getByTitle('Cài đặt trận đấu').click();
+      const key = page.getByRole('dialog').locator('select').nth(1);
+      await expect(key.locator('option[value="L"]')).toBeDisabled();
+      await expect(key.locator('option[value="S"]')).toHaveCount(0);
+      await key.selectOption(control.toUpperCase());
+      await page.keyboard.press('Escape');
+      await page.keyboard.press(control);
+      await expect(sides.first().locator('.clock')).toHaveText('0.00');
+      await page.keyboard.down(control);
+      await page.keyboard.down('l');
+      await page.waitForTimeout(400);
+      await page.keyboard.down(control);
+      await page.keyboard.up(control);
+      await page.keyboard.up('l');
+      for (const i of [0, 1]) {
+        await expect(sides.nth(i).getByRole('status')).toContainText(
+          'Đang giải',
+        );
+        await expect(sides.nth(i).locator('select')).toBeDisabled();
+      }
+      await page.keyboard.press(control);
+      await page.keyboard.press('l');
+      await expect(page.locator('.entry')).toHaveCount(1);
+    },
+  );

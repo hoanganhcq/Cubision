@@ -371,3 +371,25 @@ Trang tải động thay vì mount App. `gan-web-bluetooth` 3.0.2 tạo driver, 
 ## Local Battle 1v1 — Giai đoạn 2
 
 App định tuyến Battle bằng History API, không mount TimerSurface trong Battle. Vào Battle ngắt GAN luyện tập; rời Battle hủy hàng đợi scramble trận và ngắt hai CubeSlot. Hai BattlePlayer có key theo ID cố định, đổi vị trí không dựng lại renderer. Không dùng hàng đợi luyện tập cho thao tác xáo trận.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+ScrambleQueue phát cùng đích cho hai CubeSlot. Chỉ Battle bật SmartScrambleTracker trên từng slot, nhận FACELETS và MOVE theo thứ tự. READY yêu cầu kết nối đã đồng bộ, không lỗi và đúng đích. Đổi bên bằng CSS order để tránh gắn lại camera cubing.js.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+CubeSlot chuyển từng MOVE và FACELETS đã xử lý cho battle.ts. Dùng receivedAtMs đơn điệu của adapter GAN, không trộn clock phần cứng giữa hai cube. rAF cập nhật hiển thị và đối chiếu deadline tuyệt đối.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+BATTLE-05: scoring.ts tính kết quả và thống kê thuần. Bảng điểm suy ra từ ván đã chốt theo matchId. Dexie độc lập, put theo khóa trận và số ván để retry không nhân đôi.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+Battle xử lý phím theo từng người bằng đồng hồ performance.now và DEFAULT_HOLD_MS, cùng Round với GAN. Race chờ xác nhận thủ công hoặc đúng facelets. Hủy giữ khi mất focus, reset hoặc unmount.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.

@@ -13,10 +13,52 @@
   import CubeOrbit from '../cube/CubeOrbit.svelte';
   import type { CubeSlot } from '../cube/cube-slot.svelte';
   import { normalizeMacAddress } from '../../adapters/bluetooth/gan-cube';
-  let { id, cube, scramble }: { id: number; cube: CubeSlot; scramble: string } =
-    $props();
-  const online = $derived(cube.status === 'Connected');
-  let name = $state('');
+  import { dnf, type Lane } from '../../core/timer/battle';
+  import { formatDuration } from '../../core/timer/format-duration';
+  import { inspectionCue } from '../../core/timer/battle';
+
+  let {
+    id,
+    keyboard,
+    keyLabel,
+    locked,
+    changeMode,
+    armed,
+    confirmed,
+    manualInspection,
+    name = $bindable(''),
+    winner,
+    cube,
+    loading,
+    lane,
+    inspecting,
+    now,
+  }: {
+    lane: Lane | undefined;
+    inspecting: boolean;
+    now: number;
+    id: number;
+    keyboard: boolean;
+    keyLabel: string;
+    locked: boolean;
+    changeMode: (value: boolean) => void;
+    armed: boolean;
+    confirmed: boolean;
+    manualInspection: boolean;
+    name: string;
+    winner: boolean;
+    cube: CubeSlot;
+    loading: boolean;
+  } = $props();
+  const elapsed = $derived(
+    lane && lane.startMs !== null
+      ? Math.max(0, (lane.stopMs ?? now) - lane.startMs)
+      : 0,
+  );
+  const progress = $derived(cube.progress);
+  const online = $derived(!keyboard && cube.status === 'Connected');
+  const tracking = $derived(online && !cube.syncing && !cube.error && !loading);
+
   let editing = $state(false);
   let gyroRevision = $state(0);
   let field = $state<HTMLInputElement>();
@@ -31,7 +73,13 @@
   });
 </script>
 
-<section class={['side', { orange: id === 2 }]} aria-label={displayName}>
+<section
+  class={['side', { orange: id === 2, active: !!lane }]}
+  style:background={winner
+    ? 'linear-gradient(180deg,color-mix(in srgb,var(--tone) 13%,transparent),transparent)'
+    : undefined}
+  aria-label={displayName}
+>
   <div class="identity">
     {#if editing}
       <input
@@ -61,35 +109,115 @@
           field?.select();
         }}
       >
-        <span>{displayName}</span><Pencil size={14} />
+        <span>{winner ? '★ ' : ''}{displayName}</span><Pencil size={14} />
       </button>
     {/if}
-    <div class="connection" title={cube.name || t(cube.status)}>
-      <Bluetooth size={15} /><span>{online ? cube.name : t(cube.status)}</span>
-      <Battery size={17} />{cube.battery === null ? '—' : cube.battery + '%'}
-      {#if online}<button
-          aria-label={t('Disconnect')}
-          title={t('Disconnect')}
-          onclick={() => void cube.disconnect()}
-        >
-          <Unplug size={16} />
-        </button>{/if}
+
+    <select
+      aria-label={displayName + ' · ' + t('Keyboard')}
+      disabled={locked ||
+        (!keyboard &&
+          cube.status !== 'Connected' &&
+          cube.status !== 'Disconnected')}
+      value={keyboard ? 'key' : 'smart'}
+      onchange={(e) => {
+        changeMode(e.currentTarget.value === 'key');
+        e.currentTarget.blur();
+      }}
+    >
+      <option value="smart">{t('Smart Cube')}</option><option value="key">
+        {t('Keyboard')}
+      </option>
+    </select>
+    {#if keyboard}<kbd>{keyLabel}</kbd>{:else}
+      <div class="connection" title={cube.name || t(cube.status)}>
+        <Bluetooth size={15} /><span>
+          {online ? cube.name : t(cube.status)}
+        </span>
+        <Battery size={17} />{cube.battery === null ? '—' : cube.battery + '%'}
+        {#if online}<button
+            aria-label={t('Disconnect')}
+            title={t('Disconnect')}
+            onclick={() => void cube.disconnect()}
+          >
+            <Unplug size={16} />
+          </button>{/if}
+      </div>
+    {/if}
+  </div>
+  <div class="shared" data-testid="battle-scramble">
+    <div>
+      {#if loading}{t(
+          'Generating scramble…',
+        )}{:else if progress?.moves.length}{#each progress.moves as move, i (i)}{i
+            ? ' '
+            : ''}<span
+            class={{
+              done: tracking && i < progress.completedMoves,
+              current:
+                tracking &&
+                progress.phase === 'SCRAMBLING' &&
+                i === progress.completedMoves,
+            }}
+          >
+            {move.notation}
+          </span>{/each}{:else}—{/if}
     </div>
   </div>
-  <div class="shared" data-testid="battle-scramble">{scramble}</div>
+  <p role="status" class={{ ready: cube.ready }}>
+    {#if lane}
+      {#if lane.dnf}{lane.early ? t('Early start') + ' · ' : ''}DNF
+      {:else}{lane.stopMs !== null
+          ? t('Finished')
+          : lane.startMs !== null
+            ? t('Solving')
+            : inspecting && lane.readyMs !== null
+              ? inspectionCue(Math.max(0, now - lane.readyMs))
+              : t('Ready')}
+        {lane.plus ? '+2' : ''}
+        <button
+          class="manual"
+          onclick={() => lane && dnf(lane, performance.now())}
+          hidden={lane.stopMs !== null}
+        >
+          DNF
+        </button>{/if}
+    {:else if keyboard}{confirmed || armed
+        ? t('Ready')
+        : manualInspection
+          ? t('Press for inspection')
+          : t('Hold 300 ms')}{:else if cube.syncing}{t(
+        'Waiting for cube state…',
+      )}
+    {:else if tracking && progress}
+      {#if cube.ready}{t('Ready')}
+      {:else if progress.phase === 'UNSOLVED' || progress.correctionMoves.length > 12}
+        {t('Solve cube again to continue')}
+      {:else if progress.correctionMoves.length}
+        <strong>
+          {t('Wrong turn · Undo')}
+          {progress.correctionMoves.join(' ')}
+        </strong>
+      {:else if progress.moves.length}
+        {progress.completedMoves} / {progress.moves.length}
+        {#if progress.halfTurnPending}
+          · {t('Half turn')} ½{/if}
+      {/if}
+    {/if}
+  </p>
   <div class="model">
-    <div class={['orbit-host', { dim: !online }]}>
+    <div class={['orbit-host', { dim: !online && !keyboard }]}>
       <CubeOrbit
         stage
         live={online}
         gyroResetRevision={gyroRevision}
-        scramble=""
+        scramble={keyboard ? (progress?.scramble ?? '') : ''}
         subscribeLiveCube={cube.subscribeLiveCube}
         subscribeGyro={cube.subscribeGyro}
         onResetGyro={cube.resetGyro}
       />
     </div>
-    {#if !online}
+    {#if keyboard}{:else if !online}
       <Button
         class="connect"
         disabled={cube.status !== 'Disconnected'}
@@ -118,6 +246,7 @@
           size="icon"
           aria-label={t('Resync Cube State')}
           title={t('Resync Cube State')}
+          disabled={!!lane}
           onclick={() => cube.resync()}
         >
           <RefreshCw />
@@ -125,17 +254,33 @@
       </div>
     {/if}
   </div>
-  {#if cube.error}<p role="alert">{t(cube.error)}</p>{:else if cube.syncing}<p
-      role="status"
-    >
-      {t('Waiting for cube state…')}
-    </p>{/if}
-  <div class="clock" title={t('Match timer and scoring are not active yet.')}>
-    0.00
+  {#if !keyboard && cube.error}<p role="alert">{t(cube.error)}</p>{/if}
+  <div
+    class="clock"
+    style:color={armed || confirmed ? 'var(--green)' : undefined}
+  >
+    {lane?.dnf
+      ? 'DNF'
+      : formatDuration(
+          elapsed + (lane?.plus && lane.stopMs !== null ? 2000 : 0),
+        )}
   </div>
-  <div class="metrics">
-    <span>{t('Moves')} <b>{cube.count}</b></span><span>TPS <b>—</b></span>
-  </div>
+  {#if keyboard}
+    {#if lane && lane.stopMs === null}<small>
+        {lane.startMs !== null
+          ? t('Press to stop')
+          : inspecting
+            ? t('Hold 300 ms')
+            : t('Ready')}
+      </small>{/if}
+  {:else}<div class="metrics">
+      <span>{t('Moves')} <b>{lane?.moves ?? 0}</b></span><span>
+        TPS <b>
+          {lane && elapsed ? ((lane.moves * 1000) / elapsed).toFixed(2) : '—'}
+        </b>
+      </span>
+    </div>
+  {/if}
 </section>
 <dialog
   bind:this={prompt}
@@ -167,6 +312,37 @@
 </dialog>
 
 <style>
+  select,
+  kbd {
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px 7px;
+    border-radius: 7px;
+    max-width: 100%;
+  }
+  kbd {
+    color: var(--tone);
+    font-weight: 700;
+  }
+
+  .active .shared {
+    display: none;
+  }
+  .active .clock {
+    color: var(--tone);
+    font-size: clamp(32px, min(9vw, 14vh), 150px);
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .manual {
+    color: var(--red);
+    margin-left: 8px;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
   .side {
     --tone: var(--blue);
     display: flex;
@@ -245,6 +421,29 @@
     max-width: 100%;
     display: grid;
     align-items: center;
+  }
+  .shared span {
+    display: inline-block;
+  }
+  .done,
+  .ready {
+    color: var(--green);
+  }
+  .ready {
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .current {
+    color: var(--tone);
+    box-shadow: 0 2px var(--tone);
+    background: color-mix(in srgb, var(--tone) 15%, transparent);
+  }
+  p[role='status'] {
+    min-height: 1.5em;
+  }
+  p strong {
+    color: var(--red);
   }
   .model {
     overflow: clip;

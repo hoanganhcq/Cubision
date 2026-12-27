@@ -66,6 +66,50 @@ function move(serial: number, token: string): GanCubeEvent {
     cubeTimestamp: serial * 10,
   };
 }
+it('validates equivalent turns and restores only the synced player from physical state', async () => {
+  const { a, b, callbacks, streams, select } = fixture();
+  for (const cube of [a, b]) cube.setScramble('R2');
+  await a.connect();
+  select('B');
+  await b.connect();
+  const sync = {
+    type: 'FACELETS',
+    serial: 0,
+    facelets: SOLVED_FACELETS,
+    receivedAtMs: 0,
+  } as const;
+  callbacks[0]!(sync);
+  callbacks[1]!(sync);
+  streams[0]!(move(1, 'R'));
+  expect(a.progress?.halfTurnPending).toBe(true);
+  streams[0]!(move(2, 'R'));
+  expect(a.ready).toBe(true);
+  expect(b.ready).toBe(false);
+  streams[1]!(move(1, "R'"));
+  streams[1]!(move(2, "R'"));
+  expect(b.ready).toBe(true);
+  const target = { ...sync, facelets: applyFaceMove(SOLVED_FACELETS, 'R2') };
+  a.resync();
+  expect(a.ready).toBe(false);
+  expect(b.ready).toBe(true);
+  callbacks[0]!(target);
+  expect(a.ready).toBe(true);
+  await a.disconnect();
+  expect(a.ready).toBe(false);
+  select('A');
+  await a.connect();
+  callbacks[0]!(target);
+  expect(a.ready).toBe(false);
+  callbacks[2]!(target);
+  expect(a.ready).toBe(true);
+  for (const cube of [a, b]) {
+    cube.setScramble('F U');
+    expect(cube.facelets).toBe(target.facelets);
+    expect(cube.progress?.completedMoves).toBe(0);
+    expect(cube.ready).toBe(false);
+    await cube.disconnect();
+  }
+});
 it('keeps every interleaved move and both clocks, and cleans up both connections', async () => {
   const { a, b, select, streams, ids, disconnect, unsubscribe } = fixture();
   await a.connect();

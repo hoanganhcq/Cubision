@@ -1061,3 +1061,25 @@ FR-DUAL-001: `/dev/dual-cube` cho phép hai GAN khác BluetoothDevice.id cùng h
 ## Local Battle 1v1 — Giai đoạn 2
 
 FR-BATTLE-001: mở `/battle` trực tiếp hoặc từ điều hướng khi không có lượt đang hoạt động. Hai bên dùng cùng scramble 333, BLE và số bước độc lập. Sửa tên, đổi vị trí, chọn Best of 3/5/7, First to N nguyên dương, Endless và tùy chọn Inspection 15s. Reset về ván 1, 0–0, xóa bước và lịch sử trận, xáo mới, giữ kết nối/tên/thể thức. Không xác minh scramble, chạy timer/inspection, tính TPS, điểm hoặc người thắng.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+BATTLE-03: Xác nhận READY bằng 54 facelets đúng đích, chấp nhận chuỗi tương đương. Hủy ngay khi lệch đích, mất kết nối hoặc đang đồng bộ. Xáo mới bỏ tiến độ cũ và đối chiếu lại trạng thái vật lý từng bên, không ngắt BLE. Không chạy inspection, timer, tính điểm hay ghi solve.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+BATTLE-04: Inspection chung cảnh báo 8/12s. Classic +2 từ 15s, DNF từ 17s nếu chưa bắt đầu. Race GO sau 3s kể từ hết inspection hoặc cả hai READY nếu tắt; trước GO là DNF, không phạt inspection. Solved, DNF thủ công hoặc mất kết nối kết thúc riêng từng bên.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+BATTLE-05: So sánh centisecond hiển thị sau +2. DNF thua kết quả hợp lệ; hai DNF hoặc bằng điểm thời gian là hòa. Thắng +1; mục tiêu 2/3/4 cho Bo3/5/7, N cho First to N, Endless không giới hạn. Thống kê Best, Mean, Moves, TPS chỉ dùng kết quả hợp lệ; tỷ lệ thắng tính trên mọi ván.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+BATTLE-06: Classic độc lập, nhấn bắt đầu inspection nếu bật, giữ 300 ms và thả để chạy. Race giữ và thả để READY, chạy chung khi GO. Nhấn dừng. A/L tùy chỉnh, không trùng nhau hoặc phím tắt; bỏ repeat và nhập liệu. Khóa phương thức trong ván.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.

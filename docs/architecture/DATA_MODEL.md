@@ -272,3 +272,21 @@ Không đổi IndexedDB v1, backup hoặc session. Dual chỉ đọc tùy chọn
 ## Local Battle 1v1 — Giai đoạn 2
 
 Cấu hình, tên, thứ tự, điểm khởi tạo, ván và lịch sử rỗng chỉ ở RAM trong thời gian mở Battle. Không ghi solve/session, không đổi schema, bản sao lưu hoặc cấu hình inspection luyện tập. Cache MAC theo ID như Dual Cube.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+Snapshot tiến độ, facelets đích, bước đang thực hiện và chuỗi sửa sai nằm trong RAM từng CubeSlot. READY chung được suy ra. Không đổi IndexedDB, không tạo solve hay cộng bước xáo vào Moves.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+Round và hai Lane chỉ ở RAM. Giữ riêng startMs, stopMs, moves và cờ phạt; TPS dùng delta chưa cộng phạt. Không đổi IndexedDB.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+IndexedDB cubision-battle v1, rounds(id, created, matchId). Mỗi bản ghi gồm số ván, tên, thể thức, scramble, kết quả rawMs, cs (null nếu DNF), plus, early, moves, tps, winner và gapCs. Không thay đổi DB Timer hoặc backup phiên.
+
+## Hybrid Battle
+
+cubision-battle v1: mỗi kết quả thêm method smart/keyboard (thiếu = smart); Keyboard lưu moves và tps null. Không thay khóa, index hoặc nâng version.

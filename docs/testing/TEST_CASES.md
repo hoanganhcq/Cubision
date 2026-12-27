@@ -1139,3 +1139,25 @@ FR-DUAL-001 — checklist hai GAN thật (chưa chạy). Ghi model, firmware, OS
 ## Local Battle 1v1 — Giai đoạn 2
 
 FR-BATTLE-001: mở trực tiếp và từ nav; kiểm tra cùng scramble, sửa tên, từng thể thức, swap giữ kết nối/màu/bước, reset giữ pin và xóa bước, lịch sử rỗng, Back trả về scramble luyện tập ban đầu. Với hai GAN thật: thử nhập MAC, xoay đồng thời, kiểm tra 3D/gyro, đổi vị trí, mất kết nối một bên và rời trang. Không tạo solve hay chạy đồng hồ.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+BATTLE-03: Với hai GAN, thử R R và hai lần R ngược cho R2, xoay sai và sửa độc lập, chờ cả hai READY rồi xoay thêm và hoàn tác. Kiểm tra resync, ngắt và kết nối lại một bên, đổi chỗ nhiều lần (một hình mỗi bên), xáo mới giữ nguyên cube và pin, Moves và số lượt không tăng. Lặp với nền sáng và VI/EN.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+BATTLE-04: Kiểm tra Classic lệch giờ, 14999/15000/16999/17000ms, Race trước và đúng GO, DNF thủ công và mất BLE, kết quả bên kia không đổi, ván mới giữ BLE.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+BATTLE-05: Kiểm hòa cùng centisecond, +2 đảo kết quả, một/hai DNF, chạm 1 mở tổng kết, đấu lại giữ BLE, xác nhận reset, mở chi tiết và tải lại lịch sử; số solve Timer không đổi.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+BATTLE-06: Classic và Race với KK, KS, SK, SS. Kiểm tra giữ đồng thời, đổi phím, repeat, khóa phương thức, lịch sử và bỏ qua Moves/TPS thiếu.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.

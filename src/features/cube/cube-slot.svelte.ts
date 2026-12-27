@@ -6,6 +6,8 @@ import {
 } from '../../adapters/bluetooth/gan-cube';
 import {
   applyFaceMove,
+  SmartScrambleTracker,
+  type SmartScrambleSnapshot,
   ganGyroToSceneQuaternion,
   relativeGyroQuaternion,
   IDENTITY_QUATERNION,
@@ -45,6 +47,23 @@ export class CubeSlot {
   private turns: Move[] = [];
   count = $state(0);
   facelets: string | null = null;
+  // Opt-in for Battle only. Never feed the renderer's solved placeholder to validation.
+  onBattleEvent?: (kind: 'move' | 'sync' | 'lost', ms: number) => void;
+  private tracker?: SmartScrambleTracker;
+  progress = $state.raw<SmartScrambleSnapshot | null>(null);
+  get ready() {
+    return (
+      this.status === 'Connected' &&
+      !this.syncing &&
+      !this.error &&
+      this.progress?.phase === 'READY'
+    );
+  }
+  setScramble(alg: string) {
+    this.tracker ??= new SmartScrambleTracker();
+    if (this.facelets) this.tracker.syncFacelets(this.facelets);
+    this.progress = this.tracker.setScramble(alg);
+  }
   syncing = $state(false);
   get history(): readonly Move[] {
     return this.turns;
@@ -134,6 +153,7 @@ export class CubeSlot {
     this.name = result.handle.deviceName;
     this.status = 'Connected';
     if (!this.facelets) this.waitForState();
+    else this.onBattleEvent?.('sync', performance.now());
   }
   private waitForState() {
     this.syncing = true;
@@ -171,16 +191,23 @@ export class CubeSlot {
       clearTimeout(this.syncTimer);
       this.error = null;
       this.facelets = event.facelets;
+      if (this.tracker)
+        this.progress = this.tracker.syncFacelets(event.facelets);
+      this.onBattleEvent?.('sync', event.receivedAtMs);
       for (const listener of this.renderers)
         listener({ type: 'sync', facelets: event.facelets });
     }
     if (event.type === 'MOVE') {
       this.turns.push(event);
       this.count = this.turns.length;
-      if (this.facelets)
+      if (this.tracker) {
+        this.progress = this.tracker.applyMove(event.move).snapshot;
+        this.facelets = this.progress.currentFacelets;
+      } else if (this.facelets)
         this.facelets = applyFaceMove(this.facelets, event.move);
       for (const listener of this.renderers)
         listener({ type: 'move', move: event.move });
+      this.onBattleEvent?.('move', event.receivedAtMs);
     }
   }
   private latestMs = 0;
@@ -195,12 +222,14 @@ export class CubeSlot {
     this.home = this.raw = null;
     this.resetGyro();
     this.facelets = null;
+    if (this.tracker) this.progress = this.tracker.resetDisconnected();
     for (const listener of this.renderers)
       listener({ type: 'sync', facelets: SOLVED_FACELETS });
     this.deviceId = this.name = '';
     this.battery = this.lastEventMs = null;
     this.clearHistory();
     this.status = 'Disconnected';
+    this.onBattleEvent?.('lost', performance.now());
   }
   async disconnect() {
     if (!this.attempt || this.status === 'Disconnecting…') return;

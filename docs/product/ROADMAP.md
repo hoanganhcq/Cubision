@@ -785,3 +785,25 @@ Nền tảng hai GAN tại `/dev/dual-cube`, không triển khai luật, timer h
 ## Local Battle 1v1 — Giai đoạn 2
 
 UI `/battle`, hai GAN, scramble chung, cấu hình và lịch sử trống. Chưa triển khai luật trận, timer hoặc tính điểm. Cần thử hai GAN vật lý.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+Đã bổ sung kiểm tra xáo và READY độc lập, hỗ trợ hai GAN Gen4 giả lập trên Chromium desktop/mobile. Chưa xác minh hai thiết bị vật lý. Inspection, timer và điểm chưa triển khai.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+Classic và Race, phát hiện giải xong, DNF và chuyển ván. Chưa kiểm chứng BLE vật lý, chưa tính điểm hoặc ghi lịch sử.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+BATTLE-05: Tính điểm, tổng kết và lưu lịch sử ván cục bộ. Chưa có Replay, CFOP hoặc khôi phục trận đang chơi sau reload.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+Hybrid Battle hỗ trợ bốn tổ hợp với Classic và Race; kiểm tra bằng GAN giả lập không thay thế phần cứng.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.

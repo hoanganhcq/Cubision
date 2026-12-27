@@ -282,3 +282,25 @@ Hai cột bằng nhau (xếp dọc trên màn hình hẹp), Player 1 xanh dươn
 ## Local Battle 1v1 — Giai đoạn 2
 
 Đấu đôi: hai cột chia bằng nét mảnh trên nền ứng dụng. Tỷ số, ván và thể thức ở giữa phía trên; xanh dương/cam đi theo người chơi. Nhấn tên để sửa, Enter hoặc rời ô để lưu, Escape hủy. Connect nằm trên khối mờ; khi kết nối có pin, ngắt, reset gyro và đồng bộ. Lịch sử thu gọn; 0.00 và TPS — chỉ là hiển thị chờ.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+Mỗi bên gạch chân bước hiện tại theo màu người chơi, tô xanh bước đã xong và báo ½ cho bước đôi đang dở. Hiện tối đa 12 bước hoàn tác, nếu vượt giới hạn hoặc không nhận diện được trạng thái thì hướng dẫn giải lại. Báo sẵn sàng chung chỉ khi cả hai đúng đích.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+Khi cả hai READY, ẩn scramble, giữ cube, hiển thị cảnh báo chung, timer màu từng bên, Moves, TPS và DNF. Kết thúc cả hai hiện Ván tiếp theo.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+Tô nền bên thắng, đánh dấu sao, hiển thị cách biệt. Mở từng dòng lịch sử để xem chi tiết. Tổng kết khi đủ điểm: Đấu lại, Trận mới, Đóng. Xác nhận khi đặt lại trận đã có kết quả.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+Chọn phương thức cạnh tên. Keyboard thay BLE bằng nhãn phím và cube đích; giữ đủ 300 ms hiện xanh. Không hiển thị Moves/TPS không đo được. Race cảnh báo không phát hiện xoay sớm.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
