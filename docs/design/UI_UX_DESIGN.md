@@ -274,3 +274,11 @@ Lịch sử, Xem khối và Thống kê phiên mỗi bảng có một tay nắm 
 Khi hình nền tùy chỉnh đang được dùng, các thẻ lịch sử, xem khối, thống kê và nút trên thanh công cụ dùng lớp nền bán trong suốt theo theme. Chỉ làm mờ hình nền phía sau thẻ, không làm mờ chữ, icon hay khối Rubik. Hộp thoại và menu vẫn giữ nền hiện có; đặt lại hình nền sẽ khôi phục kiểu thẻ mặc định.
 
 Hiển thị vị trí thả/chọn tệp, dung lượng thư viện, danh sách thumbnail, tên/kích thước, nút xóa và đặt lại mặc định. Preview trong Appearance thay đổi ngay theo slider; lưu ngay và ngôn ngữ theo VI/EN hiện hành. Layer nền không nhận input, không tạo scroll; khi xem preview chỉ preview được phát video.
+
+## Dual Cube
+
+Hai cột bằng nhau (xếp dọc trên màn hình hẹp), Player 1 xanh dương, Player 2 cam. Mỗi bảng có kết nối, MAC dự phòng, pin, ID rút gọn, CubeOrbit, tổng bước, bước cuối, thời điểm nhận event theo ms từ time origin và 60 bước mới nhất. Nhấp đúp để đặt lại gyro; ngắt kết nối xóa trạng thái của riêng bảng đó.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+Đấu đôi: hai cột chia bằng nét mảnh trên nền ứng dụng. Tỷ số, ván và thể thức ở giữa phía trên; xanh dương/cam đi theo người chơi. Nhấn tên để sửa, Enter hoặc rời ô để lưu, Escape hủy. Connect nằm trên khối mờ; khi kết nối có pin, ngắt, reset gyro và đồng bộ. Lịch sử thu gọn; 0.00 và TPS — chỉ là hiển thị chờ.

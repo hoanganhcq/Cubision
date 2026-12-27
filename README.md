@@ -107,3 +107,11 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 Trong Cài đặt → Hiển thị → Hình nền, chọn hoặc thả ảnh/video cục bộ, chỉnh hình nền trực tiếp và quản lý thư viện. Tùy chỉnh lưu ngay, độc lập với nút Lưu của Cài đặt. Hình nền không nằm trong bản sao lưu lượt giải.
+
+## Dual Cube
+
+Chạy `pnpm dev`, mở `/dev/dual-cube` trên localhost (hoặc HTTPS) bằng Chrome/Edge hỗ trợ Web Bluetooth. Kết nối lần lượt hai GAN khác ID; nhập MAC từng khối nếu được hỏi. Không có mục điều hướng hay ghi lượt giải. [Checklist thiết bị](docs/testing/TEST_CASES.md#dual-cube).
+
+## Local Battle 1v1 — Giai đoạn 2
+
+Chọn **Đấu đôi / Battle** hoặc mở `/battle` để kết nối hai GAN, sửa tên, xem scramble chung và số bước. Cài đặt trận đấu có thể đổi thể thức, Inspection, vị trí và đặt lại trận. Giai đoạn 2 chưa chạy đồng hồ, chấm điểm hay ghi kết quả. Rời Battle sẽ ngắt hai cube.

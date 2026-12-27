@@ -777,3 +777,11 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 Custom Background bổ sung vào Appearance, local-only và ngoài dữ liệu solves/sessions. Xem [yêu cầu](../requirements/SRS.md#custom-background) và [kiểm thử](../testing/TEST_CASES.md#custom-background).
+
+## Dual Cube
+
+Nền tảng hai GAN tại `/dev/dual-cube`, không triển khai luật, timer hoặc lưu trận. Mock kiểm tra hai luồng xen kẽ và vòng đời kết nối; [kiểm tra phần cứng](../testing/TEST_CASES.md#dual-cube) chưa chạy.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+UI `/battle`, hai GAN, scramble chung, cấu hình và lịch sử trống. Chưa triển khai luật trận, timer hoặc tính điểm. Cần thử hai GAN vật lý.

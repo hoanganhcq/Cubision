@@ -1,5 +1,5 @@
 import { createCipheriv } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { TwistyPlayer } from 'cubing/twisty';
 import { appReady } from './backup-helpers';
 
@@ -429,4 +429,233 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
       }),
     )
     .toBe(true);
+});
+
+async function mockDualGan(page: Page) {
+  const encrypt = createGen4Encryptor(TEST_MAC);
+  await page.addInitScript(
+    ({ mac, solved, battery }) => {
+      localStorage.setItem(
+        'cubision:gan-mac-v1',
+        JSON.stringify({ 'id:first': mac, 'id:second': mac }),
+      );
+      function mockDevice(id: string) {
+        class TrackedTarget extends EventTarget {
+          override removeEventListener(
+            type: string,
+            listener: EventListenerOrEventListenerObject | null,
+          ) {
+            super.removeEventListener(type, listener);
+            sessionStorage.setItem(id + ':' + type, 'removed');
+          }
+        }
+        const state = Object.assign(new TrackedTarget(), {
+          value: new DataView(new ArrayBuffer(0)),
+          async startNotifications() {},
+          async stopNotifications() {},
+        });
+        function send(bytes: number[]) {
+          state.value = new DataView(new Uint8Array(bytes).buffer);
+          state.dispatchEvent(new Event('characteristicvaluechanged'));
+        }
+        window.addEventListener(id, (e) => {
+          if (e instanceof CustomEvent) send(e.detail);
+        });
+        let sent = false;
+        const cmd = {
+          async writeValue() {
+            if (!sent) {
+              sent = true;
+              send(solved);
+              send(battery);
+            }
+          },
+        };
+        const service = {
+          uuid: '00000010-0000-fff7-fff6-fff5fff4fff0',
+          async getCharacteristic(uuid: string) {
+            return uuid.startsWith('0000fff5') ? cmd : state;
+          },
+        };
+        return Object.assign(new TrackedTarget(), {
+          name: 'GAN Mock',
+          id,
+          gatt: {
+            connected: true,
+            async connect() {
+              return {
+                async getPrimaryServices() {
+                  return [service];
+                },
+              };
+            },
+            disconnect() {
+              this.connected = false;
+            },
+          },
+        });
+      }
+      const first = mockDevice('first'),
+        second = mockDevice('second');
+      const queue = [first, first, second];
+      Object.defineProperty(navigator, 'bluetooth', {
+        value: {
+          async requestDevice() {
+            return queue.shift();
+          },
+        },
+      });
+    },
+    {
+      mac: TEST_MAC,
+      solved: encrypt(buildGen4SolvedFacelets(10)),
+      battery: encrypt(buildGen4Battery(85)),
+    },
+  );
+  return encrypt;
+}
+
+test('dual GAN Gen4: same name, duplicate ID rejected, two independent 3D streams', async ({
+  page,
+}) => {
+  const encrypt = await mockDualGan(page);
+  await page.goto('/dev/dual-cube');
+  const a = page.getByRole('region', { name: 'Player 1' }),
+    b = page.getByRole('region', { name: 'Player 2' });
+  await expect(page.locator('twisty-player')).toHaveCount(2);
+  await a.getByRole('button').first().click();
+  await expect(a).toContainText('85%');
+  await b.getByRole('button').first().click();
+  await expect(b.getByRole('alert')).toContainText(/other player|người chơi/);
+  await b.getByRole('button').first().click();
+  await expect(b).toContainText('85%');
+  await page.evaluate(
+    ({ r, u }) => {
+      window.dispatchEvent(new CustomEvent('first', { detail: r }));
+      window.dispatchEvent(new CustomEvent('second', { detail: u }));
+    },
+    {
+      r: encrypt(buildGen4Move('R', 11, 500)),
+      u: encrypt(buildGen4Move('U', 11, 600)),
+    },
+  );
+  await expect(a.locator('dd').first()).toHaveText('R');
+  await expect(b.locator('dd').first()).toHaveText('U');
+  for (const panel of [a, b]) {
+    await expect
+      .poll(() =>
+        panel.locator('twisty-player').evaluate(async (p: TwistyPlayer) =>
+          (await p.experimentalModel.currentPattern.get()).experimentalIsSolved(
+            {
+              ignorePuzzleOrientation: true,
+              ignoreCenterOrientation: true,
+            },
+          ),
+        ),
+      )
+      .toBe(false);
+  }
+  await a.getByRole('button').first().click();
+  await expect(a.locator('dd').nth(1)).toHaveText('0');
+  await expect(b.locator('dd').nth(1)).toHaveText('1');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect(b.locator('dd').nth(1)).toHaveText('0');
+  for (const id of ['first', 'second']) {
+    for (const type of [
+      'gattserverdisconnected',
+      'characteristicvaluechanged',
+    ]) {
+      expect(
+        await page.evaluate(
+          (key) => sessionStorage.getItem(key),
+          id + ':' + type,
+        ),
+      ).toBe('removed');
+    }
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test('Battle: shared scramble, independent GANs, settings and teardown without a solve', async ({
+  page,
+}) => {
+  const encrypt = await mockDualGan(page);
+  await page.goto('/');
+  await appReady(page);
+  const original = await page.getByTestId('scramble').innerText();
+  await page.getByRole('button', { name: 'Đấu đôi' }).click();
+  await expect(page).toHaveURL(/\/battle$/);
+  const alg = page.getByTestId('battle-scramble');
+  await expect(alg.first()).toHaveText(/^[URFDLB]/);
+  await expect(alg.last()).toHaveText(await alg.first().innerText());
+  const a = page.getByRole('region', { name: 'Người chơi 1' });
+  const b = page.getByRole('region', { name: 'Người chơi 2' });
+  await a.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await expect(a).toContainText('85%');
+  await b.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await expect(b.getByRole('alert')).toBeVisible();
+  await b.getByRole('button', { name: 'Kết nối', exact: true }).click();
+  await expect(b).toContainText('85%');
+  await page.evaluate(
+    (bytes) =>
+      window.dispatchEvent(new CustomEvent('first', { detail: bytes })),
+    encrypt(buildGen4Move('R', 11, 500)),
+  );
+  await expect(a.locator('.metrics b').first()).toHaveText('1');
+  await expect(b.locator('.metrics b').first()).toHaveText('0');
+  for (const panel of [a, b]) {
+    await expect
+      .poll(() =>
+        panel.locator('twisty-player').evaluate(async (p: TwistyPlayer) =>
+          (await p.experimentalModel.currentPattern.get()).experimentalIsSolved(
+            {
+              ignorePuzzleOrientation: true,
+              ignoreCenterOrientation: true,
+            },
+          ),
+        ),
+      )
+      .toBe(panel === b);
+  }
+  await a.getByTitle('Đổi tên').click();
+  await page.getByRole('textbox', { name: 'Đổi tên' }).fill('Minh');
+  await page.keyboard.press('Enter');
+  const settings = page.getByRole('button', { name: 'Cài đặt trận đấu' });
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Cài đặt trận đấu' });
+  for (const format of ['5', '7', 'endless', 'target'])
+    await dialog.getByRole('combobox').selectOption(format);
+  await dialog.getByRole('spinbutton').fill('4');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByText('Đổi vị trí').click();
+  await expect(page.locator('.scoreboard')).toContainText('Chạm 4 · 15s');
+  const right = page.locator('.arena section').last();
+  await expect(right).toContainText('Minh');
+  await expect(right.locator('.metrics b').first()).toHaveText('1');
+  await expect(right.locator('.clock')).toHaveText('0.00');
+  await settings.click();
+  await dialog.getByText('Đặt lại trận').click();
+  await expect(right.locator('.metrics b').first()).toHaveText('0');
+  await expect(right).toContainText('85%');
+  await page.locator('.battle summary').click();
+  await expect(page.getByText(/Chưa có ván đấu/)).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.goBack();
+  await expect(page.getByTestId('scramble')).toHaveText(original);
+  await expect(page.getByTestId('solve-count')).toHaveText('0');
+  for (const id of ['first', 'second'])
+    expect(
+      await page.evaluate(
+        (key) => sessionStorage.getItem(key),
+        id + ':characteristicvaluechanged',
+      ),
+    ).toBe('removed');
 });

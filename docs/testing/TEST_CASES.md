@@ -1124,3 +1124,18 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 TC-BG-001 cũng kiểm tra lớp mờ của thẻ lịch sử ở giao diện tối/sáng khi có hình nền, và kiểu mặc định sau khi đặt lại.
 
 **TC-BG-001:** Tệp giả PNG bị từ chối; ảnh thật tạo thumbnail và xuất hiện trong preview; chỉnh sáng, reload, reset, chọn lại và xóa bằng nút vẫn hiện với tên tệp dài. **TC-BG-002:** WebM VP8 dọc 2160 × 3840, chỉ một video muted; thay tốc độ, đóng Settings và bật/tắt reduced motion để kiểm chuyển video ↔ poster. Xem [E2E](../../tests/e2e/background.spec.ts).
+
+## Dual Cube
+
+FR-DUAL-001 — checklist hai GAN thật (chưa chạy). Ghi model, firmware, OS, browser và kết quả từng bước.
+
+- [ ] Dùng Chrome/Edge hỗ trợ Web Bluetooth, HTTPS hoặc localhost. Ghi số lượt/phiên trước thử. Mở `/dev/dual-cube`, kiểm tra desktop/mobile, theme và nền.
+- [ ] Kết nối A, nhập MAC nếu hỏi. Kiểm tra ID, pin, màu các mặt. Hủy chooser B rồi chọn lại A cho Player 2: phải cảnh báo, A vẫn nhận bước.
+- [ ] Kết nối B, kể cả khi tên giống A. Xoay từng bên rồi đồng thời tốc độ cao với chuỗi đã biết. So thứ tự, tổng, bước cuối, timestamp và hai mô hình với khối thật.
+- [ ] Xoay toàn khối và reset gyro riêng. Clear một bên không đổi mô hình; Resync phản ánh trạng thái thật và không xóa lịch sử.
+- [ ] Ngắt bằng nút, tắt nguồn hoặc đưa từng cube ra ngoài tầm. Kết nối lại nhiều lần, kiểm tra không nhân đôi bước, không nhận bước cũ, bên kia vẫn chạy.
+- [ ] Rời trang khi đang ghép và khi đã kết nối; kiểm tra giải phóng BLE. Trở lại timer, kiểm số lượt/phiên không đổi, thử một lượt smart cube thông thường.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+FR-BATTLE-001: mở trực tiếp và từ nav; kiểm tra cùng scramble, sửa tên, từng thể thức, swap giữ kết nối/màu/bước, reset giữ pin và xóa bước, lịch sử rỗng, Back trả về scramble luyện tập ban đầu. Với hai GAN thật: thử nhập MAC, xoay đồng thời, kiểm tra 3D/gyro, đổi vị trí, mất kết nối một bên và rời trang. Không tạo solve hay chạy đồng hồ.

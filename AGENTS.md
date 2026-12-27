@@ -85,3 +85,11 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 Custom Background: camera/BLE và timer FSM không đổi. Blob/thumbnail ở IndexedDB riêng, lựa chọn và tùy chỉnh lưu ngay trong localStorage. Không đưa media vào luồng backup/restore solves/sessions. Xem [SRS](docs/requirements/SRS.md#custom-background).
+
+## Dual Cube
+
+`/dev/dual-cube` là trang chẩn đoán riêng: mỗi CubeSlot sở hữu một stream, chỉ chia sẻ tập ID đã giữ trước GATT. Không nối với timer, solve/session hay logic thi đấu. Kiểm thử mock không thay cho hai thiết bị thật.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+`/battle` dùng hai CubeSlot riêng với CubeOrbit và ScrambleQueue riêng cho trận; không dùng timer, kiểm scramble, tính điểm, TPS hoặc lưu lượt. Giữ nguyên `/dev/dual-cube`. Đổi chỗ phải giữ đúng tên, màu và kết nối theo player.

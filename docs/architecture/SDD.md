@@ -363,3 +363,11 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 [Feature Background](../../src/features/background/) tách xác thực container/giải mã khỏi UI và thư viện Dexie. Layer cố định chuyển quyền phát giữa ambient và preview, xử lý visibility/reduced motion và chỉ đọc trạng thái timer; không thêm vòng lặp render/timing. Blob URL được thu hồi theo vòng đời media.
+
+## Dual Cube
+
+Trang tải động thay vì mount App. `gan-web-bluetooth` 3.0.2 tạo driver, GATT và stream riêng; promise preload chỉ chia sẻ module. Callback MAC đầu tiên giữ ID trước GATT, không dùng tên để phân biệt hoặc tra MAC ở Dual. Mỗi CubeSlot nhận connector qua constructor, dùng token AbortController theo lần kết nối, giải phóng khi lỗi/ngắt/pagehide. MOVE cập nhật RAM và CubeOrbit trực tiếp; gyro đi qua listener riêng và nội suy sẵn có, chỉ cập nhật đồng hồ gyro theo frame. Không dùng SmartCubeController gắn TimerEngine.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+App định tuyến Battle bằng History API, không mount TimerSurface trong Battle. Vào Battle ngắt GAN luyện tập; rời Battle hủy hàng đợi scramble trận và ngắt hai CubeSlot. Hai BattlePlayer có key theo ID cố định, đổi vị trí không dựng lại renderer. Không dùng hàng đợi luyện tập cho thao tác xáo trận.

@@ -1053,3 +1053,11 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 **FR-BG-001.** Cài đặt → Hiển thị → Hình nền chấp nhận JPEG/PNG/WebP/AVIF tĩnh (10 MB, 8,3 MP) và MP4 H.264/WebM VP8 hoặc VP9 (50 MB, tối đa 3840 × 2160 ngang hoặc 2160 × 3840 dọc, 60 giây). Kiểm tra container/codec, metadata và frame giải mã; tối đa 10 mục và 200 MB gồm thumbnail. Dữ liệu chỉ lưu cục bộ.
 
 **FR-BG-002.** Thư viện cho phép chọn, xóa, đặt lại mặc định; live preview chỉnh sáng, mờ, phủ tối, bão hòa, fit, vị trí và tốc độ video. Video luôn im lặng; dừng khi inspection hoặc tab trình duyệt bị ẩn, mặc định dừng và giảm sáng khi giải. Reduced motion hoặc lỗi phát dùng thumbnail tĩnh. Không đổi endpoint timer.
+
+## Dual Cube
+
+FR-DUAL-001: `/dev/dual-cube` cho phép hai GAN khác BluetoothDevice.id cùng hoạt động. Chọn trùng, hủy, lỗi, mất kết nối hoặc kết nối lại một bên không làm thay đổi bên kia. Nhận đủ MOVE theo thứ tự adapter, không throttle; hiển thị pin, định danh rút gọn, thời điểm nhận, mô hình và lịch sử riêng. Clear chỉ xóa lịch sử; Resync yêu cầu facelets và pin, không ghi trạng thái solved. Rời trang ngắt cả hai; không tạo lượt hay trận đấu.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+FR-BATTLE-001: mở `/battle` trực tiếp hoặc từ điều hướng khi không có lượt đang hoạt động. Hai bên dùng cùng scramble 333, BLE và số bước độc lập. Sửa tên, đổi vị trí, chọn Best of 3/5/7, First to N nguyên dương, Endless và tùy chọn Inspection 15s. Reset về ván 1, 0–0, xóa bước và lịch sử trận, xáo mới, giữ kết nối/tên/thể thức. Không xác minh scramble, chạy timer/inspection, tính TPS, điểm hoặc người thắng.

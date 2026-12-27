@@ -264,3 +264,11 @@ Preferences thêm boolean `smartInspectionEnabled`, mặc định false, độc 
 ## Custom Background
 
 IndexedDB riêng `cubision-backgrounds` v1, table `media` khóa `id` UUID, mỗi mục chứa `name`, `kind`, `blob`, `thumbnail`. Quota ứng dụng kiểm trong transaction thêm mục. `cubision.background` trong localStorage giữ ID và cấu hình hiển thị được validate khi đọc. Media bị mất thì quay về nền mặc định; không sửa schema DB chính hay backup JSON/CSV.
+
+## Dual Cube
+
+Không đổi IndexedDB v1, backup hoặc session. Dual chỉ đọc tùy chọn ứng dụng; cache MAC cục bộ theo ID. Mỗi kết nối giữ MOVE (move, serial, cubeTimestamp nullable, receivedAtMs monotonic) trong RAM đến khi xóa hoặc ngắt. Không so sánh đồng hồ phần cứng giữa hai cube.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+Cấu hình, tên, thứ tự, điểm khởi tạo, ván và lịch sử rỗng chỉ ở RAM trong thời gian mở Battle. Không ghi solve/session, không đổi schema, bản sao lưu hoặc cấu hình inspection luyện tập. Cache MAC theo ID như Dual Cube.

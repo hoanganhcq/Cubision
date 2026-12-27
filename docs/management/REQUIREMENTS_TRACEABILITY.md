@@ -199,3 +199,11 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 FR-BG-001 → TC-BG-001 (xác thực, thư viện). FR-BG-002 → TC-BG-001/002 (tùy chỉnh, lưu, poster, một video). Kiểm quota hệ điều hành và codec/phần cứng ngoài Chromium cần xác nhận riêng.
+
+## Dual Cube
+
+FR-DUAL-001 → [adapter](../../src/adapters/bluetooth/gan-cube.ts), [CubeSlot](../../src/features/cube/cube-slot.svelte.ts), [trang thử](../../src/features/cube/DualCube.svelte) → [unit](../../tests/unit/dual-cube.test.ts), [GATT E2E](../../tests/e2e/smart-cube.spec.ts), [checklist](../testing/TEST_CASES.md#dual-cube).
+
+## Local Battle 1v1 — Giai đoạn 2
+
+FR-BATTLE-001 → [Battle](../../src/features/battle/Battle.svelte), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte) → [E2E GAN](../../tests/e2e/smart-cube.spec.ts).

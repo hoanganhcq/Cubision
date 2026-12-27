@@ -73,6 +73,7 @@ export interface GanDeviceHint {
 }
 
 export interface GanDeviceIdentity {
+  readonly gatt?: { disconnect(): void } | undefined;
   readonly id?: string | undefined;
   readonly name?: string | undefined;
 }
@@ -97,6 +98,9 @@ export type GanMacProvider = (
 export type GanConnectStage = 'selecting' | 'pairing';
 
 export interface ConnectGanOptions {
+  /** Called once after selection and before GAN opens GATT. Throw to reject. */
+  readonly claimDevice?: (id: string) => void;
+  readonly signal?: AbortSignal;
   readonly onEvent: (event: GanAdapterEvent) => void;
   readonly onStage?:
     ((stage: GanConnectStage, device?: GanDeviceIdentity) => void) | undefined;
@@ -289,14 +293,26 @@ export async function connectGanSmartCube(
   let selectedDevice: GanDeviceIdentity = {};
   let pendingManualMac: string | null = null;
   let announcedPairing = false;
+  let selectedGatt: { disconnect(): void } | undefined;
+  // A name fallback is ambiguous when two GAN devices advertise the same name.
+  const cacheIdentity = (name = selectedDevice.name): GanDeviceIdentity =>
+    options.claimDevice
+      ? { id: selectedDevice.id }
+      : { id: selectedDevice.id, name };
 
   const macProvider: GanMacProvider = async (device, isFallbackCall) => {
+    options.signal?.throwIfAborted();
+    if (!announcedPairing && options.claimDevice) {
+      if (!device.id) throw new Error('Missing Bluetooth device ID');
+      options.claimDevice(device.id);
+      selectedGatt = device.gatt;
+    }
     selectedDevice = { id: device.id, name: device.name };
     if (!announcedPairing) {
       announcedPairing = true;
       options.onStage?.('pairing', selectedDevice);
     }
-    const saved = getSavedGanMac(selectedDevice, storage);
+    const saved = getSavedGanMac(cacheIdentity(), storage);
     if (!isFallbackCall) {
       return saved;
     }
@@ -319,8 +335,13 @@ export async function connectGanSmartCube(
   try {
     const connectFn =
       options.connectImpl ?? (await preloadGanBluetooth()).connectGanCube;
+    options.signal?.throwIfAborted();
     options.onStage?.('selecting');
     const conn = await connectFn(macProvider);
+    if (options.signal?.aborted) {
+      await conn.disconnect();
+      return { ok: false, code: 'CANCELLED' };
+    }
     if (!announcedPairing) {
       announcedPairing = true;
       options.onStage?.('pairing', {
@@ -329,10 +350,9 @@ export async function connectGanSmartCube(
       });
     }
 
-    const deviceIdentity: GanDeviceIdentity = {
-      id: selectedDevice.id,
-      name: conn.deviceName || selectedDevice.name,
-    };
+    const deviceIdentity = cacheIdentity(
+      conn.deviceName || selectedDevice.name,
+    );
 
     // Auto-persist immediately only when discovered via BLE advertisement (not unverified manual input).
     const autoMac = normalizeMacAddress(conn.deviceMAC);
@@ -366,6 +386,7 @@ export async function connectGanSmartCube(
 
     const subscription = conn.events$.subscribe((raw: GanCubeEvent) => {
       const receivedAtMs = clock.now();
+      if (closed) return;
       switch (raw.type) {
         case 'FACELETS':
           receivedFacelets = true;
@@ -441,6 +462,14 @@ export async function connectGanSmartCube(
       return commandQueue;
     };
 
+    const abort = () => {
+      if (closed) return;
+      closed = true;
+      clearRetryTimer();
+      subscription.unsubscribe();
+      void conn.disconnect().catch(() => {});
+    };
+    options.signal?.addEventListener('abort', abort, { once: true });
     const settleMs = options.settleDelayMs ?? (options.connectImpl ? 0 : 60);
     if (settleMs > 0) {
       await new Promise((r) => setTimeout(r, settleMs));
@@ -448,6 +477,8 @@ export async function connectGanSmartCube(
 
     // Initial state sync sequence: serialized over BLE GATT so writes never collide.
     await sendSafe({ type: 'REQUEST_FACELETS' });
+    options.signal?.removeEventListener('abort', abort);
+    if (closed) return { ok: false, code: 'CANCELLED' };
     void sendSafe({ type: 'REQUEST_HARDWARE' });
     void sendSafe({ type: 'REQUEST_BATTERY' });
 
@@ -491,6 +522,7 @@ export async function connectGanSmartCube(
 
     return { ok: true, handle };
   } catch (error) {
+    selectedGatt?.disconnect();
     return {
       ok: false,
       ...classifyConnectError(error, cancelledByMacPrompt),
