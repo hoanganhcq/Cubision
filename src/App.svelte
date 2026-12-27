@@ -48,6 +48,7 @@
   import BackgroundMedia from './features/background/BackgroundMedia.svelte';
   import { BackgroundLibrary } from './features/background/library.svelte';
   import { revealTheme, stopThemeTransition } from './ui/theme-transition';
+  import { transitionTab } from './ui/tab-transition';
   import { spotlight } from './ui/spotlight';
   import { keepScreenAwake } from './adapters/wake-lock';
   import {
@@ -80,6 +81,7 @@
   const isBattlePath = () => /^\/battle\/?$/.test(location.pathname);
   let tab = $state(isBattlePath() ? 'battle' : 'timer');
   function navigate(next: string, fromHistory = false) {
+    const prev = tab;
     if ((next === 'battle') !== (tab === 'battle')) {
       if (!fromHistory) {
         window.history.replaceState({ tab }, '', location.href);
@@ -94,9 +96,11 @@
         void smartCube.disconnect();
       }
     }
-    tab = next;
-    window.scrollTo(0, 0);
-    if (next === 'timer') requestAnimationFrame(focusTimer);
+    transitionTab(prev, next, options.reduced || fromHistory, () => {
+      tab = next;
+      window.scrollTo(0, 0);
+      if (next === 'timer') requestAnimationFrame(focusTimer);
+    });
   }
   function restoreTab(event: PopStateEvent) {
     if (isBattlePath() === (tab === 'battle')) return;

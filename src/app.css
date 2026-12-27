@@ -4097,6 +4097,65 @@ kbd {
 .theme-reveal::view-transition-new(root) {
   animation: reveal-theme 520ms ease-in-out both;
 }
+html[data-tab-transition] #main {
+  view-transition-name: tab-content;
+}
+html[data-tab-transition]::view-transition-old(root),
+html[data-tab-transition]::view-transition-new(root) {
+  animation: none;
+}
+html[data-tab-transition='forward']::view-transition-old(tab-content) {
+  animation: tab-out-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-tab-transition='forward']::view-transition-new(tab-content) {
+  animation: tab-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-tab-transition='backward']::view-transition-old(tab-content) {
+  animation: tab-out-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-tab-transition='backward']::view-transition-new(tab-content) {
+  animation: tab-in-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tab-out-left {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: -14px 0;
+  }
+}
+@keyframes tab-in-right {
+  from {
+    opacity: 0;
+    translate: 14px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes tab-out-right {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 14px 0;
+  }
+}
+@keyframes tab-in-left {
+  from {
+    opacity: 0;
+    translate: -14px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
 @keyframes reveal-theme {
   from {
     clip-path: circle(0px at var(--reveal-origin));
