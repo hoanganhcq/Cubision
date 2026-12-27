@@ -199,3 +199,33 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 FR-BG-001 → TC-BG-001 (xác thực, thư viện). FR-BG-002 → TC-BG-001/002 (tùy chỉnh, lưu, poster, một video). Kiểm quota hệ điều hành và codec/phần cứng ngoài Chromium cần xác nhận riêng.
+
+## Dual Cube
+
+FR-DUAL-001 → [adapter](../../src/adapters/bluetooth/gan-cube.ts), [CubeSlot](../../src/features/cube/cube-slot.svelte.ts), [trang thử](../../src/features/cube/DualCube.svelte) → [unit](../../tests/unit/dual-cube.test.ts), [GATT E2E](../../tests/e2e/smart-cube.spec.ts), [checklist](../testing/TEST_CASES.md#dual-cube).
+
+## Local Battle 1v1 — Giai đoạn 2
+
+FR-BATTLE-001 → [Battle](../../src/features/battle/Battle.svelte), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte) → [E2E GAN](../../tests/e2e/smart-cube.spec.ts).
+
+## Local Battle 1v1 — Giai đoạn 3
+
+BATTLE-03 → SmartScrambleTracker / CubeSlot / BattlePlayer → [unit](../../tests/unit/dual-cube.test.ts) và [E2E GAN Gen4](../../tests/e2e/smart-cube.spec.ts).
+
+## Local Battle 1v1 — Giai đoạn 4
+
+BATTLE-04 → [battle.ts](../../src/core/timer/battle.ts) → [unit](../../tests/unit/battle.test.ts), [GAN mock](../../tests/e2e/smart-cube.spec.ts).
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+BATTLE-05 → [scoring](../../src/core/timer/scoring.ts), [IndexedDB](../../src/data/battle-history.ts) → [unit](../../tests/unit/scoring.test.ts), [GAN mock](../../tests/e2e/smart-cube.spec.ts).
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+BATTLE-06 → Battle, BattlePlayer, scoring → [E2E](../../tests/e2e/smart-cube.spec.ts), [unit](../../tests/unit/scoring.test.ts).
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.

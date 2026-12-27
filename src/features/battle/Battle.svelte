@@ -1,0 +1,821 @@
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import {
+    Swords,
+    SlidersHorizontal,
+    ArrowLeftRight,
+    RotateCcw,
+    ChevronDown,
+    History,
+    Shuffle,
+    X,
+  } from '@lucide/svelte';
+  import Button from '../../ui/button/Button.svelte';
+  import { t } from '../../ui/i18n.svelte';
+  import { CubeSlot } from '../cube/cube-slot.svelte';
+  import {
+    isWebBluetoothSupported,
+    preloadGanBluetooth,
+  } from '../../adapters/bluetooth/gan-cube';
+  import { ScrambleQueue, type ScrambleView } from '../cube/scramble';
+  import BattlePlayer from './BattlePlayer.svelte';
+
+  const reserved = new Set<string>();
+  const formats = ['3', '5', '7', 'target', 'endless'] as const;
+  type Format = (typeof formats)[number];
+  const players = [1, 2].map((id) => ({ id, cube: new CubeSlot(reserved) }));
+  let swapped = $state(false);
+  let format = $state<Format>('3');
+  let target = $state(3);
+  let inspection = $state(false);
+  let settings: HTMLDialogElement;
+  const sides = $derived(swapped ? [...players].reverse() : players);
+
+  import { goal, score, stats, time, type Row } from '../../core/timer/scoring';
+  import { formatDuration } from '../../core/timer/format-duration';
+  import { rounds } from '../../data/battle-history';
+  let names = $state(['', '']);
+  const display = (i: number) => names[i] || t('Player') + ' ' + (i + 1);
+  let summary: HTMLDialogElement;
+  let history = $state.raw<Row[]>([]);
+  let failed = $state(false);
+  let pending = $state.raw<Row[]>([]);
+  let matchId = $state(crypto.randomUUID());
+  let number = $state(1);
+  const rows = $derived(history.filter((r) => r.matchId === matchId));
+  const totals = $derived([stats(rows, 0), stats(rows, 1)]);
+  const last = $derived(rows.find((r) => r.round === number));
+  const champion = $derived(
+    totals.findIndex((v) => v.wins >= goal(format, target)),
+  );
+  function outcome(row: Row) {
+    return (
+      (row.winner === null ? t('Draw') : '★ ' + row.names[row.winner]) +
+      (row.gapCs === null ? '' : ' · ' + formatDuration(row.gapCs * 10))
+    );
+  }
+  async function save(row: Row) {
+    try {
+      await rounds.put(row);
+      pending = pending.filter((p) => p.id !== row.id);
+    } catch {
+      if (!pending.some((p) => p.id === row.id)) pending = [...pending, row];
+    }
+  }
+  async function load() {
+    try {
+      const stored = await rounds.orderBy('created').reverse().toArray();
+      const ids = new Set(history.map((r) => r.id));
+      history = [...history, ...stored.filter((r) => !ids.has(r.id))];
+      failed = false;
+    } catch {
+      failed = true;
+    }
+  }
+
+  let view = $state.raw<ScrambleView>({
+    current: null,
+    status: 'loading',
+    canBack: false,
+  });
+
+  import {
+    round,
+    advance,
+    dnf,
+    packet,
+    cue,
+    type Round,
+  } from '../../core/timer/battle';
+  import { isSolvedFacelets } from '../../core/cube/smart-cube';
+  let race = $state(false);
+  let active = $state<Round | null>(null);
+  let now = $state(0);
+  const finished = $derived(active?.lanes.every((l) => l.stopMs !== null));
+
+  $effect(() => {
+    if (!finished || !active) return;
+    const result = score(active, keyboard);
+    if (!result) return;
+    untrack(() => {
+      if (last) return;
+      const row: Row = {
+        ...result,
+        id: matchId + ':' + number,
+        matchId,
+        round: number,
+        created: Date.now(),
+        names: [display(0), display(1)],
+        scramble: view.current ?? '',
+        format: label(format),
+      };
+      history = [row, ...history];
+      void save(row);
+      if (champion >= 0) {
+        settings.close();
+        summary.showModal();
+      }
+    });
+  });
+  $effect(() => {
+    if (!finished || !last || champion >= 0) return;
+    const timer = setTimeout(() => {
+      number++;
+      next();
+    }, 2000);
+    return () => clearTimeout(timer);
+  });
+  import { DEFAULT_HOLD_MS } from '../../core/timer/timer-engine';
+  import { inspectionPenalty } from '../../core/timer/inspection';
+  const keyboard = $state([false, false]);
+  const keys = $state(['A', 'L']);
+  const choices = ['SPACE', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].filter(
+    (k) => !'SFMGN'.includes(k),
+  );
+  const confirmed = $state([false, false]);
+  const armed = $state([false, false]);
+  import { SvelteMap } from 'svelte/reactivity';
+  const holds = new SvelteMap<
+    number,
+    { at: number; timer: ReturnType<typeof setTimeout> }
+  >();
+  const locked = $derived(
+    !!active || confirmed.some(Boolean) || holds.size > 0,
+  );
+  function cancel(i: number) {
+    clearTimeout(holds.get(i)?.timer);
+    holds.delete(i);
+    armed[i] = false;
+  }
+  function cancelAll() {
+    cancel(0);
+    cancel(1);
+  }
+  function changeMode(i: number, value: boolean) {
+    if (locked) return;
+    cancelAll();
+    keyboard[i] = value;
+    if (value) void players[i]!.cube.disconnect();
+  }
+  function ready(i: number, ms: number) {
+    if (active) {
+      active.lanes[i]!.readyMs ??= ms;
+      return;
+    }
+    if (
+      race &&
+      !players.every((p, j) => (keyboard[j] ? confirmed[j] : p.cube.ready))
+    )
+      return;
+    now = ms;
+    active = round(ms, inspection, race, i);
+  }
+  function handleKey(e: KeyboardEvent) {
+    const ms = performance.now();
+    const key =
+      e.key === ' '
+        ? 'SPACE'
+        : e.type === 'keyup' &&
+            /^(Key[A-Z]|Digit[0-9])$/.test(e.code) &&
+            e.key.length === 1 &&
+            !/[a-z0-9]/i.test(e.key)
+          ? e.code.slice(-1)
+          : e.key.toUpperCase();
+    const i = keys.indexOf(key);
+    if (i < 0 || !keyboard[i]) return;
+    const hold = holds.get(i);
+    if (e.type === 'keyup') cancel(i);
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.isComposing ||
+      e.defaultPrevented ||
+      !view.current ||
+      document.querySelector('dialog[open]') ||
+      (e.target instanceof Element &&
+        e.target.closest(
+          'input,textarea,select,[contenteditable],[role=combobox],[role=menu]',
+        ))
+    )
+      return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (active) advance(active, ms);
+    const l = active?.lanes[i];
+    if (l && l.stopMs !== null) return;
+    if (e.type === 'keydown') {
+      if (l && l.startMs !== null) {
+        l.stopMs = ms;
+        return;
+      }
+      if (confirmed[i] || hold) return;
+      if (!race && inspection && l?.readyMs == null) {
+        ready(i, ms);
+        return;
+      }
+      holds.set(i, {
+        at: ms,
+        timer: setTimeout(() => {
+          armed[i] = true;
+        }, DEFAULT_HOLD_MS),
+      });
+      return;
+    }
+    if (!hold || ms - hold.at < DEFAULT_HOLD_MS) return;
+    if (race) {
+      confirmed[i] = true;
+      ready(i, ms);
+      return;
+    }
+    ready(i, ms);
+    const lane = active!.lanes[i]!;
+    lane.startMs = ms;
+    lane.plus = inspection && inspectionPenalty(ms - lane.readyMs!) === 'PLUS2';
+  }
+  for (const [index, { cube }] of players.entries()) {
+    cube.onBattleEvent = (kind, ms) => {
+      if (keyboard[index] || !view.current) return;
+      if (!active) {
+        if (cube.ready) ready(index, ms);
+        return;
+      }
+      const lane = active.lanes[index]!;
+      if (lane.readyMs === null) {
+        if (cube.ready) lane.readyMs = ms;
+        return;
+      }
+      if (kind === 'lost') dnf(lane, ms);
+      else
+        packet(
+          active,
+          lane,
+          ms,
+          kind === 'move',
+          !!cube.facelets && isSolvedFacelets(cube.facelets),
+        );
+    };
+  }
+  $effect(() => {
+    if (
+      !active ||
+      !active.lanes.some((l) => l.readyMs !== null && l.stopMs === null)
+    )
+      return;
+    let frame: number;
+    function draw() {
+      if (!active) return;
+      now = performance.now();
+      advance(active, now);
+      frame = requestAnimationFrame(draw);
+    }
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  });
+  function next() {
+    cancelAll();
+    confirmed.fill(false);
+    active = null;
+    for (const p of players) p.cube.clearHistory();
+    void queue.next();
+  }
+  const bothReady = $derived(players.every(({ cube }) => cube.ready));
+  const queue = new ScrambleQueue((next) => {
+    view = next;
+    for (const { cube } of players) cube.setScramble(next.current ?? '');
+  });
+  function label(value: Format) {
+    if (value === 'endless') return t('Endless');
+    if (value === 'target') return t('First to') + ' ' + target;
+    return t('Best of') + ' ' + value;
+  }
+
+  function reset() {
+    if (
+      (rows.length || active?.lanes.some((l) => l.stopMs !== null)) &&
+      !confirm(t('Reset this match?'))
+    )
+      return;
+    restart(false);
+  }
+  function restart(fresh: boolean) {
+    matchId = crypto.randomUUID();
+    number = 1;
+    if (fresh) {
+      names = ['', ''];
+      format = '3';
+      target = 3;
+      inspection = false;
+      race = false;
+      swapped = false;
+    }
+    next();
+    settings.close();
+    summary.close();
+  }
+  function disconnectAll() {
+    for (const player of players) void player.cube.disconnect();
+  }
+  onMount(() => {
+    void load();
+    void queue.next();
+    if (isWebBluetoothSupported()) void preloadGanBluetooth().catch(() => {});
+    return () => {
+      cancelAll();
+      queue.destroy();
+      disconnectAll();
+    };
+  });
+</script>
+
+<svelte:window
+  onkeydown={handleKey}
+  onkeyup={handleKey}
+  onblur={cancelAll}
+  onfocusin={cancelAll}
+  onpagehide={disconnectAll}
+/>
+<div class="battle">
+  <div class="match-bar">
+    <h1><Swords size={21} />{t('Local Battle')} <small>1v1</small></h1>
+    <div class="scoreboard" aria-live="polite">
+      <strong style:color={swapped ? 'var(--orange)' : 'var(--blue)'}>
+        {#key totals[sides[0]!.id - 1]!.wins}<span
+            class={{ bump: totals[sides[0]!.id - 1]!.wins > 0 }}
+          >
+            {totals[sides[0]!.id - 1]!.wins}
+          </span>{/key}
+      </strong>
+      <div>
+        <b>{t('Round')} {number}</b><span>
+          {label(format)}{inspection ? ' · 15s' : ''}
+        </span>
+      </div>
+      <strong style:color={swapped ? 'var(--blue)' : 'var(--orange)'}>
+        {#key totals[sides[1]!.id - 1]!.wins}<span
+            class={{ bump: totals[sides[1]!.id - 1]!.wins > 0 }}
+          >
+            {totals[sides[1]!.id - 1]!.wins}
+          </span>{/key}
+      </strong>
+    </div>
+    <div class="tools">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('New scramble')}
+        title={t('New scramble')}
+        disabled={view.status === 'loading' || locked}
+        onclick={next}
+      >
+        <Shuffle />
+      </Button>
+      <Button
+        variant="outline"
+        aria-label={t('Match settings')}
+        title={t('Match settings')}
+        onclick={() => settings.showModal()}
+      >
+        <SlidersHorizontal /><span>{t('Match settings')}</span>
+      </Button>
+    </div>
+  </div>
+  {#if view.status === 'error'}<div role="alert">
+      {t('Unable to generate scramble.')}
+      <button onclick={() => void queue.next()}>{t('Retry')}</button>
+    </div>{/if}
+  {#if finished}<div class="both-ready">
+      {last ? outcome(last) : t('Round Finished')}
+      {#if champion >= 0}<Button onclick={() => summary.showModal()}>
+          {t('Match Summary')}
+        </Button>{/if}
+    </div>
+  {:else if active && active.go !== null}<div role="status" class="both-ready">
+      {cue(active, now)}
+    </div>
+  {:else if bothReady}<div class="both-ready" role="status">
+      {t('Both Players Ready')}
+    </div>{/if}
+  {#if race && keyboard.some(Boolean)}<p style="text-align:center">
+      {t('Early turns cannot be detected on a regular cube.')}
+    </p>{/if}
+  <!-- Reattaching cubing.js scene elements creates an extra camera. Swap visually only. -->
+  <div class={['arena', { swapped }]}>
+    {#each players as player (player.id)}
+      <BattlePlayer
+        keyboard={keyboard[player.id - 1]!}
+        keyLabel={keys[player.id - 1]!}
+        {locked}
+        changeMode={(v) => changeMode(player.id - 1, v)}
+        armed={armed[player.id - 1]! && !active?.lanes[player.id - 1]?.dnf}
+        confirmed={!active && confirmed[player.id - 1]!}
+        manualInspection={!race && inspection}
+        bind:name={names[player.id - 1]!}
+        winner={last?.winner === player.id - 1}
+        lane={active?.lanes[player.id - 1]?.readyMs === null
+          ? undefined
+          : active?.lanes[player.id - 1]}
+        inspecting={inspection && !race}
+        {now}
+        {...player}
+        loading={view.status === 'loading'}
+      />
+    {/each}
+  </div>
+
+  {#if failed || pending.length}<p role="alert">
+      {t('Battle history unavailable')}
+      <button
+        onclick={() => {
+          if (failed) void load();
+          for (const row of pending) void save(row);
+        }}
+      >
+        {t('Retry')}
+      </button>
+    </p>{/if}
+  <details>
+    <summary>
+      <History size={17} />{t('Match history')}
+      <small>{history.length}</small><ChevronDown size={18} />
+    </summary>
+
+    {#each history as row (row.id)}
+      <details class="entry">
+        <summary>
+          <b>{t('Round')} {row.round}</b>
+          {#each row.results as v, i (i)}<span>
+              {row.names[i]} · {time(v)}
+            </span>{/each}
+          <strong>{outcome(row)}</strong>
+        </summary>
+        <p>{new Date(row.created).toLocaleString()} · {row.format}</p>
+        <code>{row.scramble}</code>
+        {#each row.results as v, i (i)}
+          <p>
+            {row.names[i]} · {time(v)} · {v.method === 'keyboard'
+              ? t('Keyboard')
+              : t('Smart Cube')}
+            {#if v.moves != null && v.tps != null}
+              · {t('Moves')} {v.moves} · TPS {v.tps.toFixed(2)}{/if}
+            {v.early ? t('Early start') : ''}
+          </p>
+        {/each}
+      </details>
+    {:else}<p>{t('No rounds yet')}</p>{/each}
+  </details>
+</div>
+
+<dialog bind:this={summary} aria-label={t('Match Summary')}>
+  <h2>{t('Match Summary')}</h2>
+  <h3>
+    ★ {champion >= 0 ? display(champion) : ''} · {totals[0]!.wins} – {totals[1]!
+      .wins}
+  </h3>
+  <div class="results">
+    {#each totals as v, i (i)}
+      <div>
+        <b>{display(i)}</b>
+        <p>{t('Best')}: {v.best}</p>
+        <p>{t('Mean')}: {v.mean}</p>
+        <p>{t('Average TPS')}: {v.tps}</p>
+        <p>{t('Average moves')}: {v.moves}</p>
+        <p>{t('Win rate')}: {v.rate}%</p>
+      </div>
+    {/each}
+  </div>
+  <div class="actions">
+    <Button onclick={() => restart(false)}>{t('Rematch')}</Button>
+    <Button variant="outline" onclick={() => restart(true)}>
+      {t('New Match')}
+    </Button>
+    <Button variant="ghost" onclick={() => summary.close()}>
+      {t('Close')}
+    </Button>
+  </div>
+</dialog>
+<dialog bind:this={settings} aria-label={t('Match settings')}>
+  <div class="dialog-header">
+    <h2>{t('Match settings')}</h2>
+    <button
+      class="dialog-close"
+      aria-label={t('Close')}
+      onclick={() => settings.close()}
+    >
+      <X size={18} />
+    </button>
+  </div>
+  <label>
+    {t('Match format')}<select
+      disabled={locked || rows.length > 0}
+      bind:value={format}
+    >
+      {#each formats as value (value)}<option {value}>
+          {label(value)}
+        </option>{/each}
+    </select>
+  </label>
+  {#if format === 'target'}
+    <label>
+      {t('Target wins')}<input
+        type="number"
+        disabled={locked || rows.length > 0}
+        min="1"
+        step="1"
+        value={target}
+        onchange={(e) => {
+          const n = e.currentTarget.valueAsNumber;
+          if (Number.isSafeInteger(n) && n > 0) target = n;
+          e.currentTarget.value = String(target);
+        }}
+      />
+    </label>
+  {/if}
+  <label>
+    Inspection 15s<input
+      disabled={locked}
+      type="checkbox"
+      bind:checked={inspection}
+    />
+  </label><label>
+    {t('Race start')}<input
+      type="checkbox"
+      disabled={locked}
+      bind:checked={race}
+    />
+  </label>
+
+  {#each players as p, i (p.id)}
+    <label>
+      {t('Timer key')} · {display(i)}
+      <select disabled={locked} bind:value={keys[i]}>
+        {#each choices as k (k)}<option value={k} disabled={keys[1 - i] === k}>
+            {k}
+          </option>{/each}
+      </select>
+    </label>
+  {/each}
+  <div class="actions">
+    <Button
+      variant="outline"
+      onclick={() => {
+        swapped = !swapped;
+        settings.close();
+      }}
+    >
+      <ArrowLeftRight />{t('Swap players')}
+    </Button>
+    <Button variant="ghost" onclick={reset}>
+      <RotateCcw />{t('Reset match')}
+    </Button>
+  </div>
+</dialog>
+
+<style>
+  .scoreboard strong span {
+    font: inherit;
+    color: inherit;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bump {
+      animation: point 0.35s ease-out;
+    }
+  }
+  @keyframes point {
+    50% {
+      transform: scale(1.28);
+    }
+  }
+  .entry {
+    margin: 0;
+    padding: 6px 0;
+    overflow-wrap: anywhere;
+  }
+  .entry summary,
+  .actions {
+    flex-wrap: wrap;
+  }
+  .entry summary {
+    justify-content: space-between;
+  }
+  .entry strong,
+  h3 {
+    color: var(--green);
+  }
+  h3 {
+    font-size: 1.3rem;
+    margin-block: 12px;
+    overflow-wrap: anywhere;
+  }
+  .results {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    overflow-wrap: anywhere;
+    margin-bottom: 18px;
+  }
+
+  :global(
+    .app-shell[data-custom-background]:has(.battle-page) .ambient-bg
+  )::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--background) 66%, transparent);
+    pointer-events: none;
+  }
+  .both-ready {
+    text-align: center;
+    color: var(--green);
+    font-weight: 650;
+    padding-bottom: 6px;
+  }
+  .arena.swapped :global(.side:first-of-type) {
+    order: 1;
+  }
+  .battle {
+    --blue: light-dark(#205ec3, #77b6ff);
+    max-width: 1800px;
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 94px);
+  }
+  .match-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: clamp(12px, 2.5vh, 32px) 0;
+  }
+  h1,
+  .tools,
+  .scoreboard,
+  summary,
+  .actions,
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+  h1 :global(svg) {
+    color: var(--accent);
+  }
+  small {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    padding: 2px 8px;
+    border-radius: 8px;
+    font: 500 12px var(--mono);
+  }
+  .tools {
+    justify-self: end;
+    gap: 4px;
+  }
+  .scoreboard {
+    justify-content: center;
+    gap: clamp(18px, 2.6vw, 44px);
+    text-align: center;
+  }
+  .scoreboard strong {
+    font: 650 clamp(34px, 5.2vh, 58px)/1 var(--mono);
+  }
+  .scoreboard b,
+  .scoreboard span {
+    display: block;
+  }
+  .scoreboard b {
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .scoreboard span,
+  p {
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .arena {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: relative;
+    flex: 1;
+    background: linear-gradient(var(--border), var(--border)) center/1px 100%
+      no-repeat;
+  }
+  details {
+    border-top: 1px solid var(--border);
+    margin-top: 16px;
+  }
+  summary {
+    cursor: pointer;
+    min-height: 48px;
+    font-weight: 550;
+    font-size: 14px;
+  }
+  summary :global(svg:last-child) {
+    margin-left: auto;
+    transition: transform var(--fast);
+  }
+  details[open] summary :global(svg:last-child) {
+    transform: rotate(180deg);
+  }
+  p {
+    text-align: center;
+    padding: 12px 0;
+  }
+  label {
+    justify-content: space-between;
+    margin-top: 18px;
+  }
+  select,
+  input[type='number'] {
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px;
+    max-width: 55%;
+  }
+  .actions {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  @media (max-width: 1000px) {
+    .battle {
+      min-height: calc(100dvh - 154px - env(safe-area-inset-bottom));
+    }
+  }
+  @media (max-width: 760px) {
+    .tools span,
+    h1 small {
+      display: none;
+    }
+    .tools :global(button) {
+      padding: 0;
+      width: 38px;
+    }
+    h1 {
+      font-size: 0;
+      gap: 0;
+    }
+    .scoreboard {
+      gap: 12px;
+    }
+    .scoreboard span {
+      font-size: 11px;
+    }
+    .scoreboard b {
+      font-size: 12px;
+    }
+    .match-bar {
+      padding: 12px 0;
+    }
+    .tools {
+      gap: 0;
+    }
+    .arena {
+      margin-inline: -10px;
+    }
+  }
+  @media (max-width: 480px) {
+    h1 {
+      display: none;
+    }
+    .scoreboard {
+      grid-column: 2;
+    }
+    .match-bar {
+      position: relative;
+    }
+    .tools :global(button:first-child) {
+      position: absolute;
+      left: 0;
+    }
+  }
+  @media (max-height: 680px) {
+    .match-bar {
+      padding-block: 5px;
+    }
+    details {
+      margin-top: 5px;
+    }
+    summary {
+      min-height: 40px;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .battle {
+      min-height: calc(100dvh - 54px);
+    }
+    .match-bar {
+      padding: 0;
+    }
+    details {
+      margin-top: 0;
+    }
+  }
+</style>

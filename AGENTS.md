@@ -85,3 +85,33 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 Custom Background: camera/BLE và timer FSM không đổi. Blob/thumbnail ở IndexedDB riêng, lựa chọn và tùy chỉnh lưu ngay trong localStorage. Không đưa media vào luồng backup/restore solves/sessions. Xem [SRS](docs/requirements/SRS.md#custom-background).
+
+## Dual Cube
+
+`/dev/dual-cube` là trang chẩn đoán riêng: mỗi CubeSlot sở hữu một stream, chỉ chia sẻ tập ID đã giữ trước GATT. Không nối với timer, solve/session hay logic thi đấu. Kiểm thử mock không thay cho hai thiết bị thật.
+
+## Local Battle 1v1 — Giai đoạn 2
+
+`/battle` dùng hai CubeSlot riêng với CubeOrbit và ScrambleQueue riêng cho trận; không dùng timer, kiểm scramble, tính điểm, TPS hoặc lưu lượt. Giữ nguyên `/dev/dual-cube`. Đổi chỗ phải giữ đúng tên, màu và kết nối theo player.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+Thay cho giới hạn giai đoạn 2: /battle bật SmartScrambleTracker riêng theo CubeSlot, không chuyển DOM renderer khi đổi chỗ. READY không khởi động timer hoặc inspection. Không ghi lượt.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+Thay giới hạn giai đoạn 3: Battle dùng đồng hồ riêng từng bên, không ghi solve, không tính điểm. Race xuất phát sớm DNF.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+Thay giới hạn giai đoạn 4: chấm điểm khi cả hai đã kết thúc. Lưu từng ván vào cubision-battle riêng, không sửa schema Timer. Không Replay/CFOP.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+Hybrid Battle: mỗi bên dùng Smart Cube hoặc Keyboard. Không tính Moves/TPS thiếu vào trung bình, giữ Timer thường độc lập.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.

@@ -1,9 +1,11 @@
 <script lang="ts">
   import CfopResult from './features/cube/CfopResult.svelte';
+  import Battle from './features/battle/Battle.svelte';
   import { t, locale } from './ui/i18n.svelte';
   import { offline, connectOffline, applyUpdate } from './ui/offline.svelte';
   import {
     Bluetooth,
+    Swords,
     Box,
     ChevronDown,
     CloudCheck,
@@ -75,7 +77,48 @@
   } from './core/statistics';
   import { display } from './features/stats/display';
   const MAX_CORRECTION_MOVES = 12;
-  let tab = $state('timer');
+  const isBattlePath = () => /^\/battle\/?$/.test(location.pathname);
+  let tab = $state(isBattlePath() ? 'battle' : 'timer');
+  function navigate(next: string, fromHistory = false) {
+    if ((next === 'battle') !== (tab === 'battle')) {
+      if (!fromHistory) {
+        window.history.replaceState({ tab }, '', location.href);
+        window.history.pushState(
+          { tab: next },
+          '',
+          next === 'battle' ? '/battle' : '/',
+        );
+      }
+      if (next === 'battle') {
+        manualFocus = false;
+        void smartCube.disconnect();
+      }
+    }
+    tab = next;
+    window.scrollTo(0, 0);
+    if (next === 'timer') requestAnimationFrame(focusTimer);
+  }
+  function restoreTab(event: PopStateEvent) {
+    if (isBattlePath() === (tab === 'battle')) return;
+    if (
+      active ||
+      smartCube.status === 'connecting' ||
+      document.querySelector('dialog[open]')
+    ) {
+      window.history.pushState({ tab }, '', tab === 'battle' ? '/battle' : '/');
+      return;
+    }
+    navigate(
+      isBattlePath()
+        ? 'battle'
+        : event.state?.tab === 'history'
+          ? 'history'
+          : event.state?.tab === 'stats'
+            ? 'stats'
+            : 'timer',
+      true,
+    );
+  }
   let panelsHidden = $state({
     history: false,
     preview: false,
@@ -580,7 +623,7 @@
   <meta name="theme-color" content={theme === 'dark' ? '#090b10' : '#f8fafc'} />
 </svelte:head>
 
-<svelte:window onkeydown={shortcuts} />
+<svelte:window onkeydown={shortcuts} onpopstate={restoreTab} />
 <div
   class={[
     'app-shell',
@@ -614,7 +657,7 @@
       <BackgroundMedia
         entry={backgrounds.active}
         appearance={backgrounds.appearance}
-        playing={playBackground && tab === 'timer'}
+        playing={playBackground && (tab === 'timer' || tab === 'battle')}
         videoEnabled={!backgroundPreview}
         dimmed={dimBackground}
       />
@@ -649,9 +692,7 @@
     {dimBackground}
     {store}
     focus={focusTimer}
-    navigate={(view) => {
-      tab = view;
-    }}
+    {navigate}
   />
   <SmartCubePanel
     bind:this={smartPanel}
@@ -691,26 +732,27 @@
       <button onclick={() => (dismissed = true)}>{t('Later')}</button>
     </div>
   {/if}
-  <a href="#main" class="skip-link">{t('Skip to timer')}</a>
+  <a href="#main" class="skip-link">
+    {tab === 'battle' ? t('Battle') : t('Skip to timer')}
+  </a>
   <header class="app-header">
     <Brand />
     <nav class="main-nav" aria-label={t('Main navigation')}>
-      {#each ['timer', 'history', 'stats'] as key (key)}
+      {#each ['timer', 'history', 'stats', 'battle'] as key (key)}
         <button
           type="button"
           class={['nav-item', { selected: tab === key }]}
           aria-current={tab === key ? 'page' : undefined}
-          disabled={active}
-          onclick={() => {
-            tab = key;
-            window.scrollTo(0, 0);
-            if (key === 'timer') requestAnimationFrame(focusTimer);
-          }}
+          disabled={active ||
+            (key === 'battle' && smartCube.status === 'connecting')}
+          onclick={() => navigate(key)}
         >
           {#if key === 'timer'}<Timer
               size={17}
             />Timer{:else if key === 'history'}<History size={17} />{t(
               'History',
+            )}{:else if key === 'battle'}<Swords size={17} />{t(
+              'Battle',
             )}{:else}<TrendingUp size={17} />{t('Statistics')}{/if}
         </button>
       {/each}
@@ -790,169 +832,172 @@
     </div>
   </header>
 
-  <div class="practice-toolbar">
-    <div class="toolbar-selectors">
-      <div class="select-wrap puzzle-badge">
-        <Box size={17} /> 3×3×3
-      </div>
-      <span class="toolbar-divider"></span>
-      <Sessions {store} {active} focus={focusTimer} />
-      {#if tab === 'timer'}
-        <button
-          type="button"
-          class="manual manage mobile-manual"
-          disabled={active}
-          onclick={() => history?.enter()}
-          aria-label={t('Manual entry')}
-          title={t('Manual entry') + ' (M)'}
-        >
-          <Plus size={17} />
-        </button>
-      {/if}
-      <span class="toolbar-divider"></span>
-      <div class="smart-menu-anchor" bind:this={smartMenuWrap}>
-        <button
-          type="button"
-          class={[
-            'manage',
-            'smart-cube-trigger',
-            { 'is-connected': smartCube.connected, 'is-open': smartMenuOpen },
-          ]}
-          data-testid="smart-cube-trigger"
-          disabled={active && !smartCube.connected}
-          aria-haspopup={smartCube.connected ? 'menu' : 'dialog'}
-          aria-expanded={smartCube.connected ? smartMenuOpen : undefined}
-          onclick={() => {
-            if (smartCube.connected) {
-              smartMenuOpen = !smartMenuOpen;
-            } else {
-              smartPanel?.open();
-            }
-          }}
-          aria-label={t('Smart cube')}
-          title={t('Smart cube')}
-        >
-          {#if smartCube.connected}
-            <span class="smart-live-dot" aria-hidden="true"></span>
-            <span class="smart-trigger-label">
-              {smartCube.batteryLevel !== null
-                ? `${smartCube.batteryLevel}%`
-                : smartCube.deviceName || 'GAN'}
-            </span>
-            <ChevronDown size={14} class="smart-chevron" />
-          {:else}
-            <Bluetooth size={16} />
-            <span class="smart-trigger-label">GAN Cube</span>
-          {/if}
-        </button>
-
-        {#if smartCube.connected && smartMenuOpen}
-          <div
-            class="smart-dropdown panel"
-            role="menu"
-            aria-label={t('Smart cube')}
+  {#if tab !== 'battle'}
+    <div class="practice-toolbar">
+      <div class="toolbar-selectors">
+        <div class="select-wrap puzzle-badge">
+          <Box size={17} /> 3×3×3
+        </div>
+        <span class="toolbar-divider"></span>
+        <Sessions {store} {active} focus={focusTimer} />
+        {#if tab === 'timer'}
+          <button
+            type="button"
+            class="manual manage mobile-manual"
+            disabled={active}
+            onclick={() => history?.enter()}
+            aria-label={t('Manual entry')}
+            title={t('Manual entry') + ' (M)'}
           >
-            <button
-              type="button"
-              role="menuitem"
-              disabled={active}
-              onclick={() => {
-                smartMenuOpen = false;
-                void smartCube.resetSolved();
-              }}
-            >
-              <RotateCcw size={15} />
-              <span>{t('Reset cube')}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onclick={() => {
-                smartMenuOpen = false;
-                smartCube.resetGyro();
-              }}
-            >
-              <Compass size={15} />
-              <span>{t('Reset gyro')}</span>
-              <kbd class="smart-menu-kbd" aria-hidden="true">G</kbd>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              disabled={active}
-              onclick={() => {
-                smartMenuOpen = false;
-                smartPanel?.open();
-              }}
-            >
-              <Box size={15} />
-              <span>{t('Cube details')}</span>
-            </button>
-            <div class="smart-menu-sep" role="separator"></div>
-            <button
-              type="button"
-              role="menuitem"
-              class="is-danger"
-              disabled={active}
-              onclick={() => {
-                smartMenuOpen = false;
-                void smartCube.disconnect();
-              }}
-            >
-              <Power size={15} />
-              <span>{t('Disconnect')}</span>
-            </button>
-          </div>
+            <Plus size={17} />
+          </button>
         {/if}
+        <span class="toolbar-divider"></span>
+        <div class="smart-menu-anchor" bind:this={smartMenuWrap}>
+          <button
+            type="button"
+            class={[
+              'manage',
+              'smart-cube-trigger',
+              { 'is-connected': smartCube.connected, 'is-open': smartMenuOpen },
+            ]}
+            data-testid="smart-cube-trigger"
+            disabled={active && !smartCube.connected}
+            aria-haspopup={smartCube.connected ? 'menu' : 'dialog'}
+            aria-expanded={smartCube.connected ? smartMenuOpen : undefined}
+            onclick={() => {
+              if (smartCube.connected) {
+                smartMenuOpen = !smartMenuOpen;
+              } else {
+                smartPanel?.open();
+              }
+            }}
+            aria-label={t('Smart cube')}
+            title={t('Smart cube')}
+          >
+            {#if smartCube.connected}
+              <span class="smart-live-dot" aria-hidden="true"></span>
+              <span class="smart-trigger-label">
+                {smartCube.batteryLevel !== null
+                  ? `${smartCube.batteryLevel}%`
+                  : smartCube.deviceName || 'GAN'}
+              </span>
+              <ChevronDown size={14} class="smart-chevron" />
+            {:else}
+              <Bluetooth size={16} />
+              <span class="smart-trigger-label">GAN Cube</span>
+            {/if}
+          </button>
+
+          {#if smartCube.connected && smartMenuOpen}
+            <div
+              class="smart-dropdown panel"
+              role="menu"
+              aria-label={t('Smart cube')}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                disabled={active}
+                onclick={() => {
+                  smartMenuOpen = false;
+                  void smartCube.resetSolved();
+                }}
+              >
+                <RotateCcw size={15} />
+                <span>{t('Reset cube')}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  smartMenuOpen = false;
+                  smartCube.resetGyro();
+                }}
+              >
+                <Compass size={15} />
+                <span>{t('Reset gyro')}</span>
+                <kbd class="smart-menu-kbd" aria-hidden="true">G</kbd>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={active}
+                onclick={() => {
+                  smartMenuOpen = false;
+                  smartPanel?.open();
+                }}
+              >
+                <Box size={15} />
+                <span>{t('Cube details')}</span>
+              </button>
+              <div class="smart-menu-sep" role="separator"></div>
+              <button
+                type="button"
+                role="menuitem"
+                class="is-danger"
+                disabled={active}
+                onclick={() => {
+                  smartMenuOpen = false;
+                  void smartCube.disconnect();
+                }}
+              >
+                <Power size={15} />
+                <span>{t('Disconnect')}</span>
+              </button>
+            </div>
+          {/if}
+        </div>
+      </div>
+      <div class="inspection-options">
+        <label class="inspect-toggle">
+          <input
+            type="checkbox"
+            aria-label="Inspection 15s"
+            disabled={active}
+            checked={inspection}
+            onchange={(e) => {
+              void store.preferences({
+                ...(smartCube.connected
+                  ? { smartInspectionEnabled: e.currentTarget.checked }
+                  : { inspectionEnabled: e.currentTarget.checked }),
+              });
+              focusTimer();
+            }}
+          />
+          <span class="inspect-label-full">
+            {smartCube.connected
+              ? t('Smart cube inspection')
+              : 'Inspection 15s'}
+          </span>
+          <span class="inspect-label-short" aria-hidden="true">15s</span>
+        </label>
+        <label
+          class={['sound-toggle', { 'is-hidden-mobile': !inspection }]}
+          title={t('Sound at 8 / 12s')}
+        >
+          <input
+            type="checkbox"
+            aria-label={t('Sound at 8 / 12s')}
+            disabled={active || !inspection}
+            checked={sound}
+            onchange={(e) => {
+              void store.preferences({
+                inspectionSoundEnabled: e.currentTarget.checked,
+              });
+              focusTimer();
+            }}
+          />
+          <span class="sound-icon" aria-hidden="true">
+            {#if sound && inspection}<Volume2 size={16} />{:else}<VolumeX
+                size={16}
+              />{/if}
+          </span>
+          <span class="sound-label">{t('Sound at 8 / 12s')}</span>
+        </label>
       </div>
     </div>
-    <div class="inspection-options">
-      <label class="inspect-toggle">
-        <input
-          type="checkbox"
-          aria-label="Inspection 15s"
-          disabled={active}
-          checked={inspection}
-          onchange={(e) => {
-            void store.preferences({
-              ...(smartCube.connected
-                ? { smartInspectionEnabled: e.currentTarget.checked }
-                : { inspectionEnabled: e.currentTarget.checked }),
-            });
-            focusTimer();
-          }}
-        />
-        <span class="inspect-label-full">
-          {smartCube.connected ? t('Smart cube inspection') : 'Inspection 15s'}
-        </span>
-        <span class="inspect-label-short" aria-hidden="true">15s</span>
-      </label>
-      <label
-        class={['sound-toggle', { 'is-hidden-mobile': !inspection }]}
-        title={t('Sound at 8 / 12s')}
-      >
-        <input
-          type="checkbox"
-          aria-label={t('Sound at 8 / 12s')}
-          disabled={active || !inspection}
-          checked={sound}
-          onchange={(e) => {
-            void store.preferences({
-              inspectionSoundEnabled: e.currentTarget.checked,
-            });
-            focusTimer();
-          }}
-        />
-        <span class="sound-icon" aria-hidden="true">
-          {#if sound && inspection}<Volume2 size={16} />{:else}<VolumeX
-              size={16}
-            />{/if}
-        </span>
-        <span class="sound-label">{t('Sound at 8 / 12s')}</span>
-      </label>
-    </div>
-  </div>
-
+  {/if}
   {#if store.error}<div class="notice" role="alert">
       {store.error} <button onclick={() => store.retry()}>{t('Retry')}</button>
       {#if store.recover}
@@ -1072,31 +1117,42 @@
         />{:else}<ChevronRight size={16} />{/if}
     </button>
   {/snippet}
-  <main id="main" class={tab === 'timer' ? 'workspace' : 'page ' + tab}>
-    <div class="panel-frame history-frame">
-      {#if tab === 'timer' && options.left}
-        {@render panelHandle(
-          'history',
-          'solve-history-panel',
-          t('History panel'),
-        )}
-      {/if}
-      {#key store.current?.id}<SolveHistory
-          bind:this={history}
-          full={tab === 'history'}
-          collapsed={tab === 'timer' && panelsHidden.history}
-          {show}
-          {solves}
-          {bestCs}
-          {active}
-          {store}
-          scramble={view.current}
-          focus={focusTimer}
-          advance={() => {
-            void queue.advanceAfterSolve();
-          }}
-        />{/key}
-    </div>
+  <main
+    id="main"
+    class={tab === 'timer'
+      ? 'workspace'
+      : tab === 'battle'
+        ? 'battle-page'
+        : 'page ' + tab}
+  >
+    {#if tab === 'battle'}
+      <Battle />
+    {:else}
+      <div class="panel-frame history-frame">
+        {#if tab === 'timer' && options.left}
+          {@render panelHandle(
+            'history',
+            'solve-history-panel',
+            t('History panel'),
+          )}
+        {/if}
+        {#key store.current?.id}<SolveHistory
+            bind:this={history}
+            full={tab === 'history'}
+            collapsed={tab === 'timer' && panelsHidden.history}
+            {show}
+            {solves}
+            {bestCs}
+            {active}
+            {store}
+            scramble={view.current}
+            focus={focusTimer}
+            advance={() => {
+              void queue.advanceAfterSolve();
+            }}
+          />{/key}
+      </div>
+    {/if}
     {#if tab === 'stats'}
       {#await import('./features/stats/Dashboard.svelte')}<p>
           {t('Loading statistics…')}

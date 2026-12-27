@@ -107,3 +107,33 @@ Show at most 12 correction moves. Above 12, show only the localized message "Sol
 ## Custom Background
 
 Trong Cài đặt → Hiển thị → Hình nền, chọn hoặc thả ảnh/video cục bộ, chỉnh hình nền trực tiếp và quản lý thư viện. Tùy chỉnh lưu ngay, độc lập với nút Lưu của Cài đặt. Hình nền không nằm trong bản sao lưu lượt giải.
+
+## Dual Cube
+
+Chạy `pnpm dev`, mở `/dev/dual-cube` trên localhost (hoặc HTTPS) bằng Chrome/Edge hỗ trợ Web Bluetooth. Kết nối lần lượt hai GAN khác ID; nhập MAC từng khối nếu được hỏi. Không có mục điều hướng hay ghi lượt giải. [Checklist thiết bị](docs/testing/TEST_CASES.md#dual-cube).
+
+## Local Battle 1v1 — Giai đoạn 2
+
+Chọn **Đấu đôi / Battle** hoặc mở `/battle` để kết nối hai GAN, sửa tên, xem scramble chung và số bước. Cài đặt trận đấu có thể đổi thể thức, Inspection, vị trí và đặt lại trận. Giai đoạn 2 chưa chạy đồng hồ, chấm điểm hay ghi kết quả. Rời Battle sẽ ngắt hai cube.
+
+## Local Battle 1v1 — Giai đoạn 3
+
+Mở /battle, kết nối hai GAN rồi xáo theo chuỗi chung. Bước xong màu xanh lá, bước hiện tại gạch chân. Làm theo hướng dẫn hoàn tác nếu sai. Cả hai sẵn sàng là điểm dừng; chưa chạy inspection, timer hay tính điểm. Xáo mới giữ kết nối và trạng thái vật lý.
+
+## Local Battle 1v1 — Giai đoạn 4
+
+Sau khi cả hai sẵn sàng, Classic bắt đầu mỗi bên từ bước đầu. Bật Race trong cài đặt để cùng xuất phát sau 3–2–1–GO. Inspection 15s tùy chọn. Chọn Ván tiếp theo khi cả hai đã giải hoặc DNF.
+
+BATTLE-04 (cập nhật): Classic tính Inspection riêng từ readyMs của mỗi người. Người chơi có thể giải xong trước khi đối thủ kết nối; giữ kết quả và scramble của ván cho đến khi cả hai giải xong hoặc DNF mới cho chuyển ván. Race vẫn chờ cả hai READY để xuất phát chung.
+
+## Local Battle 1v1 — Giai đoạn 5
+
+Mở Lịch sử thi đấu tại /battle và chọn từng ván để xem scramble, Moves và TPS. Đấu lại giữ cấu hình, tên và BLE; Trận mới đưa tên và cấu hình về mặc định. Đặt lại không xóa lịch sử.
+
+BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 giây rồi tự chuyển ván, giữ BLE và tỷ số. Nếu đã thắng trận, chỉ mở tổng kết. Reset hoặc rời trang hủy chuyển ván.
+
+## Hybrid Battle
+
+Tại /battle chọn Bàn phím hoặc Smart Cube từng bên. Phím mặc định A/L, đổi trong Cài đặt trận đấu. Classic: nếu bật inspection, nhấn một lần trước. Giữ 300 ms đến khi xanh, thả để chạy và nhấn lại để dừng. Race: giữ và thả xác nhận đã xáo đúng, chờ GO tự chạy. Không phát hiện xoay sớm trên Rubik thường.
+
+BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
