@@ -19,6 +19,10 @@
   } from '../../adapters/bluetooth/gan-cube';
   import { ScrambleQueue, type ScrambleView } from '../cube/scramble';
   import BattlePlayer from './BattlePlayer.svelte';
+  import type { CatActivity } from '../cat-pet/settings';
+
+  // Read-only report for UI overlays (Cat Pet); never drives battle logic.
+  let { activity = $bindable('idle') }: { activity?: CatActivity } = $props();
 
   const reserved = new Set<string>();
   const formats = ['3', '5', '7', 'target', 'endless'] as const;
@@ -92,6 +96,14 @@
   let active = $state<Round | null>(null);
   let now = $state(0);
   const finished = $derived(active?.lanes.every((l) => l.stopMs !== null));
+  $effect(() => {
+    const lanes = active?.lanes.filter((l) => l.stopMs === null) ?? [];
+    activity = lanes.some((l) => l.startMs !== null)
+      ? 'solving'
+      : active?.inspection && lanes.some((l) => l.readyMs !== null)
+        ? 'inspecting'
+        : 'idle';
+  });
 
   $effect(() => {
     if (!finished || !active) return;

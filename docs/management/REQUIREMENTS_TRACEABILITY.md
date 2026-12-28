@@ -237,3 +237,9 @@ BATTLE-07 → [Battle](../../src/features/battle/Battle.svelte), [BattlePlayer](
 ## Battle — Chạm cảm ứng cho chế độ Bàn phím
 
 BATTLE-08 → [Battle](../../src/features/battle/Battle.svelte) (press/handlePointer), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte) → [E2E Battle touch](../../tests/e2e/smart-cube.spec.ts).
+
+## Cat Pet
+
+FR-CAT-005 → [TC-CAT-LICENSE](../testing/TEST_CASES.md#cat-pet), [thông báo giấy phép](../../THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine).
+
+FR-CAT-001 → [CatPet](../../src/features/cat-pet/CatPet.svelte), [cat-pet.svelte.ts](../../src/features/cat-pet/cat-pet.svelte.ts) → TC-CAT-001/005. FR-CAT-002 → [browser-pet.ts](../../src/features/cat-pet/browser-pet.ts) → TC-CAT-001. FR-CAT-003 → [settings.ts](../../src/features/cat-pet/settings.ts), [CatPetSettings](../../src/features/cat-pet/CatPetSettings.svelte) → [unit](../../tests/unit/cat-pet.test.ts), TC-CAT-001. FR-CAT-004 → [CustomCursor](../../src/ui/CustomCursor.svelte), [Battle](../../src/features/battle/Battle.svelte) → TC-CAT-002/003/004 ([E2E](../../tests/e2e/cat-pet.spec.ts)).

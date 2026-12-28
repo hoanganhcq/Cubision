@@ -312,3 +312,9 @@ BATTLE-07: Landscape cao ≤ 520px: mỗi người chơi gồm cột khối 3D (
 ## Battle — Chạm cảm ứng cho chế độ Bàn phím
 
 BATTLE-08: Tùy chọn phương thức đổi tên thành "Bàn phím / Chạm". Cả nửa màn hình của người chơi là vùng chạm, kể cả vùng khối 3D. Nhãn phím có thêm biểu tượng bàn tay trên thiết bị pointer: coarse. Đồng hồ chuyển xanh lá khi đã giữ đủ 300 ms, giống phím.
+
+## Cat Pet
+
+Dòng credit nhỏ cuối tab Mèo cưng giữ hai liên kết nguồn và MIT. Tab Giới thiệu dùng cùng giao diện Cài đặt, với toàn văn giấy phép trong phần có thể mở rộng và tự xuống dòng trên màn hình hẹp.
+
+Tab Cài đặt "Mèo cưng" (icon Cat) sau Hiển thị; lưu ngay như Hình nền. Khi tắt, các điều khiển khác bị vô hiệu; tùy chọn laser chỉ hiện với Kiểu con trỏ Laser. Mèo đen viền sticker giữ nguyên ở cả giao diện tối/sáng; nhãn theo ngôn ngữ Cubision. Lớp mèo ở z-index 200, dưới dialog modal và con trỏ Cubision.

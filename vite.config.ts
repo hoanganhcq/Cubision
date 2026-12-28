@@ -7,6 +7,9 @@ import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
   define: { 'import.meta.env.APP_VERSION': JSON.stringify(pkg.version) },
+  build: {
+    rolldownOptions: { output: { comments: { legal: true } } },
+  },
   plugins: [
     svelte(),
     tailwindcss(),
@@ -18,6 +21,8 @@ export default defineConfig({
       injectManifest: {
         globPatterns: [
           '**/*.{js,css,html,wasm,woff2,png,svg,webmanifest,json}',
+          'licenses/cat-cursor-pet-MIT.txt',
+          'third-party/cat-desktop-pet-LICENSE.txt',
         ],
       },
       manifest: {

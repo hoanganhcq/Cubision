@@ -529,6 +529,42 @@ const vi = {
   'Add to Home Screen': 'Thêm vào màn hình chính',
   'On iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen and Add.':
     'Trên iPhone hoặc iPad, mở trang này bằng Safari, nhấn Chia sẻ, chọn Thêm vào MH chính rồi nhấn Thêm.',
+  'Cat Pet': 'Mèo cưng',
+  About: 'Giới thiệu',
+  'Third-party Licenses': 'Giấy phép bên thứ ba',
+  'Based on': 'Dựa trên',
+  'Based on Cat Desktop Pet by thanhphu3495-hub.':
+    'Dựa trên Cat Desktop Pet của thanhphu3495-hub.',
+  'Adapted for Cubision.': 'Được điều chỉnh cho Cubision.',
+  'Distributed by the upstream repository under the MIT License.':
+    'Kho mã nguồn gốc phân phối phần mềm theo Giấy phép MIT.',
+  'Rights to code, artwork, and animations that may originate from Bitan have not been verified.':
+    'Quyền sử dụng mã, hình ảnh và hoạt ảnh có thể bắt nguồn từ Bitan chưa được xác minh.',
+  'Source Code': 'Mã nguồn',
+  'MIT License': 'Giấy phép MIT',
+  'View full license (offline)': 'Xem toàn văn giấy phép (ngoại tuyến)',
+  'Loading license…': 'Đang tải giấy phép…',
+  'Could not load the bundled license.': 'Không thể tải giấy phép đi kèm.',
+  'Enable Cat Pet': 'Bật mèo cưng',
+  'Cursor Follow': 'Đi theo con trỏ',
+  'Cat Size': 'Kích thước mèo',
+  'Follow Speed': 'Tốc độ đi theo',
+  'Cursor Style': 'Kiểu con trỏ',
+  'Red Laser': 'Laser đỏ',
+  'Cubision cursor': 'Con trỏ Cubision',
+  'System Cursor': 'Con trỏ hệ thống',
+  'Laser Size': 'Kích thước laser',
+  'Glow Intensity': 'Độ phát sáng',
+  'Laser Color': 'Màu laser',
+  'Hide During Solve': 'Ẩn khi đang giải',
+  'Hide During Inspection': 'Ẩn khi inspection',
+  'Reset Position': 'Đặt lại vị trí',
+  'Cat Pet needs a mouse, trackpad or pen.':
+    'Mèo cưng cần chuột, trackpad hoặc bút.',
+  'The cat runs only in this tab and never blocks clicks or keys.':
+    'Mèo chỉ chạy trong tab này và không chặn click hoặc phím.',
+  'Cat Pet settings could not be saved.': 'Không thể lưu cài đặt mèo cưng.',
+  'Cat Pet could not be loaded.': 'Không thể tải mèo cưng.',
 } as const;
 export type Message = keyof typeof vi;
 export const locale = $state<{ language: 'vi' | 'en' }>({ language: 'vi' });

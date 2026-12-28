@@ -13,6 +13,8 @@ export default ts.config(
       'node_modules/**',
       'test-results/**',
       'playwright-report/**',
+      // Vendored Cat Cursor Pet engine: kept byte-identical to the source.
+      'src/features/cat-pet/vendor/**',
     ],
   },
   js.configs.recommended,

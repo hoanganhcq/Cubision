@@ -1,0 +1,101 @@
+/* Ported from CatCursor src/playground/laser-pointer.css (viewport host). */
+.laser-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: max(40px, calc(var(--laser-size) + 8px));
+  aspect-ratio: 1;
+  display: none;
+  pointer-events: none;
+  transform: translate3d(var(--laser-x), var(--laser-y), 0)
+    translate(-50%, -50%);
+}
+
+.cat-pet-layer[data-laser-active] .laser-pointer {
+  display: block;
+}
+
+.laser-pointer::before {
+  --core-radius: calc(var(--laser-size) / 2);
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, #ffe5e5 0.65px, transparent 1px),
+    radial-gradient(
+      circle,
+      var(--laser-color) calc(var(--core-radius) - 0.6px),
+      transparent var(--core-radius)
+    ),
+    radial-gradient(
+      circle,
+      color-mix(
+          in srgb,
+          var(--laser-color) calc(82% * var(--laser-glow)),
+          transparent
+        )
+        1px,
+      color-mix(
+          in srgb,
+          var(--laser-color) calc(45% * var(--laser-glow)),
+          transparent
+        )
+        4px,
+      transparent 8px
+    ),
+    radial-gradient(
+      circle,
+      color-mix(
+          in srgb,
+          var(--laser-color) calc(52% * var(--laser-glow)),
+          transparent
+        )
+        1px,
+      color-mix(
+          in srgb,
+          var(--laser-color) calc(25% * var(--laser-glow)),
+          transparent
+        )
+        7px,
+      transparent 16px
+    );
+}
+
+.laser-pointer.is-idle::before {
+  animation: laser-breathe 1.5s ease-in-out infinite;
+}
+.laser-pointer.is-flashing::before {
+  animation: laser-flash 150ms ease-out;
+}
+
+@keyframes laser-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes laser-flash {
+  from {
+    transform: scale(1.4);
+    filter: brightness(1.45);
+  }
+  to {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .laser-pointer.is-idle::before {
+    animation: none;
+  }
+}
+
+.cat-pet-layer[data-reduced] .laser-pointer.is-idle::before {
+  animation: none;
+}

@@ -1,4 +1,5 @@
 import { selectSession } from './backup-helpers';
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import {
   button,
@@ -8,6 +9,88 @@ import {
   closeSettings,
 } from './backup-helpers';
 import { validate, parse } from '../../src/data/backup/schema';
+
+for (const language of ['vi', 'en'] as const) {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`Cat Pet license is readable offline (${language}, ${theme})`, async ({
+      page,
+      context,
+      request,
+    }) => {
+      const bundled = 'licenses/cat-cursor-pet-MIT.txt';
+      const upstream = 'https://github.com/thanhphu3495-hub/cat-Desktop-pet';
+      const license = readFileSync(`public/${bundled}`, 'utf8');
+      const en = language === 'en';
+      const settings = en ? 'Settings' : 'Cài đặt';
+      const mit = en ? 'MIT License' : 'Giấy phép MIT';
+      for (const path of [bundled, 'third-party/cat-desktop-pet-LICENSE.txt']) {
+        const response = await request.get(`/${path}`);
+        expect(response.ok()).toBe(true);
+        expect(await response.text()).toBe(license);
+      }
+
+      await page.goto('/');
+      const offline = page.locator('.offline-state');
+      await expect(offline).toHaveAttribute('data-ready', 'true', {
+        timeout: 25_000,
+      });
+      await button(page, 'Cài đặt').click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Giao diện').selectOption(theme);
+      await dialog.getByLabel('Ngôn ngữ').selectOption(language);
+      await button(page, 'Lưu').click();
+      const shell = page.locator('.app-shell');
+      await expect(shell).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+
+      // No browser tab has opened About before this cold offline reload.
+      await context.setOffline(true);
+      await page.reload();
+      await expect(offline).toHaveAttribute('data-online', 'false');
+      await expect(shell).toHaveAttribute('data-theme', theme);
+      await button(page, settings).click();
+      await dialog
+        .getByRole('button', { name: en ? 'Cat Pet' : 'Mèo cưng', exact: true })
+        .click();
+      await expect(
+        dialog.getByRole('link', { name: 'Cat Desktop Pet' }),
+      ).toHaveAttribute('href', upstream);
+      await expect(dialog.getByRole('link', { name: mit })).toHaveAttribute(
+        'href',
+        `${upstream}/blob/main/LICENSE`,
+      );
+      await dialog
+        .getByRole('button', { name: en ? 'About' : 'Giới thiệu', exact: true })
+        .click();
+      await expect(
+        dialog.getByRole('heading', {
+          name: en ? 'Third-party Licenses' : 'Giấy phép bên thứ ba',
+        }),
+      ).toBeVisible();
+      await expect(
+        dialog.getByRole('link', { name: en ? 'Source Code' : 'Mã nguồn' }),
+      ).toHaveAttribute('href', upstream);
+      await expect(dialog.getByRole('link', { name: mit })).toHaveAttribute(
+        'href',
+        `${upstream}/blob/main/LICENSE`,
+      );
+      await dialog
+        .getByText(
+          en
+            ? 'View full license (offline)'
+            : 'Xem toàn văn giấy phép (ngoại tuyến)',
+          { exact: true },
+        )
+        .click();
+      const fullText = dialog.locator('pre');
+      await expect(fullText).toBeVisible();
+      await expect(fullText).toHaveJSProperty('textContent', license);
+      expect(
+        await fullText.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    });
+  }
+}
 
 test('production install, cold offline dashboard, 100 solves, transfer and reload', async ({
   page,

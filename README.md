@@ -137,3 +137,9 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 Tại /battle chọn Bàn phím hoặc Smart Cube từng bên. Phím mặc định A/L, đổi trong Cài đặt trận đấu. Classic: nếu bật inspection, nhấn một lần trước. Giữ 300 ms đến khi xanh, thả để chạy và nhấn lại để dừng. Race: giữ và thả xác nhận đã xáo đúng, chờ GO tự chạy. Không phát hiện xoay sớm trên Rubik thường.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Cat Pet
+
+Cài đặt → Mèo cưng bật mèo procedural 3D (mặc định tắt) đi theo chuột trên toàn trang, cùng laser đỏ thay con trỏ. Engine tải khi bật, chỉ chạy với chuột/trackpad/bút, tự ẩn khi giải hoặc inspection (tùy chọn). Cài đặt lưu trong trình duyệt, không nằm trong backup. Xem [SRS](docs/requirements/SRS.md#cat-pet) và [thông báo giấy phép](THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine).
+
+Cài đặt → Giới thiệu → Giấy phép bên thứ ba hiển thị toàn văn MIT của kho mã nguồn Cat Desktop Pet, kể cả khi ngoại tuyến sau khi PWA báo sẵn sàng. MIT là giấy phép do kho nguồn công bố; quyền đối với những phần có thể bắt nguồn từ Bitan chưa được xác minh. Xem [nguồn, commit và phạm vi giấy phép](THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine).

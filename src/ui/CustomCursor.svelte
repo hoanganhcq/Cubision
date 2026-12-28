@@ -1,8 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  let { solving, reduced = false }: { solving: boolean; reduced?: boolean } =
-    $props();
+  let {
+    solving,
+    reduced = false,
+    override,
+  }: {
+    solving: boolean;
+    reduced?: boolean;
+    /** Another cursor (Cat Pet laser/system/hidden) owns the page outside dialogs. */
+    override?: 'hidden' | 'native' | undefined;
+  } = $props();
   let layer: HTMLDivElement;
   let dot: HTMLSpanElement;
   let ring: HTMLDivElement;
@@ -14,6 +22,7 @@
   $effect(() => {
     void solving;
     void reduced;
+    void override;
     refresh?.();
   });
 
@@ -165,7 +174,10 @@
         !document.hasFocus()
       )
         return 'native';
-      return solving ? 'hidden' : 'custom';
+      if (solving) return 'hidden';
+      // Modal dialogs sit above the Cat Pet layer, so keep this cursor there.
+      if (override && !document.querySelector('dialog[open]')) return override;
+      return 'custom';
     };
     const paint = (now: number) => {
       frame = undefined;

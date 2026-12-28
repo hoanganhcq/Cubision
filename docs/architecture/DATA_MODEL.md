@@ -290,3 +290,7 @@ IndexedDB cubision-battle v1, rounds(id, created, matchId). Mỗi bản ghi gồ
 ## Hybrid Battle
 
 cubision-battle v1: mỗi kết quả thêm method smart/keyboard (thiếu = smart); Keyboard lưu moves và tps null. Không thay khóa, index hoặc nâng version.
+
+## Cat Pet
+
+`localStorage["cubision.catPet"]` JSON: `enabled`, `follow`, `size`, `speed`, `cursorStyle` (`laser`/`cubision`/`system`/`hidden`), `laserSize`, `laserGlow`, `laserColor` (#RRGGBB), `hideDuringSolve`, `hideDuringInspection`. Zod kiểm từng trường, trường lỗi về mặc định. Không đổi IndexedDB, Preferences hay định dạng backup.

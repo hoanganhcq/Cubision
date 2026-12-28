@@ -123,3 +123,9 @@ BATTLE-07: Landscape cao ≤ 520px chia mỗi bên thành cột khối 3D (mép 
 ## Battle — Chạm cảm ứng
 
 BATTLE-08: Chế độ "Bàn phím / Chạm" nhận phím hoặc chạm theo nửa màn hình, cùng hàm press() và giữ 300 ms. Mỗi bên một pointer để hai người giữ đồng thời (ngoại lệ có chủ đích với quy tắc secondary pointer của Timer thường). Không đổi Smart Cube, Timer thường hoặc dữ liệu.
+
+## Cat Pet
+
+FR-CAT-005: Giới thiệu và credit Mèo cưng dẫn đến nguồn/giấy phép upstream; giữ nguyên hai bản sao toàn văn MIT và legal comments trong bản build. Workbox precache hai tệp. Không coi MIT do upstream công bố là xác nhận quyền từ Bitan.
+
+FR-CAT: `src/features/cat-pet/vendor/` giữ nguyên byte so với CatCursor (unit test kiểm hash); chỉ sửa adapter/UI. Overlay `pointer-events: none`, listener thụ động, không phím; mặc định tắt, chỉ fine pointer; lazy import; ẩn khi giải/inspection theo tùy chọn. Cài đặt ở localStorage `cubision.catPet`, không vào IndexedDB/backup. Quyền thương mại của engine chưa xác minh (xem THIRD_PARTY_NOTICES): không deploy công khai khi chưa có quyết định của chủ dự án.

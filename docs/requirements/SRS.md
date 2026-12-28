@@ -1091,3 +1091,15 @@ BATTLE-07: Khi xoay ngang trên màn hình thấp (landscape, cao ≤ 520px), m�
 ## Battle — Chạm cảm ứng cho chế độ Bàn phím
 
 BATTLE-08: Người chơi chọn "Bàn phím / Chạm" có thể dùng phím đã gán hoặc chạm vào nửa màn hình của mình với cùng luật: nhấn bắt đầu inspection nếu bật (Classic), giữ 300 ms rồi thả để chạy (Race: để READY), nhấn để dừng. Mỗi bên chỉ nhận một pointer tại một thời điểm, nên hai người có thể giữ cùng lúc; ngón thêm trên cùng bên bị bỏ qua. Thời điểm lấy bằng performance.now() ngay đầu handler. Chạm vào nút/select/input không kích hoạt; pointercancel, mất focus hoặc mở dialog hủy giữ. Ở chế độ này nửa màn hình chặn cuộn, chọn chữ, menu nhấn giữ và kéo xoay khối 3D. Smart Cube và Timer thường không đổi.
+
+## Cat Pet
+
+**FR-CAT-005.** Cài đặt → Mèo cưng ghi nguồn và liên kết MIT của Cat Desktop Pet. Cài đặt → Giới thiệu → Giấy phép bên thứ ba hiển thị credit Việt/Anh, liên kết kho nguồn, giấy phép công bố và toàn văn MIT nguyên bản, đọc được ngoại tuyến sau khi PWA sẵn sàng. Không thay đổi phạm vi giấy phép Cubision hoặc xác nhận quyền từ Bitan.
+
+**FR-CAT-001.** Cài đặt → Mèo cưng bật mèo procedural 3D của Cat Cursor Pet (engine vendor từ CatCursor, không vẽ lại, không sprite/GIF/iframe). Mặc định **tắt**. Engine chỉ tải và chạy khi bật trên thiết bị có fine pointer (`any-pointer: fine`); thiết bị chỉ cảm ứng không chạy kể cả khi đã bật, Cài đặt hiện ghi chú.
+
+**FR-CAT-002.** Canvas overlay `position: fixed`, toàn viewport, `pointer-events: none`, backing store theo `devicePixelRatio` (tối đa 2) và resize. Theo dõi pointer qua `window` bằng listener thụ động: không chặn click, cuộn, kéo, phím hay chạm; không có listener bàn phím. Chạm (`pointerType: touch`) bị bỏ qua như bản nguồn.
+
+**FR-CAT-003.** Tùy chọn: Bật mèo, Đi theo con trỏ, Kích thước mèo (38–140, 82), Tốc độ đi theo (0,5–1,75×, 1), Kiểu con trỏ (Laser đỏ mặc định, Con trỏ Cubision, Con trỏ hệ thống, Ẩn), Kích thước laser (3–12 px, 6), Độ phát sáng (0–100%, 75), Màu laser (#FF1515), Ẩn khi đang giải (bật), Ẩn khi inspection (bật), Đặt lại vị trí. Lưu ngay vào `localStorage` `cubision.catPet`, đồng bộ giữa tab qua `storage`; giá trị lỗi được thay bằng mặc định từng trường. Không thuộc Preferences/IndexedDB v1, không nằm trong backup/restore, không bị "Khôi phục mặc định" của Cài đặt chung đặt lại.
+
+**FR-CAT-004.** Laser/Ẩn/Hệ thống thay con trỏ Cubision ngoài dialog; trong dialog modal con trỏ Cubision vẫn hoạt động (lớp mèo nằm dưới top layer). Laser và con trỏ Cubision đều ẩn khi Timer RUNNING. Mèo ẩn (dừng RAF, xóa canvas, bỏ input) khi Timer/Battle đang giải hoặc inspection theo tùy chọn; hiện lại không bù thời gian đã qua. `document.hidden` dừng RAF. Giảm chuyển động (Cubision hoặc hệ thống) chuyển sang chế độ reduced motion của engine. Không đổi FSM, clock hay dữ liệu Timer/Battle.

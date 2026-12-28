@@ -815,3 +815,9 @@ BATTLE-07: Bố cục 2 cột cho điện thoại xoay ngang, đối xứng theo
 ## Battle — Chạm cảm ứng (2026-12-28)
 
 BATTLE-08: Chạm giữ/thả/nhấn dừng cho người chơi không dùng Smart Cube, dùng chung logic với phím. Chromium desktop + Pixel 7 emulation: E2E Battle/Hybrid/dual GAN/landscape/touch 26 PASS; pnpm check/lint/test (124) PASS. Sự kiện chạm trong E2E là PointerEvent tổng hợp; chưa kiểm điện thoại thật, Firefox/WebKit.
+
+## Cat Pet (2026-12-28)
+
+FR-CAT-005: thêm credit và giấy phép MIT ngoại tuyến trong Cài đặt. Không thay đổi engine hoặc xác minh thêm quyền phân phối từ Bitan.
+
+FR-CAT-001…004: tích hợp engine Cat Cursor Pet từ CatCursor (vendor không đổi) thành overlay tùy chọn, mặc định tắt. Windows/Chromium: pnpm check, lint, test (139), build PASS; E2E Chromium desktop + Pixel 7 94 PASS / 8 skip; PREVIEW_BUILD cat-pet + production + update 6 PASS. Chưa kiểm Firefox/WebKit, thiết bị thật, deploy. **Rủi ro giấy phép:** [audit của CatCursor](../../THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine) chưa xác minh quyền thương mại đối với các đoạn trùng với Playground của Bitan; chưa phát hành công khai cho đến khi chủ dự án quyết định.

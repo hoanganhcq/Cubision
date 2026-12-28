@@ -31,3 +31,35 @@ https://github.com/afedotov/gan-web-bluetooth) and its runtime dependencies
 `aes-js` 3.1.2 (MIT) and `rxjs` 7.8.2 (Apache-2.0) are lazy-loaded for optional
 Web Bluetooth GAN smart-cube connectivity.
 No remote fonts, runtime CDNs, or third-party image assets are loaded.
+
+## Cat Cursor Pet engine
+
+Based on [Cat Desktop Pet by thanhphu3495-hub](https://github.com/thanhphu3495-hub/cat-Desktop-pet).
+Adapted for Cubision. Upstream source revision:
+[`6c99783f101ed3f4215676854a6ba6937040a27b`](https://github.com/thanhphu3495-hub/cat-Desktop-pet/tree/6c99783f101ed3f4215676854a6ba6937040a27b).
+
+The four engine modules (`pose.js`, `rig.js`, `clips.js`, and `controller.js`
+from upstream's `www/engine/`) were ported to ESM in the local CatCursor project.
+Cubision copies that port unchanged into `src/features/cat-pet/vendor/`. Cubision
+adapts the playground's canvas and laser adapters for a viewport overlay, uses
+TypeScript declarations, adds localized settings, and connects visibility and
+reduced motion to app preferences and Timer/Battle activity. The engine still
+loads only when enabled on a device with a fine pointer.
+
+The upstream repository distributes its software under the
+[MIT License](https://github.com/thanhphu3495-hub/cat-Desktop-pet/blob/main/LICENSE)
+with **Copyright (c) 2026 thanhphu3495-hub**. The unchanged license and copyright
+notice ship at [`/licenses/cat-cursor-pet-MIT.txt`](public/licenses/cat-cursor-pet-MIT.txt)
+and [`/third-party/cat-desktop-pet-LICENSE.txt`](public/third-party/cat-desktop-pet-LICENSE.txt)
+(the path referenced by the vendor headers). The build retains legal comments
+and precaches both files. The full text is also readable offline from
+Settings → About → Third-party Licenses once the PWA is ready. This notice is
+not a license for Cubision as a whole or a claim that Cubision owns the engine.
+
+**Rights not verified.** CatCursor's license audit (28/12/2026) found data and
+parameter clusters in all four modules that match the public Playground bundle linked
+from Bitan's [catcursor.space](https://www.catcursor.space/), which reserves rights to
+its code, artwork and animation. The repository's MIT notice does not prove a right to
+license those parts. Keeping the notice here does not confirm commercial use rights and
+does not imply any affiliation with or endorsement by Bitan. Clarify rights before a
+public or commercial release.

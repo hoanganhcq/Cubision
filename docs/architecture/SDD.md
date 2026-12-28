@@ -393,3 +393,9 @@ BATTLE-05: Sau khi cả hai kết thúc (kể cả DNF), giữ kết quả 2 gi�
 Battle xử lý phím theo từng người bằng đồng hồ performance.now và DEFAULT_HOLD_MS, cùng Round với GAN. Race chờ xác nhận thủ công hoặc đúng facelets. Hủy giữ khi mất focus, reset hoặc unmount.
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
+
+## Cat Pet
+
+Mục Giới thiệu đọc bản MIT tĩnh từ cùng origin, độc lập với engine và dữ liệu. Production giữ legal comments và đưa cả hai đường dẫn giấy phép Cat Pet vào Workbox precache.
+
+[Feature Cat Pet](../../src/features/cat-pet/): `vendor/` là bốn mô-đun ESM pose/rig/clips/controller cùng `.d.ts` chép nguyên byte từ CatCursor `src/engine/vendor` (hash kiểm trong unit test, bỏ khỏi ESLint/Prettier). `browser-pet.ts` port adapter `browser-pet.ts` của CatCursor sang viewport: cùng clock ảo, ánh xạ tọa độ, grip/scroll, RAF; thêm `setActive` và theo dõi DPR. Không dùng `controller.attach()`. `laser-pointer.ts/.css` port lớp laser (không RAF). `CatPet.svelte` sở hữu canvas, `import()` động adapter và laser khi bật, mỗi lúc tối đa một engine; handle là object thường, frame không đi qua state Svelte. `cat-pet.svelte.ts` giữ cài đặt localStorage và `cursorOverride` cho `CustomCursor`. `Battle.svelte` báo `activity` (idle/inspecting/solving) chỉ đọc; App suy ra activity Timer từ snapshot.

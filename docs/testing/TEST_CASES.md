@@ -1169,3 +1169,14 @@ BATTLE-07: Ở 844×390 và 740×360: khối 3D nằm mép ngoài hai bên, cao 
 ## Battle — Chạm cảm ứng cho chế độ Bàn phím
 
 BATTLE-08: Chạm nhanh < 300 ms không bắt đầu; hai bên cùng giữ rồi thả đều chạy; ngón thứ hai cùng bên không thả/khởi động thay; chạm vùng khối 3D có tác dụng; chạm để dừng. Trên điện thoại thật: hai người chạm đồng thời, vuốt không cuộn trang, nhấn giữ không mở menu, chạm select/tên/DNF không khởi động, Classic có inspection và Race.
+
+## Cat Pet
+
+**TC-CAT-LICENSE.** Production Chromium desktop/mobile: đối chiếu hai URL nội bộ với toàn văn gốc, xác nhận liên kết nguồn/MIT và credit trong Cài đặt; ngắt mạng trước lần mở đầu tiên và mở toàn văn Việt/Anh ở giao diện tối/sáng.
+
+**TC-CAT-001:** Mặc định tắt, không tải chunk engine và không RAF khi đứng yên; bật/tắt 4 lần giữ một canvas, tắt xóa trạng thái và RAF; overlay fixed, `pointer-events: none`, click vẫn tới nút; resize đổi backing store theo DPR; mèo đi theo chuột; reload giữ cài đặt.
+**TC-CAT-002:** Inspection và RUNNING ẩn mèo, lượt vẫn lưu đúng; bỏ chọn hai tùy chọn ẩn thì mèo hiện khi giải.
+**TC-CAT-003:** Laser hiện và ẩn con trỏ Cubision ngoài dialog; trong Cài đặt con trỏ Cubision trở lại; Cubision/System đổi đúng.
+**TC-CAT-004:** /battle chạy mèo; chuyển trang giữ một engine.
+**TC-CAT-005:** Pixel 7 (chỉ cảm ứng) không chạy mèo kể cả khi đã bật, Cài đặt hiện ghi chú.
+Unit: schema/mặc định/khôi phục giá trị lỗi, `catVisible`, hash vendor, notice MIT, engine headless đi theo pointer. Đo thủ công Chromium headless 1280×800: ~60 rAF/s, 0 long task, 0 rAF/s khi tắt, heap ổn định sau 30 lần bật/tắt.

@@ -9,6 +9,8 @@
     Palette,
     Keyboard,
     Database,
+    Cat,
+    Info,
   } from '@lucide/svelte';
   import { holds, initial, type Preferences } from '../data/database';
   import type { Practice } from '../features/practice.svelte';
@@ -16,14 +18,18 @@
   import { label } from '../core/statistics';
   import BackgroundSettings from '../features/background/BackgroundSettings.svelte';
   import type { BackgroundLibrary } from '../features/background/library.svelte';
+  import CatPetSettings from '../features/cat-pet/CatPetSettings.svelte';
+  import type { CatPetPreferences } from '../features/cat-pet/cat-pet.svelte';
   import DataPanel from './DataPanel.svelte';
   import InstallApp from './InstallApp.svelte';
+  import ThirdPartyLicenses from './ThirdPartyLicenses.svelte';
   import { revealTheme } from './theme-transition';
   import { supportsWakeLock } from '../adapters/wake-lock';
   const wakeLockSupported = supportsWakeLock();
   let {
     store,
     backgrounds,
+    catPet,
     backgroundPreview = $bindable(false),
     playBackground,
     dimBackground,
@@ -32,6 +38,7 @@
   }: {
     store: Practice;
     backgrounds: BackgroundLibrary;
+    catPet: CatPetPreferences;
     backgroundPreview: boolean;
     playBackground: boolean;
     dimBackground: boolean;
@@ -51,7 +58,9 @@
     ['Scramble', Shuffle],
     ['Statistics', ChartNoAxesColumn],
     ['Appearance', Palette],
+    ['Cat Pet', Cat],
     ['Shortcuts', Keyboard],
+    ['About', Info],
   ] as const;
   let section = $state<string>('General');
   $effect(() => {
@@ -325,6 +334,10 @@
                 playing={playBackground}
                 dimmed={dimBackground}
               />
+            {:else if section === 'Cat Pet'}
+              <CatPetSettings prefs={catPet} />
+            {:else if section === 'About'}
+              <ThirdPartyLicenses />
             {:else}
               {#each shortcuts as [key, action] (key)}<div class="setting">
                   {action === 'Focus Mode' ? action : t(action)}<kbd>{key}</kbd>

@@ -47,6 +47,9 @@
   import Settings from './ui/Settings.svelte';
   import BackgroundMedia from './features/background/BackgroundMedia.svelte';
   import { BackgroundLibrary } from './features/background/library.svelte';
+  import CatPet from './features/cat-pet/CatPet.svelte';
+  import { CatPetPreferences } from './features/cat-pet/cat-pet.svelte';
+  import type { CatActivity } from './features/cat-pet/settings';
   import { revealTheme, stopThemeTransition } from './ui/theme-transition';
   import { transitionTab } from './ui/tab-transition';
   import { spotlight } from './ui/spotlight';
@@ -155,6 +158,9 @@
   const backgrounds = new BackgroundLibrary();
   let backgroundPreview = $state(false);
   $effect(() => backgrounds.connect());
+  const catPet = new CatPetPreferences();
+  $effect(() => catPet.connect());
+  let battleActivity = $state<CatActivity>('idle');
   let manualFocus = $state(false);
   let dismissed = $state(false);
   let checkedAt = $state(Date.now());
@@ -372,6 +378,15 @@
     result: null,
   });
   const solving = $derived(snapshot.state === 'RUNNING');
+  const catActivity = $derived<CatActivity>(
+    tab === 'battle'
+      ? battleActivity
+      : solving
+        ? 'solving'
+        : snapshot.state === 'INSPECTING' || snapshot.inspectingMs != null
+          ? 'inspecting'
+          : 'idle',
+  );
   const playBackground = $derived(
     !options.reduced && !(solving && backgrounds.appearance.pause),
   );
@@ -653,7 +668,9 @@
   <CustomCursor
     solving={snapshot.state === 'RUNNING'}
     reduced={options.reduced}
+    override={catPet.cursorOverride}
   />
+  <CatPet prefs={catPet} activity={catActivity} reduced={options.reduced} />
   <div class="ambient-bg" aria-hidden="true">
     {#if backgrounds.active}
       <BackgroundMedia
@@ -689,6 +706,7 @@
   <Settings
     bind:this={settings}
     {backgrounds}
+    {catPet}
     bind:backgroundPreview
     {playBackground}
     {dimBackground}
@@ -1128,7 +1146,7 @@
         : 'page ' + tab}
   >
     {#if tab === 'battle'}
-      <Battle />
+      <Battle bind:activity={battleActivity} />
     {:else}
       <div class="panel-frame history-frame">
         {#if tab === 'timer' && options.left}
