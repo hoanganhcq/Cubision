@@ -16,26 +16,32 @@ export class CatPetPreferences {
   error = $state<Message | null>(null);
   /** Incremented to ask the running engine to recentre the cat. */
   resetRequest = $state(0);
-  /** A mouse, trackpad or pen exists; touch-only devices never run the cat. */
   finePointer = $state(false);
-  /** The engine runs only when enabled on a device with a fine pointer. */
-  active = $derived(this.settings.enabled && this.finePointer);
+  mobile = $state(false);
+  active = $derived(this.settings.enabled);
 
   connect() {
     const pointer = matchMedia('(any-pointer: fine)');
-    const detect = () => (this.finePointer = pointer.matches);
-    detect();
-    pointer.addEventListener('change', detect);
+    const coarse = matchMedia('(pointer: coarse)');
     const read = () => {
       try {
         this.settings = parseCatPetSettings(
           localStorage.getItem(CAT_PET_STORAGE_KEY),
+          this.mobile,
         );
       } catch {
         this.error = 'Cat Pet settings could not be saved.';
       }
     };
-    read();
+    const detect = () => {
+      this.finePointer = pointer.matches;
+      this.mobile =
+        coarse.matches || (!pointer.matches && navigator.maxTouchPoints > 0);
+      read();
+    };
+    detect();
+    pointer.addEventListener('change', detect);
+    coarse.addEventListener('change', detect);
     const sync = (event: StorageEvent) => {
       if (event.key === CAT_PET_STORAGE_KEY || event.key === null) read();
     };
@@ -43,12 +49,13 @@ export class CatPetPreferences {
     return () => {
       window.removeEventListener('storage', sync);
       pointer.removeEventListener('change', detect);
+      coarse.removeEventListener('change', detect);
     };
   }
 
   /** How Cubision's own cursor should behave outside modal dialogs. */
   get cursorOverride(): 'hidden' | 'native' | undefined {
-    if (!this.active) return undefined;
+    if (!this.active || !this.finePointer) return undefined;
     switch (this.settings.cursorStyle) {
       case 'cubision':
         return undefined;
@@ -63,6 +70,7 @@ export class CatPetPreferences {
   save(patch: Partial<CatPetSettings>) {
     const next = parseCatPetSettings(
       JSON.stringify({ ...this.settings, ...patch }),
+      this.mobile,
     );
     this.settings = next;
     try {

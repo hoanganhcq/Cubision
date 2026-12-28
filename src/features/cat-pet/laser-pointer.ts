@@ -81,7 +81,10 @@ export function mountLaserPointer(
   window.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch') {
+        hide();
+        return;
+      }
       track(event);
       if (!pointer) return;
       // Restart the flash even when another click arrives within 150 ms.

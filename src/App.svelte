@@ -161,6 +161,7 @@
   const catPet = new CatPetPreferences();
   $effect(() => catPet.connect());
   let battleActivity = $state<CatActivity>('idle');
+  let battleHolding = $state(false);
   let manualFocus = $state(false);
   let dismissed = $state(false);
   let checkedAt = $state(Date.now());
@@ -670,7 +671,14 @@
     reduced={options.reduced}
     override={catPet.cursorOverride}
   />
-  <CatPet prefs={catPet} activity={catActivity} reduced={options.reduced} />
+  <CatPet
+    prefs={catPet}
+    activity={catActivity}
+    reduced={options.reduced}
+    preparing={tab === 'battle'
+      ? battleHolding
+      : snapshot.state === 'HOLDING' || snapshot.state === 'READY'}
+  />
   <div class="ambient-bg" aria-hidden="true">
     {#if backgrounds.active}
       <BackgroundMedia
@@ -1146,7 +1154,7 @@
         : 'page ' + tab}
   >
     {#if tab === 'battle'}
-      <Battle bind:activity={battleActivity} />
+      <Battle bind:activity={battleActivity} bind:holding={battleHolding} />
     {:else}
       <div class="panel-frame history-frame">
         {#if tab === 'timer' && options.left}

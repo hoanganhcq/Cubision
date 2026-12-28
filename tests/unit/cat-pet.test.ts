@@ -13,7 +13,7 @@ describe('Cat Pet settings', () => {
     expect(parseCatPetSettings(null)).toEqual(catPetDefaults);
     expect(catPetDefaults).toMatchObject({
       enabled: false,
-      follow: true,
+      behavior: 'follow',
       size: 82,
       speed: 1,
       cursorStyle: 'laser',
@@ -22,6 +22,36 @@ describe('Cat Pet settings', () => {
       laserColor: '#FF1515',
       hideDuringSolve: true,
       hideDuringInspection: true,
+    });
+  });
+
+  it('uses mobile defaults and preserves existing mode and custom size', () => {
+    expect(parseCatPetSettings(null, true)).toMatchObject({
+      behavior: 'auto',
+      size: 56,
+    });
+    expect(
+      parseCatPetSettings('{"enabled":true,"follow":true,"size":82}', true),
+    ).toMatchObject({
+      enabled: true,
+      behavior: 'auto',
+      size: 56,
+    });
+    expect(parseCatPetSettings('{"follow":false,"size":63}')).toMatchObject({
+      behavior: 'idle',
+      size: 63,
+    });
+    expect(
+      parseCatPetSettings('{"behavior":"roam","size":82}', true),
+    ).toMatchObject({
+      behavior: 'roam',
+      size: 82,
+    });
+    expect(
+      parseCatPetSettings('{"behavior":"invalid","size":10}', true),
+    ).toMatchObject({
+      behavior: 'auto',
+      size: 56,
     });
   });
 

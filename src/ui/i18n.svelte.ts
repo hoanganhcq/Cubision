@@ -546,7 +546,11 @@ const vi = {
   'Loading license…': 'Đang tải giấy phép…',
   'Could not load the bundled license.': 'Không thể tải giấy phép đi kèm.',
   'Enable Cat Pet': 'Bật mèo cưng',
-  'Cursor Follow': 'Đi theo con trỏ',
+  'Behavior Mode': 'Chế độ hoạt động',
+  Auto: 'Tự động',
+  Follow: 'Đi theo',
+  'Free Roam': 'Đi dạo tự do',
+  Idle: 'Nghỉ tại chỗ',
   'Cat Size': 'Kích thước mèo',
   'Follow Speed': 'Tốc độ đi theo',
   'Cursor Style': 'Kiểu con trỏ',
@@ -559,8 +563,6 @@ const vi = {
   'Hide During Solve': 'Ẩn khi đang giải',
   'Hide During Inspection': 'Ẩn khi inspection',
   'Reset Position': 'Đặt lại vị trí',
-  'Cat Pet needs a mouse, trackpad or pen.':
-    'Mèo cưng cần chuột, trackpad hoặc bút.',
   'The cat runs only in this tab and never blocks clicks or keys.':
     'Mèo chỉ chạy trong tab này và không chặn click hoặc phím.',
   'Cat Pet settings could not be saved.': 'Không thể lưu cài đặt mèo cưng.',

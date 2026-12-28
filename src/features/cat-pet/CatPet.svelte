@@ -9,8 +9,13 @@
     prefs,
     activity,
     reduced,
-  }: { prefs: CatPetPreferences; activity: CatActivity; reduced: boolean } =
-    $props();
+    preparing,
+  }: {
+    prefs: CatPetPreferences;
+    activity: CatActivity;
+    reduced: boolean;
+    preparing: boolean;
+  } = $props();
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
   // Handles are plain objects: engine frames never touch Svelte state.
@@ -19,7 +24,9 @@
 
   const settings = $derived(prefs.settings);
   const runtime: PetRuntimeSettings = $derived({
-    follow: settings.follow,
+    behavior: settings.behavior,
+    mobile: prefs.mobile,
+    preparing,
     size: settings.size,
     speed: settings.speed,
     reduced,
@@ -30,7 +37,9 @@
     color: settings.laserColor,
   });
   const visible = $derived(catVisible(settings, activity));
-  const useLaser = $derived(prefs.active && settings.cursorStyle === 'laser');
+  const useLaser = $derived(
+    prefs.active && prefs.finePointer && settings.cursorStyle === 'laser',
+  );
 
   // Mount at most one engine; the module and vendor chunk load on first use.
   $effect(() => {
@@ -98,6 +107,9 @@
   data-active={prefs.active ? '' : undefined}
   data-reduced={reduced ? '' : undefined}
   data-visible={visible ? '' : undefined}
+  data-follows={settings.behavior === 'auto' || settings.behavior === 'follow'
+    ? ''
+    : undefined}
 >
   <canvas class="cat-pet-canvas" bind:this={canvas}></canvas>
 </div>
@@ -110,6 +122,8 @@
     pointer-events: none;
     overflow: hidden;
     contain: strict;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
     display: none;
   }
   .cat-pet-layer[data-active] {
@@ -125,5 +139,11 @@
   }
   .cat-pet-layer[data-visible] .cat-pet-canvas {
     visibility: visible;
+  }
+  /* Let the browser own vertical scroll and zoom. Only static text surfaces
+     without horizontal controls opt into horizontal pointer dragging. */
+  .cat-pet-layer[data-active][data-visible][data-follows]
+    ~ :global(.workspace .scramble-panel .algorithm) {
+    touch-action: pan-y pinch-zoom;
   }
 </style>

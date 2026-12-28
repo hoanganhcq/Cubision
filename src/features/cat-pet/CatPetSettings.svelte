@@ -1,7 +1,12 @@
 <script lang="ts">
   import { t, type Message } from '../../ui/i18n.svelte';
   import type { CatPetPreferences } from './cat-pet.svelte';
-  import type { CatCursorStyle, CatPetSettings } from './settings';
+  import {
+    BEHAVIOR_MODES,
+    type CatBehavior,
+    type CatCursorStyle,
+    type CatPetSettings,
+  } from './settings';
   import {
     CAT_PET_SOURCE_URL,
     CAT_PET_UPSTREAM_LICENSE_URL,
@@ -9,6 +14,12 @@
 
   let { prefs }: { prefs: CatPetPreferences } = $props();
   const settings = $derived(prefs.settings);
+  const behaviors: Record<CatBehavior, Message> = {
+    auto: 'Auto',
+    follow: 'Follow',
+    roam: 'Free Roam',
+    idle: 'Idle',
+  };
   type Flag = {
     [K in keyof CatPetSettings]: CatPetSettings[K] extends boolean ? K : never;
   }[keyof CatPetSettings];
@@ -57,10 +68,22 @@
 
 <h3>{t('Cat Pet')}</h3>
 {@render toggle('enabled', 'Enable Cat Pet')}
-{#if !prefs.finePointer}<p class="cat-note">
-    {t('Cat Pet needs a mouse, trackpad or pen.')}
-  </p>{/if}
-{@render toggle('follow', 'Cursor Follow', !settings.enabled)}
+<label class="setting">
+  {t('Behavior Mode')}<select
+    value={settings.behavior}
+    disabled={!settings.enabled}
+    onchange={(event) => {
+      const mode = BEHAVIOR_MODES.find(
+        (mode) => mode === event.currentTarget.value,
+      );
+      if (mode) prefs.save({ behavior: mode });
+    }}
+  >
+    {#each BEHAVIOR_MODES as mode (mode)}
+      <option value={mode}>{t(behaviors[mode])}</option>
+    {/each}
+  </select>
+</label>
 {@render range('size', 'Cat Size', 38, 140, 1, `${settings.size} px`)}
 {@render range(
   'speed',
@@ -70,45 +93,48 @@
   0.05,
   `${settings.speed.toFixed(2)}×`,
 )}
-<label class="setting">
-  {t('Cursor Style')}<select
-    value={settings.cursorStyle}
-    disabled={!settings.enabled}
-    onchange={(event) => {
-      const value = event.currentTarget.value;
-      if (isStyle(value)) prefs.save({ cursorStyle: value });
-    }}
-  >
-    {#each styles as [style, text] (style)}<option value={style}>
-        {t(text)}
-      </option>{/each}
-  </select>
-</label>
-{#if settings.cursorStyle === 'laser'}
-  {@render range(
-    'laserSize',
-    'Laser Size',
-    3,
-    12,
-    1,
-    `${settings.laserSize} px`,
-  )}
-  {@render range(
-    'laserGlow',
-    'Glow Intensity',
-    0,
-    100,
-    1,
-    `${settings.laserGlow}%`,
-  )}
+{#if prefs.finePointer}
   <label class="setting">
-    {t('Laser Color')}<input
-      type="color"
-      value={settings.laserColor.toLowerCase()}
+    {t('Cursor Style')}<select
+      value={settings.cursorStyle}
       disabled={!settings.enabled}
-      oninput={(event) => prefs.save({ laserColor: event.currentTarget.value })}
-    />
+      onchange={(event) => {
+        const value = event.currentTarget.value;
+        if (isStyle(value)) prefs.save({ cursorStyle: value });
+      }}
+    >
+      {#each styles as [style, text] (style)}<option value={style}>
+          {t(text)}
+        </option>{/each}
+    </select>
   </label>
+  {#if settings.cursorStyle === 'laser'}
+    {@render range(
+      'laserSize',
+      'Laser Size',
+      3,
+      12,
+      1,
+      `${settings.laserSize} px`,
+    )}
+    {@render range(
+      'laserGlow',
+      'Glow Intensity',
+      0,
+      100,
+      1,
+      `${settings.laserGlow}%`,
+    )}
+    <label class="setting">
+      {t('Laser Color')}<input
+        type="color"
+        value={settings.laserColor.toLowerCase()}
+        disabled={!settings.enabled}
+        oninput={(event) =>
+          prefs.save({ laserColor: event.currentTarget.value })}
+      />
+    </label>
+  {/if}
 {/if}
 {@render toggle('hideDuringSolve', 'Hide During Solve', !settings.enabled)}
 {@render toggle(

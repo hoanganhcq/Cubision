@@ -22,7 +22,10 @@
   import type { CatActivity } from '../cat-pet/settings';
 
   // Read-only report for UI overlays (Cat Pet); never drives battle logic.
-  let { activity = $bindable('idle') }: { activity?: CatActivity } = $props();
+  let {
+    activity = $bindable('idle'),
+    holding = $bindable(false),
+  }: { activity?: CatActivity; holding?: boolean } = $props();
 
   const reserved = new Set<string>();
   const formats = ['3', '5', '7', 'target', 'endless'] as const;
@@ -97,6 +100,7 @@
   let now = $state(0);
   const finished = $derived(active?.lanes.every((l) => l.stopMs !== null));
   $effect(() => {
+    holding = holds.size > 0;
     const lanes = active?.lanes.filter((l) => l.stopMs === null) ?? [];
     activity = lanes.some((l) => l.startMs !== null)
       ? 'solving'

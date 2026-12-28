@@ -318,3 +318,5 @@ BATTLE-08: Tùy chọn phương thức đổi tên thành "Bàn phím / Chạm".
 Dòng credit nhỏ cuối tab Mèo cưng giữ hai liên kết nguồn và MIT. Tab Giới thiệu dùng cùng giao diện Cài đặt, với toàn văn giấy phép trong phần có thể mở rộng và tự xuống dòng trên màn hình hẹp.
 
 Tab Cài đặt "Mèo cưng" (icon Cat) sau Hiển thị; lưu ngay như Hình nền. Khi tắt, các điều khiển khác bị vô hiệu; tùy chọn laser chỉ hiện với Kiểu con trỏ Laser. Mèo đen viền sticker giữ nguyên ở cả giao diện tối/sáng; nhãn theo ngôn ngữ Cubision. Lớp mèo ở z-index 200, dưới dialog modal và con trỏ Cubision.
+
+Mobile mặc định Auto, 56 px; desktop Follow, 82 px. Free Roam tự đi và nghỉ xen kẽ; Idle nghỉ tại chỗ. Chỉ cảm ứng: ẩn nhóm con trỏ và laser. Chạm vùng trống, giữ hoặc kéo ngang trên dãy xáo; đích kéo lệch lên 50 px. Ưu tiên cuộn dọc, zoom và thao tác bấm giờ.

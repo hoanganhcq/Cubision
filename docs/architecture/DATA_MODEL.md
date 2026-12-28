@@ -293,4 +293,4 @@ cubision-battle v1: mỗi kết quả thêm method smart/keyboard (thiếu = sma
 
 ## Cat Pet
 
-`localStorage["cubision.catPet"]` JSON: `enabled`, `follow`, `size`, `speed`, `cursorStyle` (`laser`/`cubision`/`system`/`hidden`), `laserSize`, `laserGlow`, `laserColor` (#RRGGBB), `hideDuringSolve`, `hideDuringInspection`. Zod kiểm từng trường, trường lỗi về mặc định. Không đổi IndexedDB, Preferences hay định dạng backup.
+`localStorage["cubision.catPet"]` JSON: `enabled`, `behavior` (`auto`/`follow`/`roam`/`idle`), `size`, `speed`, `cursorStyle` (`laser`/`cubision`/`system`/`hidden`), `laserSize`, `laserGlow`, `laserColor` (#RRGGBB), `hideDuringSolve`, `hideDuringInspection`. Zod kiểm từng trường, trường lỗi về mặc định. Không đổi IndexedDB, Preferences hay định dạng backup. Khi chưa có `behavior`, đọc `follow: false` thành `idle`, còn lại dùng mặc định thiết bị. Trên mobile, kích thước mặc định cũ 82 chuyển thành 56, giữ kích thước tùy chỉnh khác. Ghi định dạng mới khi người dùng đổi cài đặt.

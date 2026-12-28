@@ -47,7 +47,7 @@ const engineRequests = (page: Page) => {
 };
 
 test.describe('desktop', () => {
-  test.skip(({ isMobile }) => isMobile, 'Cat Pet needs a fine pointer');
+  test.skip(({ isMobile }) => isMobile, 'Desktop cursor behavior');
 
   test('is off by default, lazy-loads, toggles cleanly and persists', async ({
     page,
@@ -186,6 +186,37 @@ test.describe('desktop', () => {
     await page.mouse.move(320, 310);
     await expect(layer(page)).toHaveAttribute('data-laser-active', 'true');
     await expect(page.locator('.laser-pointer')).toHaveCount(1);
+    const area = page.getByTestId('scramble');
+    await area.dispatchEvent('pointerdown', {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 7,
+      clientX: 70,
+      clientY: 70,
+    });
+    await expect(layer(page)).not.toHaveAttribute('data-laser-active', 'true');
+    await area.dispatchEvent('pointerup', {
+      pointerType: 'touch',
+      isPrimary: true,
+      pointerId: 7,
+      clientX: 70,
+      clientY: 70,
+    });
+    await expect
+      .poll(async () => (await paintedPosition(page)).x)
+      .toBeLessThan(150);
+    await area.dispatchEvent('pointermove', {
+      pointerType: 'pen',
+      isPrimary: true,
+      pointerId: 8,
+      clientX: 700,
+      clientY: 300,
+    });
+    await expect
+      .poll(async () => (await paintedPosition(page)).x)
+      .toBeGreaterThan(600);
+    await page.mouse.move(325, 310);
+    await expect(layer(page)).toHaveAttribute('data-laser-active', 'true');
     await expect(page.locator('html')).toHaveAttribute(
       'data-cubision-cursor',
       'hidden',
@@ -232,18 +263,227 @@ test.describe('desktop', () => {
   });
 });
 
-test('never runs on a touch-only device', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'touch-only emulation');
-  const requests = engineRequests(page);
-  await page.addInitScript((key) => {
-    localStorage.setItem(key, JSON.stringify({ enabled: true }));
-  }, KEY);
-  await page.goto('/');
-  await appReady(page);
-  await expect(layer(page)).toBeHidden();
-  expect(requests).toEqual([]);
-  const dialog = await openCatSettings(page);
-  await expect(
-    dialog.getByText('Mèo cưng cần chuột, trackpad hoặc bút.'),
-  ).toBeVisible();
+// Sample actual painted pixels, not just the pointer target or visible canvas.
+async function paintedPosition(page: Page) {
+  return canvas(page).evaluate((el: HTMLCanvasElement) => {
+    const { width, height } = el;
+    const pixels = el.getContext('2d')!.getImageData(0, 0, width, height).data;
+    let x = 0,
+      y = 0,
+      count = 0;
+    for (let row = 0; row < height; row += 4) {
+      for (let col = 0; col < width; col += 4) {
+        if (pixels[(row * width + col) * 4 + 3]! < 100) continue;
+        x += col;
+        y += row;
+        count++;
+      }
+    }
+    return {
+      x: ((x / count) * innerWidth) / width,
+      y: ((y / count) * innerHeight) / height,
+    };
+  });
+}
+
+test.describe('touch', () => {
+  test.describe.configure({ timeout: 65000 });
+  test.skip(({ isMobile }) => !isMobile, 'Touch device');
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await appReady(page);
+    const dialog = await openCatSettings(page);
+    await expect(dialog.getByLabel('Kiểu con trỏ')).toHaveCount(0);
+    await expect(dialog.getByLabel('Kích thước mèo · 56 px')).toBeDisabled();
+    await dialog.getByLabel('Bật mèo cưng').check();
+    await expect(dialog.getByLabel('Chế độ hoạt động')).toHaveValue('auto');
+    await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(canvas(page)).toHaveAttribute('data-state', /.+/);
+    await expect(canvas(page)).toHaveCSS('pointer-events', 'none');
+    await expect(page.locator('.laser-pointer')).toHaveCount(0);
+  });
+
+  test('tap, drag, long press, cancel, multi-touch and rotation', async ({
+    page,
+  }) => {
+    const area = page.getByTestId('scramble');
+    const box = (await area.boundingBox())!;
+    const x = Math.round(box.x + 35);
+    const y = Math.round(box.y + box.height / 2);
+    const end = Math.round(box.x + box.width - 35);
+    const send = (type: string, clientX: number, id = 1) =>
+      area.dispatchEvent(type, {
+        pointerType: 'touch',
+        pointerId: id,
+        isPrimary: id === 1,
+        clientX,
+        clientY: y,
+      });
+    await page.touchscreen.tap(x, y);
+    await expect
+      .poll(async () => (await paintedPosition(page)).x)
+      .toBeLessThan(x + 65);
+    await send('pointerdown', x);
+    await send('pointermove', end - 40);
+    await expect
+      .poll(async () => (await paintedPosition(page)).x)
+      .toBeGreaterThan(end - 95);
+    await send('pointerup', end);
+    await expect
+      .poll(async () => (await paintedPosition(page)).y)
+      .toBeLessThan(y - 25);
+    await send('pointerdown', x);
+    await expect(canvas(page)).toHaveAttribute('data-state', 'pawRight');
+    await send('pointerup', x);
+    await send('pointerdown', end);
+    await send('pointercancel', end);
+    await send('pointerdown', end);
+    await send('pointerdown', end, 2);
+    await send('pointerup', end, 2);
+    await send('pointerup', end);
+    await page.waitForTimeout(650);
+    expect((await paintedPosition(page)).x).toBeLessThan(x + 65);
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({
+      width: viewport.height,
+      height: viewport.width,
+    });
+    await expect
+      .poll(() =>
+        canvas(page).evaluate((el: HTMLCanvasElement) => {
+          const ratio = Math.min(devicePixelRatio, 1.5);
+          return (
+            el.width === Math.ceil(innerWidth * ratio) &&
+            el.height === Math.ceil(innerHeight * ratio)
+          );
+        }),
+      )
+      .toBe(true);
+    await expect
+      .poll(async () => (await paintedPosition(page)).y)
+      .toBeLessThan(viewport.width);
+  });
+
+  test('modes persist; idle ignores taps and free roam moves then rests', async ({
+    page,
+  }) => {
+    const dialog = await openCatSettings(page);
+    const mode = dialog.getByLabel('Chế độ hoạt động');
+    await mode.selectOption('idle');
+    await page.reload();
+    await appReady(page);
+    await expect(canvas(page)).toHaveAttribute('data-state', /.+/);
+    await page.getByTestId('scramble').tap();
+    await page.waitForTimeout(650);
+    const middle = page.viewportSize()!.height / 2;
+    expect((await paintedPosition(page)).y).toBeGreaterThan(middle - 50);
+    await openCatSettings(page);
+    await expect(mode).toHaveValue('idle');
+    await mode.selectOption('roam');
+    await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(canvas(page)).toHaveAttribute('data-state', /walk|run/);
+    await expect(canvas(page)).toHaveAttribute(
+      'data-state',
+      /sit|lieDown|sleep/,
+      { timeout: 25000 },
+    );
+  });
+
+  test('renders at most 30 frames per second and Auto takes a walk after inactivity', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Measure the mobile Chromium canvas');
+    const fps = await canvas(page).evaluate(async (el: HTMLCanvasElement) => {
+      const ctx = el.getContext('2d')!;
+      const clear = ctx.clearRect.bind(ctx);
+      let renders = 0;
+      ctx.clearRect = (...args) => {
+        renders++;
+        clear(...args);
+      };
+      const start = performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      ctx.clearRect = clear;
+      return (renders * 1000) / (performance.now() - start);
+    });
+    expect(fps).toBeGreaterThan(0);
+    expect(fps).toBeLessThanOrEqual(31);
+    const start = await paintedPosition(page);
+    await expect
+      .poll(
+        async () => {
+          const current = await paintedPosition(page);
+          return Math.hypot(current.x - start.x, current.y - start.y);
+        },
+        { timeout: 20000 },
+      )
+      .toBeGreaterThan(45);
+  });
+
+  test('native horizontal drag, scroll and timer hold take priority', async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Native multi-step touch via CDP');
+    const cdp = await context.newCDPSession(page);
+    const send = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+      x = 0,
+      y = 0,
+    ) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd' || type === 'touchCancel'
+            ? []
+            : [{ x, y, id: 1 }],
+      });
+    const area = page.getByTestId('scramble');
+    const box = (await area.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await send('touchStart', box.x + 30, y);
+    await send('touchMove', box.x + box.width - 30, y);
+    await send('touchEnd');
+    await expect
+      .poll(async () => (await paintedPosition(page)).x)
+      .toBeGreaterThan(box.x + box.width - 95);
+    const surface = page.getByTestId('timer-surface');
+    const timer = (await surface.boundingBox())!;
+    const tx = timer.x + timer.width / 2,
+      ty = timer.y + timer.height / 2;
+    await send('touchStart', tx, ty);
+    await expect(stage(page)).toHaveAttribute('data-state', 'READY');
+    await page.waitForTimeout(500);
+    expect((await paintedPosition(page)).x).toBeGreaterThan(
+      box.x + box.width - 95,
+    );
+    await send('touchEnd');
+    await expect(stage(page)).toHaveAttribute('data-state', 'RUNNING');
+    await expect(canvas(page)).toBeHidden();
+    await surface.tap();
+    await expect(page.getByTestId('solve-count')).toHaveText('1');
+    await expect(canvas(page)).toBeVisible();
+    await page.getByLabel('Inspection 15s').check();
+    await surface.tap();
+    await expect(stage(page)).toHaveAttribute('data-state', 'INSPECTING');
+    await expect(canvas(page)).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(canvas(page)).toBeVisible();
+    // Force overflow even on tall phone viewports; the browser must scroll.
+    await page.addStyleTag({
+      content: '.workspace { min-height: 180vh !important; }',
+    });
+    const before = (await area.boundingBox())!;
+    const start = before.y + before.height / 2;
+    await send('touchStart', before.x + 30, start);
+    await send('touchMove', before.x + 30, start - 40);
+    await send('touchMove', before.x + 30, start - 90);
+    await send('touchEnd');
+    await expect
+      .poll(async () => (await area.boundingBox())!.y)
+      .toBeLessThan(before.y - 10);
+    await cdp.detach();
+  });
 });

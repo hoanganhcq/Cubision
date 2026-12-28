@@ -896,7 +896,12 @@ for (const size of [
 test('Battle touch: hold per side, simultaneous players, extra finger ignored, tap to stop', async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('cubision.catPet', JSON.stringify({ enabled: true }));
+  });
   await page.goto('/battle');
+  const pet = page.locator('.cat-pet-canvas');
+  await expect(pet).toHaveAttribute('data-state', /.+/);
   const sides = page.locator('.arena section');
   await expect(page.getByTestId('battle-scramble').first()).toHaveText(
     /^[URFDLB]/,
@@ -923,6 +928,8 @@ test('Battle touch: hold per side, simultaneous players, extra finger ignored, t
   await touch(0, '.shared', 'pointerdown', 3);
   await touch(1, '.model', 'pointerdown', 2);
   await page.waitForTimeout(400);
+  await expect(pet).toBeVisible();
+  await expect(pet).not.toHaveAttribute('data-state', /paw|stretch|run/);
   for (const i of [0, 1])
     await expect(sides.nth(i).locator('.clock')).toHaveAttribute(
       'style',
@@ -933,6 +940,7 @@ test('Battle touch: hold per side, simultaneous players, extra finger ignored, t
   await touch(0, '.clock', 'pointerup', 1);
   await touch(1, '.model', 'pointerup', 2);
   for (const i of [0, 1]) await expect(status(i)).toContainText('Đang giải');
+  await expect(pet).toBeHidden();
   await page.waitForTimeout(150);
   for (const [i, id] of [
     [0, 4],
@@ -943,5 +951,6 @@ test('Battle touch: hold per side, simultaneous players, extra finger ignored, t
     await expect(status(i)).toContainText('Đã giải');
   }
   await expect(sides.first().locator('.clock')).not.toHaveText('0.00');
+  await expect(pet).toBeVisible();
   await expect(page.locator('.both-ready')).toBeVisible();
 });
