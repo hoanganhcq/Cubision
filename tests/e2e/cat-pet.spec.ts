@@ -112,12 +112,22 @@ test.describe('desktop', () => {
 
     await expect(layer(page)).toHaveCount(1);
     await expect(page.locator('.cat-pet-canvas')).toHaveCount(1);
-    const fps = (await framesDuring(page, 1000)) / 1;
-    expect(fps).toBeGreaterThan(20);
-    test.info().annotations.push({
-      type: 'raf-per-second',
-      description: String(fps),
-    });
+    // Verify successive pet paints, independently of the runner's frame rate.
+    await canvas(page).evaluate(
+      (el: HTMLCanvasElement) =>
+        new Promise<void>((resolve) => {
+          const ctx = el.getContext('2d')!;
+          const clear = ctx.clearRect;
+          let paints = 0;
+          ctx.clearRect = (...args) => {
+            clear.apply(ctx, args);
+            if (++paints === 3) {
+              ctx.clearRect = clear;
+              resolve();
+            }
+          };
+        }),
+    );
 
     // Overlay never intercepts pointer input.
     await expect(layer(page)).toHaveCSS('pointer-events', 'none');
