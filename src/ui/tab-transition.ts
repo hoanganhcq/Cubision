@@ -30,6 +30,14 @@ export function transitionTab(
   const direction = toIndex >= fromIndex ? 'forward' : 'backward';
   const root = document.documentElement;
   root.dataset.tabTransition = direction;
+  const main = document.querySelector('#main');
+  const nav = document.querySelector('.main-nav');
+  if (main && nav) {
+    root.style.setProperty(
+      '--tab-content-visible-height',
+      `${Math.max(0, nav.getBoundingClientRect().top - main.getBoundingClientRect().top)}px`,
+    );
+  }
 
   const transition = document.startViewTransition(async () => {
     update();
@@ -42,6 +50,7 @@ export function transitionTab(
     if (current !== transition) return;
     current = undefined;
     delete root.dataset.tabTransition;
+    root.style.removeProperty('--tab-content-visible-height');
   }
   void transition.finished.then(cleanup, cleanup);
 }

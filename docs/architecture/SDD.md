@@ -402,3 +402,7 @@ Mục Giới thiệu đọc bản MIT tĩnh từ cùng origin, độc lập vớ
 
 Adapter phân loại từng Pointer Event, gộp điểm kéo cảm ứng vào khung vẽ và dùng cùng controller cho đích ngẫu nhiên. Một RAF duy nhất, giới hạn vẽ 30 FPS và DPR 1,5 trên mobile; dừng khi ẩn hoặc giữ chuẩn bị (Timer HOLDING/READY hoặc Battle báo holding), đặt lại mốc khi tiếp tục. Tọa độ đích giới hạn theo visual viewport và safe area.
 Cat Pet appearance: `appearance.ts` allowlist ID của COATS, `renderer.ts` mở rộng khai báo kiểu bên ngoài vendor; preview vẽ một khung khi đổi lựa chọn, không RAF, dùng cùng rig hiện có.
+
+## Mobile tab transition layering � 2026-12-29
+
+Fixed View Transition overlay ordering: mobile navigation has an independent stationary named snapshot above tab-content; content snapshots are clipped to the measured navigation boundary. Existing slide/opacity timing, backdrop, safe area and document scrolling remain unchanged; desktop CSS is unchanged. Regression: tests/e2e/tab-navigation.spec.ts (Timer/History/Statistics/Battle repeated navigation). Physical devices and Firefox/WebKit not run.

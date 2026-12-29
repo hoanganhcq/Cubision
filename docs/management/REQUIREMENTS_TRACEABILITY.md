@@ -246,3 +246,7 @@ FR-CAT-001 → [CatPet](../../src/features/cat-pet/CatPet.svelte), [cat-pet.svel
 
 FR-CAT-006 → [adapter](../../src/features/cat-pet/browser-pet.ts) → [TC-CAT-005](../testing/TEST_CASES.md#cat-pet), [Cat Pet E2E](../../tests/e2e/cat-pet.spec.ts), [Battle E2E](../../tests/e2e/smart-cube.spec.ts).
 FR-CAT-007 → TC-CAT-007 → `appearance.ts`, `renderer.ts`, `AppearancePreview.svelte`, CatPetSettings.
+
+## Mobile tab transition layering � 2026-12-29
+
+Fixed View Transition overlay ordering: mobile navigation has an independent stationary named snapshot above tab-content; content snapshots are clipped to the measured navigation boundary. Existing slide/opacity timing, backdrop, safe area and document scrolling remain unchanged; desktop CSS is unchanged. Regression: tests/e2e/tab-navigation.spec.ts (Timer/History/Statistics/Battle repeated navigation). Physical devices and Firefox/WebKit not run.

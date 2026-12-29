@@ -4100,6 +4100,29 @@ kbd {
 html[data-tab-transition] #main {
   view-transition-name: tab-content;
 }
+@media (max-width: 1000px) {
+  html[data-tab-transition] .main-nav {
+    view-transition-name: tab-navigation;
+  }
+  /* Named snapshots paint above the root snapshot, independently of DOM z-index.
+     Keep navigation above the animated content in that same overlay. */
+  html[data-tab-transition]::view-transition-group(tab-navigation) {
+    z-index: 1;
+    animation: none;
+  }
+  html[data-tab-transition]::view-transition-old(tab-navigation) {
+    display: none;
+  }
+  html[data-tab-transition]::view-transition-new(tab-navigation) {
+    animation: none;
+  }
+  html[data-tab-transition]::view-transition-group(tab-content) {
+    z-index: 0;
+    clip-path: inset(
+      0 0 max(0px, calc(100% - var(--tab-content-visible-height, 100%))) 0
+    );
+  }
+}
 html[data-tab-transition]::view-transition-old(root),
 html[data-tab-transition]::view-transition-new(root) {
   animation: none;

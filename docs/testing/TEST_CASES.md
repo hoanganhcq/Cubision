@@ -1181,3 +1181,7 @@ BATTLE-08: Chạm nhanh < 300 ms không bắt đầu; hai bên cùng giữ rồi
 **TC-CAT-005:** Pixel 7, iPhone và iPad giả lập: bật mèo, kiểm Auto 56 px, không có laser, tap/kéo/giữ, hủy, nhiều ngón, xoay màn hình, lưu chế độ, Idle và Free Roam. Pixel 7: kiểm DPR/FPS, Auto đi dạo, kéo ngang và cuộn dọc native, giữ Timer và inspection. Kiểm Battle hai điểm chạm và chuyển chuột/bút/chạm trên desktop.
 Unit: schema/mặc định/khôi phục giá trị lỗi, `catVisible`, hash vendor, notice MIT, engine headless đi theo pointer. Đo thủ công Chromium headless 1280×800: ~60 rAF/s, 0 long task, 0 rAF/s khi tắt, heap ổn định sau 30 lần bật/tắt.
 **TC-CAT-007:** Chọn ngoại hình, kiểm preview không rỗng và mèo đổi mẫu; reload giữ lựa chọn; dữ liệu thiếu/lỗi về black; engine vendor giữ hash.
+
+## Mobile tab transition layering � 2026-12-29
+
+Fixed View Transition overlay ordering: mobile navigation has an independent stationary named snapshot above tab-content; content snapshots are clipped to the measured navigation boundary. Existing slide/opacity timing, backdrop, safe area and document scrolling remain unchanged; desktop CSS is unchanged. Regression: tests/e2e/tab-navigation.spec.ts (Timer/History/Statistics/Battle repeated navigation). Physical devices and Firefox/WebKit not run.
