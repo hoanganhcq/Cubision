@@ -6,6 +6,36 @@ const canvas = (page: Page) => page.locator('.cat-pet-canvas');
 const stage = (page: Page) => page.locator('.timer-stage');
 const KEY = 'cubision.catPet';
 
+test('appearance preview and selection persist', async ({ page }) => {
+  await page.goto('/');
+  await appReady(page);
+  const dialog = await openCatSettings(page);
+  const select = dialog.getByLabel('Ngoại hình');
+  await expect(select.locator('option')).toHaveCount(12);
+  const preview = dialog.locator('canvas');
+  await expect
+    .poll(() =>
+      preview.evaluate((el: HTMLCanvasElement) =>
+        el
+          .getContext('2d')!
+          .getImageData(0, 0, el.width, el.height)
+          .data.some((v, i) => i % 4 === 3 && v > 0),
+      ),
+    )
+    .toBe(true);
+  const original = await preview.evaluate((el: HTMLCanvasElement) =>
+    el.toDataURL(),
+  );
+  await select.selectOption('kitsune');
+  await expect
+    .poll(() => preview.evaluate((el: HTMLCanvasElement) => el.toDataURL()))
+    .not.toBe(original);
+  await page.reload();
+  await appReady(page);
+  await openCatSettings(page);
+  await expect(select).toHaveValue('kitsune');
+});
+
 // Counts animation-frame callbacks so tests can tell whether a loop runs.
 async function countFrames(page: Page) {
   await page.addInitScript(() => {

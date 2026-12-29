@@ -3,10 +3,12 @@
 // grip/scroll handling and RAF loop, but listening on `window` so the
 // overlay can stay `pointer-events: none` over the whole app.
 import controller from './vendor/controller.js';
-import rig from './vendor/rig.js';
+import { drawCat } from './renderer';
+import type { CatAppearance } from './appearance';
 import type { CatBehavior } from './settings';
 
 export interface PetRuntimeSettings {
+  appearance: CatAppearance;
   behavior: CatBehavior;
   mobile: boolean;
   preparing: boolean;
@@ -264,11 +266,11 @@ export function mountPet(
     roam();
     const pose = cat.update(step, virtualTime);
     context.clearRect(0, 0, width, height);
-    rig.draw(context, pose.pose, {
+    drawCat(context, pose.pose, {
       x: pose.x,
       y: pose.y,
       scale: pose.scale,
-      coat: 'black',
+      coat: settings.appearance,
       debug: false,
       view: [0, 0, width, height],
     });

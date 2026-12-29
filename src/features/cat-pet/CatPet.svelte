@@ -24,6 +24,7 @@
 
   const settings = $derived(prefs.settings);
   const runtime: PetRuntimeSettings = $derived({
+    appearance: settings.appearance,
     behavior: settings.behavior,
     mobile: prefs.mobile,
     preparing,

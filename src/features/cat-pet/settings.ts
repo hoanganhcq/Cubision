@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CAT_APPEARANCES } from './appearance';
 
 export const CAT_PET_STORAGE_KEY = 'cubision.catPet';
 export const CURSOR_STYLES = ['cubision', 'laser', 'system', 'hidden'] as const;
@@ -11,6 +12,7 @@ const hex = /^#[0-9a-f]{6}$/i;
 // Ranges and defaults mirror the CatCursor Studio controls.
 export const catPetSchema = z.object({
   enabled: z.boolean().default(false),
+  appearance: z.enum(CAT_APPEARANCES).default('black'),
   behavior: z.enum(BEHAVIOR_MODES).default('follow'),
   size: z.number().int().min(38).max(140).default(82),
   speed: z.number().min(0.5).max(1.75).default(1),

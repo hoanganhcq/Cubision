@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AppearancePreview from './AppearancePreview.svelte';
+  import { CAT_APPEARANCES } from './appearance';
   import { t, type Message } from '../../ui/i18n.svelte';
   import type { CatPetPreferences } from './cat-pet.svelte';
   import {
@@ -67,6 +69,22 @@
 {/snippet}
 
 <h3>{t('Cat Pet')}</h3>
+<label class="setting">
+  {t('Cat Appearance')}<select
+    value={settings.appearance}
+    onchange={(event) => {
+      const appearance = CAT_APPEARANCES.find(
+        (id) => id === event.currentTarget.value,
+      );
+      if (appearance) prefs.save({ appearance });
+    }}
+  >
+    {#each CAT_APPEARANCES as appearance (appearance)}
+      <option value={appearance}>{t(appearance)}</option>
+    {/each}
+  </select>
+</label>
+<AppearancePreview coat={settings.appearance} />
 {@render toggle('enabled', 'Enable Cat Pet')}
 <label class="setting">
   {t('Behavior Mode')}<select

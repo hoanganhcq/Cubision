@@ -63,3 +63,4 @@ its code, artwork and animation. The repository's MIT notice does not prove a ri
 license those parts. Keeping the notice here does not confirm commercial use rights and
 does not imply any affiliation with or endorsement by Bitan. Clarify rights before a
 public or commercial release.
+Appearance integration: Cubision now exposes the 12 COATS already present in the unchanged rig.js from the revision above. Colors, patterns and morphs remain upstream implementation; no additional artwork, external assets or dependencies were imported. Local CatCursor was read-only reference and its rig.js matches Cubision byte-for-byte. The upstream MIT scope and unresolved provenance warning above remain unchanged; touch devices are now supported as well.
