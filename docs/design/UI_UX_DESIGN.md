@@ -321,3 +321,5 @@ Tab Cài đặt "Mèo cưng" (icon Cat) sau Hiển thị; lưu ngay như Hình n
 
 Mobile mặc định Auto, 56 px; desktop Follow, 82 px. Free Roam tự đi và nghỉ xen kẽ; Idle nghỉ tại chỗ. Chỉ cảm ứng: ẩn nhóm con trỏ và laser. Chạm vùng trống, giữ hoặc kéo ngang trên dãy xáo; đích kéo lệch lên 50 px. Ưu tiên cuộn dọc, zoom và thao tác bấm giờ.
 Cat Pet có lựa chọn Ngoại hình kèm preview canvas tĩnh, dùng được khi tính năng tắt. Cả desktop/mobile giữ cùng 12 mẫu và lựa chọn đã lưu.
+
+Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.

@@ -1106,3 +1106,5 @@ BATTLE-08: Người chơi chọn "Bàn phím / Chạm" có thể dùng phím đ�
 
 **FR-CAT-006.** Follow theo con trỏ hoặc điểm chạm. Chạm ngắn gọi mèo khi nhả; giữ 480 ms dùng động tác chân phải; kéo qua ngưỡng 10 px đặt đích cao hơn ngón tay 50 px và giữ đích cuối khi nhả. Hủy theo dõi khi cuộn, pointercancel hoặc thêm ngón. Không nhận cử chỉ chạm từ Timer, Battle, khối 3D, dialog hay điều khiển; tạm dừng khi giữ chuẩn bị bấm giờ. Auto theo như Follow, có thể đi dạo sau 12 giây không tương tác. Free Roam bỏ qua đích người dùng, bắt đầu sau ít nhất 4 giây. Các chuyến đi ngắn cách nhau ít nhất 7–16 giây nghỉ theo đồng hồ ảo; giảm chuyển động tắt đi dạo. Idle nghỉ tại chỗ.
 **FR-CAT-007.** Chọn 12 ngoại hình có sẵn trong Settings > Cat Pet, xem trước tĩnh kể cả khi mèo tắt; lưu ngay `appearance`, mặc định black. Đổi ngoại hình không khởi tạo lại controller hoặc thay animation.
+
+Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.

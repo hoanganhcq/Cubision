@@ -144,3 +144,5 @@ Cài đặt → Mèo cưng bật mèo procedural 3D (mặc định tắt). Trên
 
 Cài đặt → Giới thiệu → Giấy phép bên thứ ba hiển thị toàn văn MIT của kho mã nguồn Cat Desktop Pet, kể cả khi ngoại tuyến sau khi PWA báo sẵn sàng. MIT là giấy phép do kho nguồn công bố; quyền đối với những phần có thể bắt nguồn từ Bitan chưa được xác minh. Xem [nguồn, commit và phạm vi giấy phép](THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine).
 Cat Pet: 12 ngoại hình có sẵn trong renderer gốc, chọn và xem trước tĩnh tại Cài đặt → Mèo cưng; mặc định mèo đen, lưu riêng trên thiết bị.
+
+Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.

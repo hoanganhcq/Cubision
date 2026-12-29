@@ -22,6 +22,37 @@
   let pet = $state.raw<PetHandle>();
   let laser = $state.raw<LaserHandle>();
 
+  // Native modal dialogs live above every z-index. A manual popover shares
+  // that top layer without making the overlay modal or intercepting input.
+  $effect(() => {
+    if (!prefs.active || !host) return;
+    let dialogs: Element[] = [];
+    const raise = () => {
+      const next = [...document.querySelectorAll('dialog[open]')];
+      if (
+        host.matches(':popover-open') &&
+        next.length === dialogs.length &&
+        next.every((dialog, index) => dialog === dialogs[index])
+      )
+        return;
+      dialogs = next;
+      host.hidePopover();
+      host.showPopover();
+    };
+    raise();
+    const observer = new MutationObserver(raise);
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['open'],
+    });
+    return () => {
+      observer.disconnect();
+      host.hidePopover();
+    };
+  });
+
   const settings = $derived(prefs.settings);
   const runtime: PetRuntimeSettings = $derived({
     appearance: settings.appearance,
@@ -103,6 +134,7 @@
 
 <div
   class="cat-pet-layer"
+  popover="manual"
   bind:this={host}
   aria-hidden="true"
   data-active={prefs.active ? '' : undefined}
@@ -118,6 +150,13 @@
 <style>
   .cat-pet-layer {
     position: fixed;
+    margin: 0;
+    border: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    background: transparent;
     inset: 0;
     z-index: 200;
     pointer-events: none;
@@ -129,6 +168,10 @@
   }
   .cat-pet-layer[data-active] {
     display: block;
+  }
+  .cat-pet-layer::backdrop {
+    background: transparent;
+    pointer-events: none;
   }
   .cat-pet-canvas {
     position: absolute;

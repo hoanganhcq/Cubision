@@ -130,3 +130,5 @@ FR-CAT-005: Giới thiệu và credit Mèo cưng dẫn đến nguồn/giấy ph�
 
 FR-CAT: `src/features/cat-pet/vendor/` giữ nguyên byte so với CatCursor (unit test kiểm hash); chỉ sửa adapter/UI. Overlay `pointer-events: none`, listener thụ động, không phím; mặc định tắt, chuột/bút/cảm ứng; mobile Auto 56px, tối đa 30 FPS và DPR 1.5; tạm dừng khi giữ chuẩn bị Timer/Battle; lazy import; ẩn khi giải/inspection theo tùy chọn. Cài đặt ở localStorage `cubision.catPet`, không vào IndexedDB/backup. Quyền thương mại của engine chưa xác minh (xem THIRD_PARTY_NOTICES): không deploy công khai khi chưa có quyết định của chủ dự án.
 FR-CAT-007: 12 ngoại hình từ COATS sẵn có; allowlist riêng, mặc định black, preview tĩnh không có RAF. Không sửa vendor.
+
+Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.

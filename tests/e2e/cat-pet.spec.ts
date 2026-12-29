@@ -139,6 +139,10 @@ test.describe('desktop', () => {
     expect(hit).toBe(false);
     await page.getByRole('button', { name: 'Cài đặt', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Cài đặt' })).toBeVisible();
+    await expect(layer(page)).toHaveJSProperty('popover', 'manual');
+    expect(
+      await layer(page).evaluate((el) => el.matches(':popover-open')),
+    ).toBe(true);
     await page.keyboard.press('Escape');
 
     // Backing store follows viewport and devicePixelRatio (capped at 2).
