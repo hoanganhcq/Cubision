@@ -83,6 +83,7 @@ export class SettingsRepository {
             (next.scrambleColor === null ||
               (typeof next.scrambleColor === 'string' &&
                 HEX_COLOR_RE.test(next.scrambleColor))) &&
+            typeof next.scrambleSound === 'boolean' &&
             new Set(next.metrics).size === next.metrics.length &&
             next.metrics.every((n) => [3, 5, 12, 50, 100].includes(n)),
         );

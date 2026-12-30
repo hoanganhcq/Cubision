@@ -433,6 +433,7 @@
                 'Scramble preview',
                 "R U R' U' F2 D' L B2 U2 R'",
               )}
+              {@render toggle('scrambleSound', 'Smart cube scramble sound')}
               {@render toggle('preview', 'Cube preview')}{@render toggle(
                 'focusScramble',
                 'Show scramble in Focus Mode',

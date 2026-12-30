@@ -331,15 +331,68 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
     )
     .toBeLessThan(0.01);
 
-  // 2. Scramble physical cube move-by-move and verify 3D TwistyPlayer state actually changes without remounting!
+  // 2. Scramble physical cube move-by-move and verify spotlight, progress bar, wrong-turn chips, half-turn, READY glow, and 3D state without remounting!
   let serial = 10;
   let cubeClock = 1000;
+  const scrambleTokens = scramble.split(/\s+/).filter(Boolean);
   const scrambleQuarters = expandToQuarterTurns(scramble);
-  for (const qMove of scrambleQuarters) {
-    serial = (serial + 1) & 0xffff;
-    cubeClock += 60;
-    await sendPacket(buildGen4Move(qMove, serial, cubeClock));
+  await expect(page.getByTestId('scramble-progress-count')).toHaveText(
+    `0/${scrambleTokens.length}`,
+  );
+  await expect(page.locator('.scramble-panel .alg-spotlight')).toHaveClass(
+    /is-visible/,
+  );
+  await expect(page.getByTestId('scramble-progress-bar')).toBeVisible();
+
+  // Trigger a wrong turn, verify red undo chip & wrong phase, then undo cleanly
+  const wrongFirst = scrambleTokens[0]![0] === 'U' ? 'F' : 'U';
+  await sendPacket(
+    buildGen4Move(wrongFirst, ++serial & 0xffff, (cubeClock += 60)),
+  );
+  await expect(page.locator('.scramble-panel')).toHaveAttribute(
+    'data-smart-phase',
+    'wrong',
+  );
+  await expect(
+    page.locator('.scramble-undo-strip .undo-chip.is-first'),
+  ).toHaveText(`${wrongFirst}'`);
+  await sendPacket(
+    buildGen4Move(`${wrongFirst}'`, ++serial & 0xffff, (cubeClock += 60)),
+  );
+  await expect(page.locator('.scramble-panel')).toHaveAttribute(
+    'data-smart-phase',
+    'scrambling',
+  );
+
+  let verifiedHalfTurn = false;
+  for (const token of scrambleTokens) {
+    if (token.endsWith('2')) {
+      const f = token[0]!;
+      await sendPacket(buildGen4Move(f, ++serial & 0xffff, (cubeClock += 60)));
+      if (!verifiedHalfTurn) {
+        await expect(page.locator('.scramble-panel')).toHaveAttribute(
+          'data-smart-phase',
+          'half',
+        );
+        await expect(
+          page.locator('.scramble-panel .alg-spotlight'),
+        ).toHaveClass(/is-half/);
+        verifiedHalfTurn = true;
+      }
+      await sendPacket(buildGen4Move(f, ++serial & 0xffff, (cubeClock += 60)));
+    } else {
+      await sendPacket(
+        buildGen4Move(token, ++serial & 0xffff, (cubeClock += 60)),
+      );
+    }
   }
+  await expect(page.locator('.scramble-panel')).toHaveAttribute(
+    'data-smart-phase',
+    'ready',
+  );
+  await expect(page.getByTestId('scramble-progress-count')).toHaveText(
+    `${scrambleTokens.length}/${scrambleTokens.length}`,
+  );
 
   // Confirm same TwistyPlayer instance (never destroyed on moves) AND non-solved scrambled 3D pattern!
   expect(
@@ -658,8 +711,15 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
     );
   }
   await send('first', "R'");
+  await expect(right.locator('.alg-spotlight')).toHaveClass(/is-visible/);
+  await expect(right.locator('.battle-progress-bar')).toBeVisible();
   const wrong = quarters[0]![0] === 'U' ? 'F' : 'U';
   await send('first', wrong);
+  await expect(right.getByTestId('battle-scramble')).toHaveAttribute(
+    'data-smart-phase',
+    'wrong',
+  );
+  await expect(right.locator('.undo-chip.is-first')).toHaveText(wrong + "'");
   await expect(right.getByRole('status')).toContainText(
     'Hoàn tác ' + wrong + "'",
   );

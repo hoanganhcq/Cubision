@@ -36,6 +36,7 @@ export interface Preferences {
   quick: boolean;
   scrambleSize: number;
   scrambleColor: string | null;
+  scrambleSound: boolean;
   preview: boolean;
   focusScramble: boolean;
   metrics: (3 | 5 | 12 | 50 | 100)[];
@@ -68,6 +69,7 @@ export const initial: Preferences = {
   quick: true,
   scrambleSize: 23,
   scrambleColor: null,
+  scrambleSound: true,
   preview: true,
   focusScramble: true,
   metrics: [5, 12, 100],

@@ -377,6 +377,7 @@ const vi = {
   'Hex color': 'Mã màu hex',
   'Color presets': 'Màu gợi ý',
   'Scramble preview': 'Xem trước scramble',
+  'Smart cube scramble sound': 'Âm thanh xáo smart cube',
   Default: 'Mặc định',
   'Cube preview': 'Xem trước cube',
   'Show scramble in Focus Mode': 'Hiện scramble khi tập trung',

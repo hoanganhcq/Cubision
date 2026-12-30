@@ -104,6 +104,7 @@ const settings = z.strictObject({
   quick: flag,
   scrambleSize: z.int().min(16).max(32),
   scrambleColor: hexColor,
+  scrambleSound: flag.default(true),
   preview: flag,
   focusScramble: flag,
   metrics: z

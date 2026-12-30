@@ -137,16 +137,19 @@ it('merges old v1 preferences and resets settings without touching session or so
     precision: 2,
     timerColor: null,
     scrambleColor: null,
+    scrambleSound: true,
   });
   await repo.settings.update({
     language: 'en',
     quick: false,
     timerColor: '#A3E635',
     scrambleColor: '#38BDF8',
+    scrambleSound: false,
   });
   expect(await repo.settings.load()).toMatchObject({
     timerColor: '#a3e635',
     scrambleColor: '#38bdf8',
+    scrambleSound: false,
   });
   expect(await repo.settings.reset()).toMatchObject({
     activeSessionId,
@@ -155,6 +158,7 @@ it('merges old v1 preferences and resets settings without touching session or so
     holdDurationMs: 300,
     timerColor: null,
     scrambleColor: null,
+    scrambleSound: true,
   });
   expect(await repo.solves.getById(result.id)).toEqual(result);
 });

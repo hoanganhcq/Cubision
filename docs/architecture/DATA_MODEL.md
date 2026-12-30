@@ -302,4 +302,4 @@ Giữ nguyên IndexedDB v1 và JSON backup v1 (`schemaVersion=1`). Mở rộng `
 
 ## Scramble & Timer Color (2026-12-30)
 
-`Preferences` bổ sung `timerColor: string | null` và `scrambleColor: string | null` (mặc định `null`, chỉ chấp nhận `null` hoặc mã hex 6 ký tự `#rrggbb`, chuẩn hóa chữ thường). Không đổi IndexedDB version hay index. Bản sao lưu JSON v1 thiếu các trường này được chuẩn hóa về `null`; giá trị sai định dạng bị từ chối khi ghi hoặc nhập.
+`Preferences` bổ sung `timerColor: string | null` và `scrambleColor: string | null` (mặc định `null`, chỉ chấp nhận `null` hoặc mã hex 6 ký tự `#rrggbb`, chuẩn hóa chữ thường) và `scrambleSound: boolean` (mặc định `true`). Không đổi IndexedDB version hay index. Bản sao lưu JSON v1 thiếu các trường này được chuẩn hóa về mặc định (`null` / `true`); giá trị sai định dạng bị từ chối khi ghi hoặc nhập.

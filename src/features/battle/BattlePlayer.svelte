@@ -8,15 +8,22 @@
     RefreshCw,
     Hand,
   } from '@lucide/svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { t } from '../../ui/i18n.svelte';
   import Button from '../../ui/button/Button.svelte';
   import CubeOrbit from '../cube/CubeOrbit.svelte';
+  import SmartScrambleTokens from '../cube/SmartScrambleTokens.svelte';
   import type { CubeSlot } from '../cube/cube-slot.svelte';
   import { normalizeMacAddress } from '../../adapters/bluetooth/gan-cube';
   import { dnf, type Lane } from '../../core/timer/battle';
   import { formatDuration } from '../../core/timer/format-duration';
   import { inspectionCue } from '../../core/timer/battle';
+  import type { SmartScrambleSnapshot } from '../../core/cube/smart-cube';
+  import {
+    detectScrambleCue,
+    scrambleProgress,
+    type ScrambleCue,
+  } from '../../core/cube/scramble-feedback';
 
   let {
     id,
@@ -35,6 +42,7 @@
     lane,
     inspecting,
     now,
+    onScrambleCue,
   }: {
     lane: Lane | undefined;
     inspecting: boolean;
@@ -52,6 +60,7 @@
     winner: boolean;
     cube: CubeSlot;
     loading: boolean;
+    onScrambleCue?: (cue: ScrambleCue, ratio: number) => void;
   } = $props();
   const elapsed = $derived(
     lane && lane.startMs !== null
@@ -61,6 +70,46 @@
   const progress = $derived(cube.progress);
   const online = $derived(!keyboard && cube.status === 'Connected');
   const tracking = $derived(online && !cube.syncing && !cube.error && !loading);
+
+  let wrongSeq = $state(0);
+  let readySeq = $state(0);
+  let prevProgress: SmartScrambleSnapshot | null = null;
+  const progressInfo = $derived(scrambleProgress(tracking ? progress : null));
+  const hasWrong = $derived(
+    tracking &&
+      !!progress &&
+      progress.correctionMoves.length > 0 &&
+      progress.correctionMoves.length <= 12,
+  );
+  const overLimit = $derived(
+    tracking &&
+      !!progress &&
+      (progress.phase === 'UNSOLVED' || progress.correctionMoves.length > 12),
+  );
+  const smartPhase = $derived(
+    !tracking || !progress || !progress.moves.length
+      ? undefined
+      : overLimit || hasWrong
+        ? 'wrong'
+        : progress.phase === 'SCRAMBLING' && progress.halfTurnPending
+          ? 'half'
+          : progress.phase.toLowerCase(),
+  );
+  $effect(() => {
+    if (!tracking || lane) {
+      prevProgress = null;
+      return;
+    }
+    const next = progress;
+    const cue = detectScrambleCue(prevProgress, next);
+    prevProgress = next;
+    if (!cue) return;
+    if (cue === 'wrong') wrongSeq += 1;
+    if (cue === 'ready') readySeq += 1;
+    untrack(() => {
+      onScrambleCue?.(cue, scrambleProgress(next).ratio);
+    });
+  });
 
   let editing = $state(false);
   let gyroRevision = $state(0);
@@ -156,24 +205,35 @@
       </div>
     {/if}
   </div>
-  <div class="shared" data-testid="battle-scramble">
+  <div
+    class={['shared', { 'is-tracking': tracking && !!progress?.moves.length }]}
+    data-testid="battle-scramble"
+    data-smart-phase={smartPhase}
+    data-smart-shake={wrongSeq ? (wrongSeq % 2 ? 'a' : 'b') : undefined}
+    data-smart-ready-flash={readySeq ? (readySeq % 2 ? 'a' : 'b') : undefined}
+    onanimationend={(e) => {
+      if (e.animationName.startsWith('scramble-shake')) wrongSeq = 0;
+      if (e.animationName.startsWith('scramble-ready')) readySeq = 0;
+    }}
+  >
     <div>
       {#if loading}{t(
           'Generating scramble…',
-        )}{:else if progress?.moves.length}{#each progress.moves as move, i (i)}{i
-            ? ' '
-            : ''}<span
-            class={{
-              done: tracking && i < progress.completedMoves,
-              current:
-                tracking &&
-                progress.phase === 'SCRAMBLING' &&
-                i === progress.completedMoves,
-            }}
-          >
-            {move.notation}
-          </span>{/each}{:else}—{/if}
+        )}{:else if progress?.moves.length}<SmartScrambleTokens
+          snapshot={progress}
+          {tracking}
+          variant="battle"
+          dimmed={hasWrong}
+        />{:else}—{/if}
     </div>
+    {#if tracking && progress?.moves.length}
+      <div class="battle-progress-bar" aria-hidden="true">
+        <span
+          class="battle-progress-fill"
+          style:transform={`scaleX(${progressInfo.ratio})`}
+        ></span>
+      </div>
+    {/if}
   </div>
   <p role="status" class={{ ready: cube.ready }}>
     {#if lane}
@@ -205,14 +265,20 @@
       {:else if progress.phase === 'UNSOLVED' || progress.correctionMoves.length > 12}
         {t('Solve cube again to continue')}
       {:else if progress.correctionMoves.length}
-        <strong>
-          {t('Wrong turn · Undo')}
-          {progress.correctionMoves.join(' ')}
+        <strong class="battle-undo-row">
+          <span>{t('Wrong turn · Undo')}</span>
+          {#each progress.correctionMoves as move, i (i)}{i > 0 ? ' ' : ''}<span
+              class={['undo-chip', { 'is-first': i === 0 }]}
+            >
+              {move}
+            </span>{/each}
         </strong>
       {:else if progress.moves.length}
-        {progress.completedMoves} / {progress.moves.length}
+        <span class="battle-step-count">
+          {progress.completedMoves} / {progress.moves.length}
+        </span>
         {#if progress.halfTurnPending}
-          · {t('Half turn')} ½{/if}
+          <span class="battle-half-pill">· {t('Half turn')} ½</span>{/if}
       {/if}
     {/if}
   </p>
@@ -457,23 +523,92 @@
     max-width: 100%;
     display: grid;
     align-items: center;
+    position: relative;
+    border-radius: 12px;
+    transition:
+      background-color var(--fast),
+      box-shadow var(--fast);
   }
-  .shared span {
-    display: inline-block;
+  .shared.is-tracking {
+    padding: 6px 12px 12px;
   }
-  .done,
+  .shared[data-smart-phase='ready'] {
+    background: color-mix(in srgb, var(--green) 7%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--green) 44%, transparent),
+      0 0 22px color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  .shared[data-smart-phase='wrong'] {
+    background: color-mix(in srgb, var(--red) 8%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 52%, transparent);
+  }
+  .shared[data-smart-shake='a'] {
+    animation: scramble-shake-a 230ms ease-out;
+  }
+  .shared[data-smart-shake='b'] {
+    animation: scramble-shake-b 230ms ease-out;
+  }
+  .shared[data-smart-ready-flash='a'] {
+    animation: scramble-ready-a 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .shared[data-smart-ready-flash='b'] {
+    animation: scramble-ready-b 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .battle-progress-bar {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 4px;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 12%, transparent);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .battle-progress-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    transform-origin: left center;
+    background: var(--tone);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent);
+    transition:
+      transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 140ms ease;
+  }
+  .shared[data-smart-phase='half'] .battle-progress-fill {
+    background: var(--gold);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 50%, transparent);
+  }
+  .shared[data-smart-phase='wrong'] .battle-progress-fill {
+    background: var(--red);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--red) 45%, transparent);
+  }
+  .shared[data-smart-phase='ready'] .battle-progress-fill {
+    background: var(--green);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--green) 55%, transparent);
+  }
   .ready {
     color: var(--green);
-  }
-  .ready {
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.08em;
   }
-  .current {
-    color: var(--tone);
-    box-shadow: 0 2px var(--tone);
-    background: color-mix(in srgb, var(--tone) 15%, transparent);
+  .battle-undo-row {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .battle-step-count {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .battle-half-pill {
+    color: var(--gold);
+    font-weight: 650;
   }
   p[role='status'] {
     min-height: 1.5em;
@@ -633,6 +768,9 @@
       font-size: 12.5px;
       line-height: 1.45;
       margin-block: 4px;
+    }
+    .shared.is-tracking {
+      padding: 3px 8px 8px;
     }
     p[role='status'] {
       grid-row: 4;

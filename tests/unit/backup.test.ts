@@ -77,13 +77,16 @@ it('scope, archive, settings, tombstones and full round trip with original rolli
   const {
     timerColor: _omittedTimer,
     scrambleColor: _omittedScramble,
+    scrambleSound: _omittedSound,
     ...legacySettings
   } = b.settings!;
   void _omittedTimer;
   void _omittedScramble;
+  void _omittedSound;
   expect(validate({ ...b, settings: legacySettings }).settings).toMatchObject({
     timerColor: null,
     scrambleColor: null,
+    scrambleSound: true,
   });
   const stats = async () =>
     new Statistics(await repo.solves.listBySession(id)).series.map((s) => [

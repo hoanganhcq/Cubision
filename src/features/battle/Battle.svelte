@@ -20,12 +20,36 @@
   import { ScrambleQueue, type ScrambleView } from '../cube/scramble';
   import BattlePlayer from './BattlePlayer.svelte';
   import type { CatActivity } from '../cat-pet/settings';
+  import { createScrambleSound } from '../../adapters/audio/scramble-sound';
+  import type { ScrambleCue } from '../../core/cube/scramble-feedback';
 
   // Read-only report for UI overlays (Cat Pet); never drives battle logic.
   let {
     activity = $bindable('idle'),
     holding = $bindable(false),
-  }: { activity?: CatActivity; holding?: boolean } = $props();
+    scrambleSound = true,
+    soundVolume = 70,
+  }: {
+    activity?: CatActivity;
+    holding?: boolean;
+    scrambleSound?: boolean;
+    soundVolume?: number;
+  } = $props();
+
+  const scrambleAudio = createScrambleSound();
+  function playBattleScrambleCue(
+    playerId: number,
+    cue: ScrambleCue,
+    ratio: number,
+  ) {
+    if (!scrambleSound) return;
+    const isLeft = swapped ? playerId === 2 : playerId === 1;
+    scrambleAudio.play(cue, {
+      progressRatio: ratio,
+      volume: soundVolume,
+      pan: isLeft ? -0.35 : 0.35,
+    });
+  }
 
   const reserved = new Set<string>();
   const formats = ['3', '5', '7', 'target', 'endless'] as const;
@@ -381,6 +405,7 @@
     return () => {
       cancelAll();
       queue.destroy();
+      scrambleAudio.destroy();
       disconnectAll();
     };
   });
@@ -478,6 +503,8 @@
         {now}
         {...player}
         loading={view.status === 'loading'}
+        onScrambleCue={(cue, ratio) =>
+          playBattleScrambleCue(player.id, cue, ratio)}
       />
     {/each}
   </div>

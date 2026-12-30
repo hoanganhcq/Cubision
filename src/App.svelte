@@ -63,11 +63,18 @@
   } from './features/solves/practice-solve';
   import { inspectionPenalty, warningAt } from './core/timer/inspection';
   import type { TimerSnapshot } from './core/timer/timer-engine';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import CubePreview from './features/cube/CubePreview.svelte';
   import CubeOrbit from './features/cube/CubeOrbit.svelte';
   import SmartCubePanel from './features/cube/SmartCubePanel.svelte';
+  import SmartScrambleTokens from './features/cube/SmartScrambleTokens.svelte';
   import { SmartCubeController } from './features/cube/smart-cube.svelte';
+  import type { SmartScrambleSnapshot } from './core/cube/smart-cube';
+  import {
+    detectScrambleCue,
+    scrambleProgress,
+  } from './core/cube/scramble-feedback';
+  import { createScrambleSound } from './adapters/audio/scramble-sound';
   import BluetoothTimerPanel from './features/timer/BluetoothTimerPanel.svelte';
   import { BluetoothTimerController } from './features/timer/bt-timer.svelte';
   import { ScrambleQueue, type ScrambleView } from './features/cube/scramble';
@@ -322,6 +329,10 @@
     feedback = '';
     smartCube.setScramble(next.current);
   });
+  const scrambleAudio = createScrambleSound();
+  let smartWrongSeq = $state(0);
+  let smartReadySeq = $state(0);
+  let prevSmartScramble: SmartScrambleSnapshot | null = null;
   onMount(() => {
     store.watchChanges();
     const closeDialog = () => {
@@ -362,6 +373,7 @@
       document.removeEventListener('pointerdown', closeSmartMenu);
       store.destroy();
       smartCube.destroy();
+      scrambleAudio.destroy();
       void btTimer.disconnect();
       disconnect();
       window.removeEventListener('focus', refresh);
@@ -394,6 +406,55 @@
     clockInvalid: false,
     needsReview: false,
     result: null,
+  });
+  const smartScrambleActive = $derived(
+    smartCube.connected &&
+      smartCube.liveFacelets !== null &&
+      snapshot.state !== 'RUNNING' &&
+      smartCube.scrambleState.moves.length > 0,
+  );
+  const smartProgress = $derived(
+    scrambleProgress(smartScrambleActive ? smartCube.scrambleState : null),
+  );
+  const smartCorrectionCount = $derived(
+    smartCube.connected && snapshot.state !== 'RUNNING'
+      ? smartCube.scrambleState.correctionMoves.length
+      : 0,
+  );
+  const smartOverLimit = $derived(smartCorrectionCount > MAX_CORRECTION_MOVES);
+  const smartWrong = $derived(smartCorrectionCount > 0 && !smartOverLimit);
+  const smartScrambleReady = $derived(
+    smartScrambleActive && smartCube.scrambleState.phase === 'READY',
+  );
+  const smartScramblePhase = $derived(
+    !smartScrambleActive
+      ? undefined
+      : smartOverLimit || smartWrong
+        ? 'wrong'
+        : smartCube.scrambleState.phase === 'SCRAMBLING' &&
+            smartCube.scrambleState.halfTurnPending
+          ? 'half'
+          : smartCube.scrambleState.phase.toLowerCase(),
+  );
+  $effect(() => {
+    if (!smartCube.connected || snapshot.state === 'RUNNING') {
+      prevSmartScramble = null;
+      return;
+    }
+    const next = smartCube.scrambleState;
+    const cue = detectScrambleCue(prevSmartScramble, next);
+    prevSmartScramble = next;
+    if (!cue) return;
+    if (cue === 'wrong') smartWrongSeq += 1;
+    if (cue === 'ready') smartReadySeq += 1;
+    untrack(() => {
+      if (options.scrambleSound) {
+        scrambleAudio.play(cue, {
+          progressRatio: scrambleProgress(next).ratio,
+          volume: options.volume,
+        });
+      }
+    });
   });
   const solving = $derived(snapshot.state === 'RUNNING');
   const catActivity = $derived<CatActivity>(
@@ -1267,7 +1328,12 @@
         : 'page ' + tab}
   >
     {#if tab === 'battle'}
-      <Battle bind:activity={battleActivity} bind:holding={battleHolding} />
+      <Battle
+        bind:activity={battleActivity}
+        bind:holding={battleHolding}
+        scrambleSound={options.scrambleSound}
+        soundVolume={options.volume}
+      />
     {:else}
       <div class="panel-frame history-frame">
         {#if tab === 'timer' && options.left}
@@ -1301,11 +1367,47 @@
           {t('Unable to load statistics.')}
         </p>{/await}
     {:else if tab === 'timer'}<div class="center-column">
-        <section class="scramble-panel panel" aria-labelledby="scramble-title">
+        <section
+          class="scramble-panel panel"
+          aria-labelledby="scramble-title"
+          data-smart-phase={smartScramblePhase}
+          data-smart-shake={smartWrongSeq
+            ? smartWrongSeq % 2
+              ? 'a'
+              : 'b'
+            : undefined}
+          data-smart-ready-flash={smartReadySeq
+            ? smartReadySeq % 2
+              ? 'a'
+              : 'b'
+            : undefined}
+          onanimationend={(e) => {
+            if (e.animationName.startsWith('scramble-shake')) smartWrongSeq = 0;
+            if (e.animationName.startsWith('scramble-ready')) smartReadySeq = 0;
+          }}
+        >
           <div class="scramble-top">
             <div class="section-title">
               <Shuffle size={16} />
               <h2 id="scramble-title">Scramble</h2>
+              {#if smartScrambleActive && !smartOverLimit}
+                <span
+                  class={[
+                    'scramble-progress-badge',
+                    {
+                      'is-ready': smartScrambleReady,
+                      'is-wrong': smartWrong,
+                      'is-half':
+                        !smartWrong &&
+                        smartCube.scrambleState.phase === 'SCRAMBLING' &&
+                        smartCube.scrambleState.halfTurnPending,
+                    },
+                  ]}
+                  data-testid="scramble-progress-count"
+                >
+                  {smartProgress.completed}/{smartProgress.total}
+                </span>
+              {/if}
             </div>
             <div class="scramble-actions">
               <Button
@@ -1369,40 +1471,41 @@
                 class="algorithm scramble-enter"
                 data-testid="scramble"
               >
-                {#if smartCube.connected && snapshot.state !== 'RUNNING' && smartCube.scrambleState.correctionMoves.length > MAX_CORRECTION_MOVES}
+                {#if smartOverLimit}
                   <span class="scramble-correction">
                     {t('Solve cube again to continue')}
                   </span>
-                {:else if smartCube.connected && snapshot.state !== 'RUNNING' && smartCube.scrambleState.correctionMoves.length > 0}
+                {:else if smartWrong}
+                  {#if smartScrambleActive}
+                    <span class="scramble-context-dim" aria-hidden="true">
+                      <SmartScrambleTokens
+                        snapshot={smartCube.scrambleState}
+                        tracking={true}
+                        variant="timer"
+                        dimmed={true}
+                      />
+                    </span>
+                  {/if}
                   <span
-                    class="scramble-correction"
+                    class="scramble-correction scramble-undo-strip"
                     aria-label={t('Wrong turn · Undo')}
                   >
-                    {smartCube.scrambleState.correctionMoves.join(' ')}
+                    {#each smartCube.scrambleState.correctionMoves as move, idx (idx)}{idx >
+                      0
+                        ? ' '
+                        : ''}<span
+                        class={['undo-chip', { 'is-first': idx === 0 }]}
+                      >
+                        {move}
+                      </span>{/each}
                   </span>
-                {:else if smartCube.connected && smartCube.liveFacelets !== null && snapshot.state !== 'RUNNING' && smartCube.scrambleState.moves.length > 0}{#each smartCube.scrambleState.moves as move, idx (idx)}{idx >
-                    0
-                      ? ' '
-                      : ''}<span
-                      class={[
-                        'alg-move',
-                        {
-                          'is-done':
-                            idx < smartCube.scrambleState.completedMoves,
-                          'is-next':
-                            idx === smartCube.scrambleState.completedMoves &&
-                            smartCube.scrambleState.phase === 'SCRAMBLING' &&
-                            !smartCube.scrambleState.correctionMoves.length &&
-                            !smartCube.scrambleState.halfTurnPending,
-                          'is-half':
-                            idx === smartCube.scrambleState.completedMoves &&
-                            smartCube.scrambleState.phase === 'SCRAMBLING' &&
-                            smartCube.scrambleState.halfTurnPending,
-                        },
-                      ]}
-                    >
-                      {move.notation}
-                    </span>{/each}{:else}{view.current}{/if}
+                {:else if smartScrambleActive}
+                  <SmartScrambleTokens
+                    snapshot={smartCube.scrambleState}
+                    tracking={true}
+                    variant="timer"
+                  />
+                {:else}{view.current}{/if}
               </p>{/key}
             {#if smartCube.connected && snapshot.state !== 'RUNNING'}
               <div class="smart-scramble-bar" role="status">
@@ -1431,11 +1534,11 @@
                   </button>
                 {:else if smartCube.scrambleState.phase === 'SYNCING'}
                   <span class="smart-pill">{t('Syncing cube…')}</span>
-                {:else if smartCube.scrambleState.correctionMoves.length > MAX_CORRECTION_MOVES}
+                {:else if smartOverLimit}
                   <span class="smart-pill is-warn">
                     {t('Solve cube again to continue')}
                   </span>
-                {:else if smartCube.scrambleState.correctionMoves.length > 0}
+                {:else if smartWrong}
                   <span class="smart-pill is-warn">
                     {t('Wrong turn · Undo')}:
                     <strong>
@@ -1459,6 +1562,18 @@
                     {t('Reset cube')}
                   </button>
                 {/if}
+              </div>
+            {/if}
+            {#if smartScrambleActive}
+              <div
+                class="scramble-progress-bar"
+                data-testid="scramble-progress-bar"
+                aria-hidden="true"
+              >
+                <span
+                  class="scramble-progress-fill"
+                  style:transform={`scaleX(${smartProgress.ratio})`}
+                ></span>
               </div>
             {/if}
           {:else if view.status === 'error'}<p role="alert">

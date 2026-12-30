@@ -327,3 +327,7 @@ Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialo
 ## Scramble & Timer Color (2026-12-30)
 
 Cài đặt → Timer (Màu đồng hồ) và Cài đặt → Scramble (Màu scramble) dùng chung bộ chọn màu tự do (`input[type="color"]`), ô nhập mã hex `#RRGGBB`, nút Mặc định, dải màu gợi ý và khung xem trước trực tiếp theo giao diện tối/sáng nháp (cỡ chữ cho scramble; phông chữ và độ chính xác cho đồng hồ). Áp dụng qua `--timer-color` (chữ số đồng hồ lúc IDLE/RUNNING/STOPPED bình thường và glow mặc định, giữ nguyên màu HOLDING/READY/Inspection/+2/DNF) và `--scramble-color` (Timer, hộp thoại mở rộng Cube preview và Battle, giữ nguyên màu cảnh báo smart cube và Chi tiết lượt giải).
+
+## Smart Cube Scramble Feedback (2026-12-30)
+
+Khi smart cube theo dõi scramble ở Timer và Battle: `SmartScrambleTokens` vẽ viên spotlight trượt mượt dưới bước hiện tại (tông `--scramble-color`/`--accent` ở Timer, `--tone` từng người ở Battle), bước đôi dang dở đổi vàng với thanh dưới 50% và nhãn `½`, phân cấp lookahead 2 bước tiếp theo. Khung scramble có thanh tiến độ mỏng 3px ở đáy, lóe xanh lá khi `READY`, rung nhẹ 230ms khi xoay nhầm và hiển thị dãy hoàn tác dạng chip đỏ có mũi tên `↩` (Timer giữ dòng scramble mờ làm ngữ cảnh; Battle giữ chữ scramble không thêm ký tự thừa). Cài đặt → Scramble có công tắc "Âm thanh xáo smart cube". Giảm chuyển động tắt mọi chuyển động trượt/rung/lóe.

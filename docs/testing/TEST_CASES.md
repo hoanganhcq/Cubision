@@ -1190,4 +1190,8 @@ Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialo
 
 ## Scramble & Timer Color (2026-12-30)
 
-Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../../tests/unit/backup.test.ts)): kiểm tra lưu/chuẩn hóa `#rrggbb` cho `timerColor` và `scrambleColor`, từ chối giá trị không hợp lệ không ghi dở dang, tương thích bản ghi/backup v1 thiếu trường (về `null`), round-trip JSON v1 và đặt lại mặc định. E2E ([settings.spec.ts](../../tests/e2e/settings.spec.ts)): kiểm tra chọn màu tự do bằng color picker và mã hex, xem trước trực tiếp, áp dụng vào scramble và đồng hồ (kể cả khi RUNNING/STOPPED trong khi READY vẫn giữ màu xanh lá), bền qua reload và đặt lại về Mặc định.
+Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../../tests/unit/backup.test.ts)): kiểm tra lưu/chuẩn hóa `#rrggbb` cho `timerColor` và `scrambleColor`, tương thích `scrambleSound` (mặc định `true`), từ chối giá trị không hợp lệ không ghi dở dang, tương thích bản ghi/backup v1 thiếu trường, round-trip JSON v1 và đặt lại mặc định. E2E ([settings.spec.ts](../../tests/e2e/settings.spec.ts)): kiểm tra chọn màu tự do bằng color picker và mã hex, xem trước trực tiếp, áp dụng vào scramble và đồng hồ (kể cả khi RUNNING/STOPPED trong khi READY vẫn giữ màu xanh lá), bền qua reload và đặt lại về Mặc định.
+
+## Smart Cube Scramble Feedback (2026-12-30)
+
+Unit ([smart-cube.test.ts](../../tests/unit/smart-cube.test.ts)): kiểm tra `detectScrambleCue` (`step`/`half`/`wrong`/`undo`/`ready`/`null`), `scrambleProgress` (kể cả +0.5 khi `halfTurnPending`) và phân tầng `tokenTier`. E2E ([smart-cube.spec.ts](../../tests/e2e/smart-cube.spec.ts)): kiểm tra trên cả Timer và Battle (mock GAN Gen4) spotlight hiển thị, thanh tiến độ & bộ đếm, chip hoàn tác `↩` khi xoay nhầm, trạng thái nửa bước `is-half`, `data-smart-phase="ready"` khi khớp scramble mà không phá bố cục hoặc remount khối 3D. Chưa kiểm âm thanh và BLE trên thiết bị thật.

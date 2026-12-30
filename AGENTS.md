@@ -136,3 +136,7 @@ Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialo
 ## Scramble & Timer Color — 2026-12-30
 
 Cài đặt → Timer (`timerColor`) và Cài đặt → Scramble (`scrambleColor`) cho phép chỉnh màu tùy ý (`null` hoặc `#rrggbb`, mặc định `null` theo theme) bằng color picker, ô hex, màu gợi ý, nút Mặc định và xem trước trực tiếp. Áp dụng qua `--timer-color` (đồng hồ IDLE/RUNNING/STOPPED bình thường và đồng hồ chờ Battle; giữ nguyên màu HOLDING/READY/Inspection/+2/DNF) và `--scramble-color` (scramble Timer, hộp thoại Cube preview và Battle; giữ nguyên màu cảnh báo smart cube và chi tiết lượt giải). Không đổi IndexedDB version; backup JSON v1 thiếu trường mặc định `null`.
+
+## Smart Cube Scramble Feedback — 2026-12-30
+
+Áp dụng cho cả Timer và Battle khi smart cube đang theo dõi scramble: `SmartScrambleTokens` hiển thị spotlight trượt theo bước hiện tại, phân cấp lookahead 2 bước kế, chỉ báo bước đôi dang dở (`½` + thanh 50% màu vàng), thanh tiến độ đáy + bộ đếm, lóe viền xanh khi `READY`, rung nhẹ 230ms + chip hoàn tác `↩` khi xoay nhầm (giữ nguyên giới hạn >12 bước) và âm thanh tổng hợp offline Web Audio (`scrambleSound`, mặc định `true`, dùng chung `volume`, stereo trái/phải trong Battle). Tôn trọng `Reduce motion`; không đổi FSM, clock hay IndexedDB version. Chưa kiểm thiết bị BLE thật.

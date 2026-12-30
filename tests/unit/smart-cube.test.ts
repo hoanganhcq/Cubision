@@ -27,6 +27,11 @@ import {
   SmartScrambleTracker,
   SOLVED_FACELETS,
 } from '../../src/core/cube/smart-cube';
+import {
+  detectScrambleCue,
+  scrambleProgress,
+  tokenTier,
+} from '../../src/core/cube/scramble-feedback';
 import { TimerEngine } from '../../src/core/timer/timer-engine';
 import { csvBackup } from '../../src/data/backup/csv';
 import { csvFile } from '../../src/data/backup/export';
@@ -203,6 +208,74 @@ describe('SmartScrambleTracker — guided scramble, half-turns, and mistake reco
     expect(out.isSolved).toBe(true);
     expect(out.snapshot.phase).toBe('SCRAMBLING');
     expect(out.snapshot.completedMoves).toBe(0);
+  });
+
+  it('classifies scramble feedback cues, half-turn progress ratios, and lookahead tiers', () => {
+    const tracker = new SmartScrambleTracker();
+    const syncing = tracker.setScramble('R U2 F L D');
+    const start = tracker.syncFacelets(SOLVED_FACELETS);
+    expect(detectScrambleCue(syncing, start)).toBeNull();
+    expect(scrambleProgress(start)).toEqual({
+      completed: 0,
+      total: 5,
+      ratio: 0,
+    });
+    expect([0, 1, 2, 3, 4].map((i) => tokenTier(i, start, true))).toEqual([
+      'next',
+      'upcoming',
+      'upcoming',
+      'far',
+      'far',
+    ]);
+
+    const afterR = tracker.applyMove('R').snapshot;
+    expect(detectScrambleCue(start, afterR)).toBe('step');
+    expect(scrambleProgress(afterR)).toEqual({
+      completed: 1,
+      total: 5,
+      ratio: 0.2,
+    });
+    expect([0, 1, 2, 3, 4].map((i) => tokenTier(i, afterR, true))).toEqual([
+      'done',
+      'next',
+      'upcoming',
+      'upcoming',
+      'far',
+    ]);
+
+    const halfU2 = tracker.applyMove('U').snapshot;
+    expect(detectScrambleCue(afterR, halfU2)).toBe('half');
+    expect(scrambleProgress(halfU2)).toEqual({
+      completed: 1,
+      total: 5,
+      ratio: 0.3,
+    });
+    expect(tokenTier(1, halfU2, true)).toBe('half');
+
+    const wrong = tracker.applyMove('B').snapshot;
+    expect(detectScrambleCue(halfU2, wrong)).toBe('wrong');
+
+    const undone = tracker.applyMove("B'").snapshot;
+    expect(detectScrambleCue(wrong, undone)).toBe('undo');
+
+    const afterU2 = tracker.applyMove('U').snapshot;
+    expect(detectScrambleCue(undone, afterU2)).toBe('step');
+
+    const afterF = tracker.applyMove('F').snapshot;
+    const afterL = tracker.applyMove('L').snapshot;
+    const ready = tracker.applyMove('D').snapshot;
+    expect(detectScrambleCue(afterL, ready)).toBe('ready');
+    expect(scrambleProgress(ready)).toEqual({
+      completed: 5,
+      total: 5,
+      ratio: 1,
+    });
+    expect(tokenTier(4, ready, true)).toBe('done');
+    expect(tokenTier(0, afterF, false)).toBe('plain');
+
+    // Switching to a brand-new scramble never fires a false cue.
+    const nextScramble = tracker.setScramble("L' D2 B");
+    expect(detectScrambleCue(ready, nextScramble)).toBeNull();
   });
 });
 
