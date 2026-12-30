@@ -727,13 +727,11 @@ dialog.panel {
   }
 }
 .app-shell[data-custom-background]
-  :is(
-    .history-panel,
-    .preview-panel,
-    .pb-panel,
-    .dashboard .panel,
-    .dashboard .overview
-  ) {
+  :is(.history-panel, .preview-panel, .pb-panel) {
+  background: var(--background-glass);
+  backdrop-filter: blur(4px);
+}
+.app-shell[data-custom-background] .dashboard :is(.panel, .overview) {
   background: var(--background-glass);
   backdrop-filter: blur(8px);
 }
@@ -758,6 +756,66 @@ dialog.panel {
   .toolbar-selectors
   :is(.session-picker > button, .manage, .smart-cube-trigger):not(:hover) {
   background: var(--background-glass);
+}
+.app-shell[data-panel-transparency] {
+  --custom-panel-bg: color-mix(
+    in srgb,
+    var(--surface) var(--panel-opacity),
+    transparent
+  );
+}
+.app-shell[data-panel-transparency]
+  :is(
+    .history-panel,
+    .preview-panel,
+    .pb-panel,
+    .dashboard > .panel,
+    .dashboard > .overview
+  ) {
+  background: var(--custom-panel-bg);
+}
+.app-shell[data-panel-transparency][data-custom-background]
+  :is(.history-panel, .preview-panel, .pb-panel) {
+  background: var(--custom-panel-bg);
+  backdrop-filter: blur(calc(4px * var(--panel-blur-scale)));
+}
+.app-shell[data-panel-transparency][data-custom-background]
+  .dashboard
+  > :is(.panel, .overview) {
+  background: var(--custom-panel-bg);
+  backdrop-filter: blur(calc(8px * var(--panel-blur-scale)));
+}
+.app-shell[data-panel-transparency][data-custom-background] .scramble-panel,
+.app-shell[data-panel-transparency][data-custom-background][data-theme='light']
+  .scramble-panel {
+  background: var(--custom-panel-bg);
+  backdrop-filter: blur(calc(14px * var(--panel-blur-scale)))
+    saturate(calc(1 + 0.3 * var(--panel-blur-scale)));
+}
+.app-shell[data-panel-transparency][data-custom-background] .scramble-panel {
+  box-shadow:
+    inset 0 1px 0
+      color-mix(in srgb, #fff calc(14% * var(--panel-alpha)), transparent),
+    0 12px 32px rgb(0 0 0 / calc(0.24 * var(--panel-alpha)));
+}
+.app-shell[data-panel-transparency][data-custom-background][data-theme='light']
+  .scramble-panel {
+  box-shadow:
+    inset 0 1px 0
+      color-mix(in srgb, #fff calc(75% * var(--panel-alpha)), transparent),
+    0 10px 28px rgb(15 23 42 / calc(0.12 * var(--panel-alpha)));
+}
+.app-shell[data-panel-transparency] .history-panel thead th,
+.app-shell[data-panel-transparency][data-custom-background]
+  .history-panel
+  thead
+  th {
+  background: color-mix(
+    in srgb,
+    var(--surface) var(--panel-head-opacity),
+    transparent
+  );
+  backdrop-filter: blur(calc(4px * var(--panel-blur-scale)));
 }
 .panel-heading {
   justify-content: space-between;
@@ -2147,6 +2205,13 @@ sup {
     ),
     color-mix(in srgb, var(--muted) 52%, transparent);
 }
+.app-shell[data-panel-transparency] .preview-panel .preview-stage {
+  background: color-mix(
+    in srgb,
+    var(--muted) calc(20% * var(--panel-alpha)),
+    transparent
+  );
+}
 .cube-net {
   flex: 1;
   min-height: 0;
@@ -2886,6 +2951,23 @@ sup {
   background: color-mix(in srgb, var(--muted) 42%, transparent);
   border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   border-radius: 10px;
+}
+.app-shell[data-panel-transparency]:not([data-custom-background])
+  .dashboard
+  .overview
+  .panel {
+  background: color-mix(
+    in srgb,
+    var(--muted) calc(42% * var(--panel-alpha)),
+    transparent
+  );
+}
+.app-shell[data-panel-transparency] .dashboard .summary-tile {
+  background: color-mix(
+    in srgb,
+    var(--muted) calc(55% * var(--panel-alpha)),
+    transparent
+  );
 }
 .kpi-label {
   display: inline-flex;
@@ -3679,6 +3761,88 @@ dialog h2 {
   font-family: 'Geist Variable', sans-serif;
   font-weight: 620;
   letter-spacing: -0.045em;
+}
+.panel-transparency-controls input[type='range'] {
+  width: clamp(110px, 34vw, 150px);
+}
+.panel-transparency-preview {
+  --preview-surface: #11141c;
+  --preview-fg: #f4f4f5;
+  --preview-muted: #9aa8bd;
+  --preview-border: rgb(255 255 255 / 0.12);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(
+      circle at 18% 25%,
+      color-mix(in srgb, var(--accent) 42%, transparent) 0%,
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 82% 78%,
+      color-mix(in srgb, var(--accent-2) 38%, transparent) 0%,
+      transparent 58%
+    ),
+    radial-gradient(circle, rgb(255 255 255 / 0.16) 1px, transparent 1.2px),
+    #090b10;
+  background-size:
+    100% 100%,
+    100% 100%,
+    16px 16px,
+    100% 100%;
+}
+.panel-transparency-preview[data-preview-theme='light'] {
+  --preview-surface: #ffffff;
+  --preview-fg: #172034;
+  --preview-muted: #51617b;
+  --preview-border: rgb(15 23 42 / 0.12);
+  background:
+    radial-gradient(
+      circle at 18% 25%,
+      color-mix(in srgb, var(--accent) 26%, transparent) 0%,
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 82% 78%,
+      color-mix(in srgb, var(--accent-2) 22%, transparent) 0%,
+      transparent 58%
+    ),
+    radial-gradient(circle, rgb(15 23 42 / 0.14) 1px, transparent 1.2px),
+    #e8eef8;
+  background-size:
+    100% 100%,
+    100% 100%,
+    16px 16px,
+    100% 100%;
+}
+.panel-transparency-card {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--preview-border);
+  background: color-mix(
+    in srgb,
+    var(--preview-surface) var(--preview-panel-opacity),
+    transparent
+  );
+  backdrop-filter: blur(var(--preview-panel-blur, 0px));
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.panel-transparency-card span {
+  font-size: 11px;
+  color: var(--preview-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-transparency-card strong {
+  font: 600 13.5px/1.25 var(--mono);
+  color: var(--preview-fg);
 }
 kbd {
   background: var(--muted);

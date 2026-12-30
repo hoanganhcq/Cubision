@@ -431,7 +431,7 @@ test('native touch: cancel second hold, resume inspection and stop', async ({
   await page
     .getByRole('button', { name: 'Chi tiết lượt giải', exact: true })
     .click();
-  await expect(page.getByRole('dialog')).toContainText('TOUCH');
+  await expect(page.getByRole('dialog')).toContainText('Cảm ứng');
   await cdp.detach();
 });
 test('copy current algorithm and advance after replaying a previous scramble', async ({

@@ -301,3 +301,116 @@ test('custom scramble and timer colors preview, persist across reload, preserve 
   );
   await expect(value(page)).toHaveCSS('color', defaultTimerColor);
 });
+
+test('panel transparency customizes container panels across Timer, History, and Statistics, persists, and resets', async ({
+  page,
+  isMobile,
+}) => {
+  const alphaOf = (locator: ReturnType<Page['locator']>) =>
+    locator.evaluate((node) => {
+      const bg = getComputedStyle(node).backgroundColor.trim();
+      if (bg === 'transparent') return 0;
+      const slash = bg.match(/\/\s*([0-9.]+)(%?)\s*\)$/);
+      if (slash) {
+        const v = Number(slash[1]);
+        return slash[2] === '%' ? v / 100 : v;
+      }
+      const rgba = bg.match(/^rgba\(([^)]+)\)$/);
+      if (rgba) {
+        const parts = rgba[1]!.split(',').map((s) => s.trim());
+        return parts.length >= 4 ? Number(parts[3]) : 1;
+      }
+      return 1;
+    });
+
+  const dialog = page.getByRole('dialog');
+  await button(page, 'Cài đặt').click();
+  await dialog.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 12;
+    canvas.height = 12;
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'wallpaper.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(image, 'base64'),
+  });
+  await expect(shell(page)).toHaveAttribute('data-custom-background', '');
+
+  const slider = dialog.getByLabel('Độ trong suốt khung chứa');
+  const resetBtn = dialog.getByRole('button', {
+    name: 'Mặc định',
+    exact: true,
+  });
+  const previewCard = dialog
+    .getByLabel('Xem trước độ trong suốt')
+    .locator('.panel-transparency-card')
+    .first();
+
+  await expect(resetBtn).toBeDisabled();
+  await slider.fill('100');
+  await expect(resetBtn).toBeEnabled();
+  await expect.poll(() => alphaOf(previewCard)).toBe(0);
+  // Modal dialog itself remains opaque even at 100% panel transparency.
+  await expect.poll(() => alphaOf(dialog)).toBe(1);
+
+  await slider.fill('75');
+  await expect.poll(() => alphaOf(previewCard)).toBeCloseTo(0.25, 2);
+  await button(page, 'Lưu').click();
+
+  await expect(shell(page)).toHaveAttribute('data-panel-transparency', '');
+  await expect
+    .poll(() => alphaOf(page.locator('.scramble-panel')))
+    .toBeCloseTo(0.25, 2);
+  if (!isMobile) {
+    await expect
+      .poll(() => alphaOf(page.locator('.workspace .history-panel')))
+      .toBeCloseTo(0.25, 2);
+    await expect
+      .poll(() => alphaOf(page.locator('.workspace .preview-panel')))
+      .toBeCloseTo(0.25, 2);
+    await expect
+      .poll(() => alphaOf(page.locator('.workspace .pb-panel')))
+      .toBeCloseTo(0.25, 2);
+  }
+
+  await button(page, 'Lịch sử').click();
+  await expect
+    .poll(() => alphaOf(page.locator('.page .history-panel')))
+    .toBeCloseTo(0.25, 2);
+
+  await button(page, 'Thống kê').click();
+  await expect(page.locator('.dashboard .records-panel')).toBeVisible();
+  await expect
+    .poll(() => alphaOf(page.locator('.dashboard .overview')))
+    .toBeCloseTo(0.25, 2);
+  await expect
+    .poll(() => alphaOf(page.locator('.dashboard .records-panel')))
+    .toBeCloseTo(0.25, 2);
+  await expect
+    .poll(() => alphaOf(page.locator('.dashboard .chart-card').first()))
+    .toBeCloseTo(0.25, 2);
+
+  await page.reload();
+  await button(page, 'Thống kê').click();
+  await expect(page.locator('.dashboard .records-panel')).toBeVisible();
+  await expect
+    .poll(() => alphaOf(page.locator('.dashboard .records-panel')))
+    .toBeCloseTo(0.25, 2);
+
+  await button(page, 'Timer').click();
+  await button(page, 'Cài đặt').click();
+  await dialog.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+  await expect(slider).toHaveValue('75');
+  await resetBtn.click();
+  await expect(resetBtn).toBeDisabled();
+  await button(page, 'Lưu').click();
+
+  await expect(shell(page)).not.toHaveAttribute('data-panel-transparency');
+  await expect
+    .poll(() => alphaOf(page.locator('.scramble-panel')))
+    .toBeCloseTo(0.48, 2);
+});

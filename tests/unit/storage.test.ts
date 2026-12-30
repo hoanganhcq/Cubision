@@ -137,6 +137,7 @@ it('merges old v1 preferences and resets settings without touching session or so
     precision: 2,
     timerColor: null,
     scrambleColor: null,
+    panelTransparency: null,
     scrambleSound: true,
   });
   await repo.settings.update({
@@ -144,11 +145,13 @@ it('merges old v1 preferences and resets settings without touching session or so
     quick: false,
     timerColor: '#A3E635',
     scrambleColor: '#38BDF8',
+    panelTransparency: 75,
     scrambleSound: false,
   });
   expect(await repo.settings.load()).toMatchObject({
     timerColor: '#a3e635',
     scrambleColor: '#38bdf8',
+    panelTransparency: 75,
     scrambleSound: false,
   });
   expect(await repo.settings.reset()).toMatchObject({
@@ -159,6 +162,7 @@ it('merges old v1 preferences and resets settings without touching session or so
     autoFocus: true,
     timerColor: null,
     scrambleColor: null,
+    panelTransparency: null,
     scrambleSound: true,
   });
   expect(await repo.solves.getById(result.id)).toEqual(result);
@@ -175,6 +179,9 @@ it('rejects invalid preferences without partial writes', async () => {
     { scrambleColor: '' },
     { scrambleColor: '#fff' },
     { scrambleColor: 'red' },
+    { panelTransparency: -1 },
+    { panelTransparency: 101 },
+    { panelTransparency: 12.5 },
     { metrics: [5, 5] as [5, 5] },
   ]) {
     await expect(repo.settings.update(patch)).rejects.toThrow();

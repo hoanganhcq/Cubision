@@ -30,6 +30,7 @@ async function fixture(n = 3) {
     reminderDays: 7,
     timerColor: '#a3e635',
     scrambleColor: '#5eead4',
+    panelTransparency: 65,
   });
   const archived = await repo.sessions.create('Đã lưu');
   const tomb = await repo.solves.create(
@@ -77,15 +78,18 @@ it('scope, archive, settings, tombstones and full round trip with original rolli
   const {
     timerColor: _omittedTimer,
     scrambleColor: _omittedScramble,
+    panelTransparency: _omittedTransparency,
     scrambleSound: _omittedSound,
     ...legacySettings
   } = b.settings!;
   void _omittedTimer;
   void _omittedScramble;
+  void _omittedTransparency;
   void _omittedSound;
   expect(validate({ ...b, settings: legacySettings }).settings).toMatchObject({
     timerColor: null,
     scrambleColor: null,
+    panelTransparency: null,
     scrambleSound: true,
   });
   const stats = async () =>
@@ -179,6 +183,9 @@ it('rejects malformed, unsafe, unsupported, duplicate, invalid fields and broken
     { settings: { ...b.settings, timerColor: '#12345' } },
     { settings: { ...b.settings, scrambleColor: 'red' } },
     { settings: { ...b.settings, scrambleColor: '#123' } },
+    { settings: { ...b.settings, panelTransparency: -1 } },
+    { settings: { ...b.settings, panelTransparency: 101 } },
+    { settings: { ...b.settings, panelTransparency: 42.5 } },
     { settings: { ...b.settings, activeSessionId: crypto.randomUUID() } },
     { extra: 'unsafe' },
     { exportedAt: '2026-02-30T00:00:00.000Z' },

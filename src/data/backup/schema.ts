@@ -112,6 +112,7 @@ const settings = z.strictObject({
     .max(5)
     .refine((a) => new Set(a).size === a.length),
   accent: z.enum(['lavender', 'mint', 'blue']),
+  panelTransparency: z.int().min(0).max(100).nullable().default(null),
   compact: flag,
   left: flag,
   right: flag,

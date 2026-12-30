@@ -41,6 +41,7 @@ export interface Preferences {
   focusScramble: boolean;
   metrics: (3 | 5 | 12 | 50 | 100)[];
   accent: 'lavender' | 'mint' | 'blue';
+  panelTransparency: number | null;
   compact: boolean;
   left: boolean;
   right: boolean;
@@ -74,6 +75,7 @@ export const initial: Preferences = {
   focusScramble: true,
   metrics: [5, 12, 100],
   accent: 'lavender',
+  panelTransparency: null,
   compact: false,
   left: true,
   right: true,

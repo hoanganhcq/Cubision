@@ -36,6 +36,7 @@
     backgrounds,
     catPet,
     backgroundPreview = $bindable(false),
+    panelTransparencyPreview = $bindable<number | null | undefined>(undefined),
     playBackground,
     dimBackground,
     focus,
@@ -45,6 +46,7 @@
     backgrounds: BackgroundLibrary;
     catPet: CatPetPreferences;
     backgroundPreview: boolean;
+    panelTransparencyPreview?: number | null | undefined;
     playBackground: boolean;
     dimBackground: boolean;
     focus: () => void;
@@ -80,6 +82,18 @@
   const defaultTextColor = $derived(
     draftTheme === 'light' ? '#172034' : '#f4f4f5',
   );
+  const defaultPanelTransparency = $derived(
+    backgrounds.active
+      ? draftTheme === 'light'
+        ? 39
+        : 48
+      : draftTheme === 'light'
+        ? 8
+        : 12,
+  );
+  const shownPanelTransparency = $derived(
+    draft.panelTransparency ?? defaultPanelTransparency,
+  );
   function setColor(key: ColorKey, color: string | null) {
     draft[key] = color;
     hexText[key] = color ?? '';
@@ -113,7 +127,9 @@
   ] as const;
   let section = $state<string>('General');
   $effect(() => {
-    backgroundPreview = section === 'Appearance' && !reset;
+    const previewing = section === 'Appearance' && !reset;
+    backgroundPreview = previewing;
+    panelTransparencyPreview = previewing ? draft.panelTransparency : undefined;
   });
   const metrics = [3, 5, 12, 50, 100] as const;
   const modes = ['Full precision', 'Tenths', 'Seconds', 'Hidden'] as const;
@@ -462,6 +478,66 @@
                 'left',
                 'History panel',
               )}{@render toggle('right', 'Right panel')}
+              <div
+                class="setting custom-color-setting panel-transparency-setting"
+              >
+                <div class="custom-color-row">
+                  <span>
+                    {t('Panel transparency')} · {draft.panelTransparency ===
+                    null
+                      ? `${t('Default')} (${defaultPanelTransparency}%)`
+                      : `${draft.panelTransparency}%`}
+                  </span>
+                  <div
+                    class="custom-color-controls panel-transparency-controls"
+                  >
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="1"
+                      aria-label={t('Panel transparency')}
+                      value={shownPanelTransparency}
+                      oninput={(event) => {
+                        draft.panelTransparency =
+                          event.currentTarget.valueAsNumber;
+                      }}
+                    />
+                    <button
+                      type="button"
+                      class="custom-color-reset"
+                      disabled={draft.panelTransparency === null}
+                      onclick={() => {
+                        draft.panelTransparency = null;
+                      }}
+                    >
+                      {t('Default')}
+                    </button>
+                  </div>
+                </div>
+                <div
+                  class="panel-transparency-preview"
+                  data-preview-theme={draftTheme}
+                  aria-label={t('Panel transparency preview')}
+                  style:--preview-panel-opacity={`${100 - shownPanelTransparency}%`}
+                  style:--preview-panel-blur={backgrounds.active
+                    ? `${(4 * Math.min(1, (100 - shownPanelTransparency) / 52)).toFixed(2)}px`
+                    : '0px'}
+                >
+                  <div class="panel-transparency-card">
+                    <span>Timer</span>
+                    <strong>12.34</strong>
+                  </div>
+                  <div class="panel-transparency-card">
+                    <span>{t('History')}</span>
+                    <strong>#185</strong>
+                  </div>
+                  <div class="panel-transparency-card">
+                    <span>{t('Statistics')}</span>
+                    <strong>Ao12</strong>
+                  </div>
+                </div>
+              </div>
               <BackgroundSettings
                 library={backgrounds}
                 playing={playBackground}

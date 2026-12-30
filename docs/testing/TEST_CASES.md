@@ -1203,3 +1203,7 @@ E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts), [settings.spec.ts](../../te
 ## Statistics Dashboard Refresh (2026-12-31)
 
 E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts)): kiểm tra trang Thống kê hiển thị đủ 3 biểu đồ ECharts, Sub-X (`Sub-15`, đổi mốc `12`), `Session summary` (`DNF: 1`), bảng `Records` và chuyển `Phạm vi biểu đồ` sang `Toàn phiên` bằng cụm nút radio.
+
+## Panel Transparency (2026-12-31)
+
+Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../../tests/unit/backup.test.ts)): kiểm tra `panelTransparency` lưu số nguyên `0..100` hoặc `null`, từ chối số âm/vượt 100/số thực, tương thích bản sao lưu JSON v1 thiếu trường (`null`) và đặt lại mặc định. E2E ([settings.spec.ts](../../tests/e2e/settings.spec.ts)): kiểm tra thanh trượt `Độ trong suốt khung chứa` xem trước trực tiếp (giữ dialog modal đặc 100%), áp dụng alpha tương ứng cho các ô khung chứa ở cả 3 tab Timer, History, Statistics, bền qua reload và đặt lại về Mặc định.

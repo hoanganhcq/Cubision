@@ -1116,3 +1116,7 @@ Mở rộng FR-SETTINGS-002: Cài đặt → Timer (`timerColor`) và Cài đặ
 ## Smart Cube Scramble Feedback (2026-12-30)
 
 Bổ sung phản hồi thị giác và âm thanh khi xáo smart cube ở cả Timer và Battle: spotlight trượt theo bước hiện tại, phân cấp độ sáng lookahead (2 bước kế rõ 100%, bước xa dịu nhẹ, bước xong mờ), chỉ báo bước đôi dang dở (`½` + thanh dưới 50% màu vàng), thanh tiến độ + bộ đếm bước và hiệu ứng hoàn tất xanh lá khi `READY`, rung nhẹ khi xoay nhầm kèm chip hoàn tác `↩` (giữ nguyên giới hạn >12 bước chỉ hiện thông báo giải lại khối) và âm thanh tổng hợp offline qua Web Audio (bật/tắt bằng `scrambleSound` trong Cài đặt → Scramble, mặc định `true`, dùng chung mức `volume`, tách stereo trái/phải ở Battle). Tôn trọng `Reduce motion`; không ảnh hưởng clock/FSM hay dữ liệu lượt.
+
+## Panel Transparency (2026-12-31)
+
+Mở rộng FR-SETTINGS-002 / FR-BG-002: Cài đặt → Hiển thị (`panelTransparency`) cho phép tùy chỉnh độ trong suốt (`0%` đặc hoàn toàn đến `100%` trong suốt hoàn toàn, hoặc `null` theo mặc định theme/hình nền) cho toàn bộ các ô khung chứa ở 3 tab Timer (`.history-panel`, `.preview-panel`, `.pb-panel` và `.scramble-panel` khi bật hình nền tùy chỉnh), History (`.page .history-panel`) và Statistics (`.dashboard > .overview`, `.dashboard > .panel`), kèm xem trước trực tiếp và nút đặt về Mặc định. Hộp thoại modal (`dialog.panel`), menu thả xuống và trang Battle giữ nguyên độ đọc. Lưu trong `Settings` (IndexedDB v1) và JSON backup v1 (mặc định `null` khi thiếu).

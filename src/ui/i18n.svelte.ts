@@ -391,6 +391,8 @@ const vi = {
   Mint: 'Bạc hà',
   Blue: 'Xanh dương',
   'Compact layout': 'Bố cục gọn',
+  'Panel transparency': 'Độ trong suốt khung chứa',
+  'Panel transparency preview': 'Xem trước độ trong suốt',
   'History panel': 'Bảng lịch sử',
   'Right panel': 'Bảng bên phải',
   Shortcuts: 'Phím tắt',

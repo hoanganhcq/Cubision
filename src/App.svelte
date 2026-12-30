@@ -169,6 +169,12 @@
   let settings: Settings;
   const backgrounds = new BackgroundLibrary();
   let backgroundPreview = $state(false);
+  let panelTransparencyPreview = $state<number | null | undefined>(undefined);
+  const activePanelTransparency = $derived(
+    panelTransparencyPreview !== undefined
+      ? panelTransparencyPreview
+      : options.panelTransparency,
+  );
   $effect(() => backgrounds.connect());
   const catPet = new CatPetPreferences();
   $effect(() => catPet.connect());
@@ -745,6 +751,19 @@
   style:--moves={options.scrambleSize + 'px'}
   style:--timer-color={options.timerColor ?? undefined}
   style:--scramble-color={options.scrambleColor ?? undefined}
+  data-panel-transparency={activePanelTransparency !== null ? '' : undefined}
+  style:--panel-opacity={activePanelTransparency !== null
+    ? `${100 - activePanelTransparency}%`
+    : undefined}
+  style:--panel-head-opacity={activePanelTransparency !== null
+    ? `${Math.min(100, Math.round((100 - activePanelTransparency) * 1.15))}%`
+    : undefined}
+  style:--panel-alpha={activePanelTransparency !== null
+    ? String((100 - activePanelTransparency) / 100)
+    : undefined}
+  style:--panel-blur-scale={activePanelTransparency !== null
+    ? String(Math.min(1, (100 - activePanelTransparency) / 52))
+    : undefined}
 >
   <CustomCursor
     solving={snapshot.state === 'RUNNING'}
@@ -796,6 +815,7 @@
     {backgrounds}
     {catPet}
     bind:backgroundPreview
+    bind:panelTransparencyPreview
     {playBackground}
     {dimBackground}
     {store}
