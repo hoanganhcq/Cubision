@@ -25,7 +25,12 @@ afterEach(async () => {
 });
 async function fixture(n = 3) {
   const { activeSessionId: id } = await repo.sessions.initialize();
-  await repo.settings.update({ theme: 'light', reminderDays: 7 });
+  await repo.settings.update({
+    theme: 'light',
+    reminderDays: 7,
+    timerColor: '#a3e635',
+    scrambleColor: '#5eead4',
+  });
   const archived = await repo.sessions.create('Đã lưu');
   const tomb = await repo.solves.create(
     manual(9999, 'NONE', '', '', archived.id),
@@ -69,6 +74,17 @@ it('scope, archive, settings, tombstones and full round trip with original rolli
   expect(b.solves.some((s) => s.deletedAt)).toBe(true);
   const restored = validate(parse(await jsonFile(b).text()));
   expect(restored).toEqual(b);
+  const {
+    timerColor: _omittedTimer,
+    scrambleColor: _omittedScramble,
+    ...legacySettings
+  } = b.settings!;
+  void _omittedTimer;
+  void _omittedScramble;
+  expect(validate({ ...b, settings: legacySettings }).settings).toMatchObject({
+    timerColor: null,
+    scrambleColor: null,
+  });
   const stats = async () =>
     new Statistics(await repo.solves.listBySession(id)).series.map((s) => [
       s.n,
@@ -156,6 +172,10 @@ it('rejects malformed, unsafe, unsupported, duplicate, invalid fields and broken
     { sessions: [b.sessions[0], b.sessions[0]] },
     { counts: {} },
     { settings: { ...b.settings, theme: 'evil' } },
+    { settings: { ...b.settings, timerColor: 'green' } },
+    { settings: { ...b.settings, timerColor: '#12345' } },
+    { settings: { ...b.settings, scrambleColor: 'red' } },
+    { settings: { ...b.settings, scrambleColor: '#123' } },
     { settings: { ...b.settings, activeSessionId: crypto.randomUUID() } },
     { extra: 'unsafe' },
     { exportedAt: '2026-02-30T00:00:00.000Z' },

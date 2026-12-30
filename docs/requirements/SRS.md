@@ -1108,3 +1108,7 @@ BATTLE-08: Người chơi chọn "Bàn phím / Chạm" có thể dùng phím đ�
 **FR-CAT-007.** Chọn 12 ngoại hình có sẵn trong Settings > Cat Pet, xem trước tĩnh kể cả khi mèo tắt; lưu ngay `appearance`, mặc định black. Đổi ngoại hình không khởi tạo lại controller hoặc thay animation.
 
 Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.
+
+## Scramble & Timer Color (2026-12-30)
+
+Mở rộng FR-SETTINGS-002: Cài đặt → Timer (`timerColor`) và Cài đặt → Scramble (`scrambleColor`) cho phép chọn màu tùy ý (`#rrggbb` hoặc `null` theo giao diện hiện hành) bằng bộ chọn màu, nhập mã hex hoặc màu gợi ý, có xem trước trực tiếp và nút đặt về Mặc định. `scrambleColor` áp dụng cho chữ scramble ở Timer, hộp thoại xem trước khối và Battle (giữ nguyên màu cảnh báo/hoàn tác smart cube). `timerColor` áp dụng cho chữ số đồng hồ khi IDLE/RUNNING/STOPPED bình thường và đồng hồ chờ Battle, giữ nguyên màu trạng thái ngữ nghĩa (HOLDING đỏ, READY xanh lá, Inspection/8s/12s, +2 cam, DNF đỏ). Không đổi FSM, clock hay dữ liệu lượt. Lưu vào `Settings` (IndexedDB v1, không đổi version) và bản sao lưu JSON v1 (bản cũ thiếu trường mặc định `null`).

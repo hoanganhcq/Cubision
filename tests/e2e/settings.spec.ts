@@ -202,3 +202,95 @@ test('stable decimal at ten seconds, uncut minutes and hours at maximum scale', 
   await page.keyboard.press('Space');
   await expect(count(page)).toHaveText('1');
 });
+
+test('custom scramble and timer colors preview, persist across reload, preserve state colors, and reset', async ({
+  page,
+}) => {
+  const dialog = page.getByRole('dialog');
+  const scramble = page.getByTestId('scramble');
+  const timerValue = value(page);
+  const defaultScrambleColor = await scramble.evaluate(
+    (node) => getComputedStyle(node).color,
+  );
+  const defaultTimerColor = await timerValue.evaluate(
+    (node) => getComputedStyle(node).color,
+  );
+
+  await page.keyboard.press('s');
+  await dialog.getByRole('button', { name: 'Timer' }).click();
+
+  const timerColorInput = dialog.getByLabel('Màu đồng hồ');
+  const timerHexInput = dialog.getByLabel('Mã màu hex');
+  const timerReset = dialog.getByRole('button', {
+    name: 'Mặc định',
+    exact: true,
+  });
+  const timerPreview = dialog.getByLabel('Xem trước đồng hồ').locator('p');
+
+  await expect(timerReset).toBeDisabled();
+  await timerColorInput.fill('#a3e635');
+  await expect(timerHexInput).toHaveValue('#a3e635');
+  await expect(timerPreview).toHaveCSS('color', 'rgb(163, 230, 53)');
+  await expect(timerReset).toBeEnabled();
+
+  await dialog.getByRole('button', { name: 'Scramble' }).click();
+
+  const colorInput = dialog.getByLabel('Màu scramble');
+  const hexInput = dialog.getByLabel('Mã màu hex');
+  const resetColor = dialog.getByRole('button', {
+    name: 'Mặc định',
+    exact: true,
+  });
+  const preview = dialog.getByLabel('Xem trước scramble').locator('p');
+
+  await expect(resetColor).toBeDisabled();
+  await colorInput.fill('#ff55aa');
+  await expect(hexInput).toHaveValue('#ff55aa');
+  await expect(preview).toHaveCSS('color', 'rgb(255, 85, 170)');
+  await expect(resetColor).toBeEnabled();
+
+  await hexInput.fill('#38BDF8');
+  await expect(colorInput).toHaveValue('#38bdf8');
+  await expect(preview).toHaveCSS('color', 'rgb(56, 189, 248)');
+
+  await button(page, 'Lưu').click();
+  await expect(scramble).toHaveCSS('color', 'rgb(56, 189, 248)');
+  await expect(timerValue).toHaveCSS('color', 'rgb(163, 230, 53)');
+
+  // While running, timer digits use custom color; READY still overrides with green.
+  await page.keyboard.down('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'READY');
+  await expect(timerValue).not.toHaveCSS('color', 'rgb(163, 230, 53)');
+  await page.keyboard.up('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'RUNNING');
+  await expect(timerValue).toHaveCSS('color', 'rgb(163, 230, 53)');
+  await page.keyboard.press('Space');
+  await expect(stage(page)).toHaveAttribute('data-state', 'STOPPED');
+  await expect(timerValue).toHaveCSS('color', 'rgb(163, 230, 53)');
+
+  await page.reload();
+  await expect(page.getByTestId('scramble')).toHaveCSS(
+    'color',
+    'rgb(56, 189, 248)',
+  );
+  await expect(value(page)).toHaveCSS('color', 'rgb(163, 230, 53)');
+
+  await page.keyboard.press('s');
+  await dialog.getByRole('button', { name: 'Timer' }).click();
+  await expect(timerColorInput).toHaveValue('#a3e635');
+  await timerReset.click();
+  await expect(timerReset).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Scramble' }).click();
+  await expect(colorInput).toHaveValue('#38bdf8');
+  await expect(hexInput).toHaveValue('#38bdf8');
+  await resetColor.click();
+  await expect(resetColor).toBeDisabled();
+  await expect(hexInput).toHaveValue('');
+  await button(page, 'Lưu').click();
+  await expect(page.getByTestId('scramble')).toHaveCSS(
+    'color',
+    defaultScrambleColor,
+  );
+  await expect(value(page)).toHaveCSS('color', defaultTimerColor);
+});

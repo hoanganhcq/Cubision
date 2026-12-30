@@ -2,6 +2,7 @@ import type { Point } from '../core/statistics';
 import {
   initial,
   holds,
+  HEX_COLOR_RE,
   type Preferences,
   Database,
   type Session,
@@ -76,9 +77,19 @@ export class SettingsRepository {
             Number.isInteger(next.scrambleSize) &&
             next.scrambleSize >= 16 &&
             next.scrambleSize <= 32 &&
+            (next.timerColor === null ||
+              (typeof next.timerColor === 'string' &&
+                HEX_COLOR_RE.test(next.timerColor))) &&
+            (next.scrambleColor === null ||
+              (typeof next.scrambleColor === 'string' &&
+                HEX_COLOR_RE.test(next.scrambleColor))) &&
             new Set(next.metrics).size === next.metrics.length &&
             next.metrics.every((n) => [3, 5, 12, 50, 100].includes(n)),
         );
+        if (next.timerColor !== null)
+          next.timerColor = next.timerColor.toLowerCase();
+        if (next.scrambleColor !== null)
+          next.scrambleColor = next.scrambleColor.toLowerCase();
         await this.db.settings.put(next);
         return next;
       },

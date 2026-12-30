@@ -132,3 +132,7 @@ FR-CAT: `src/features/cat-pet/vendor/` giữ nguyên byte so với CatCursor (un
 FR-CAT-007: 12 ngoại hình từ COATS sẵn có; allowlist riêng, mặc định black, preview tĩnh không có RAF. Không sửa vendor.
 
 Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.
+
+## Scramble & Timer Color — 2026-12-30
+
+Cài đặt → Timer (`timerColor`) và Cài đặt → Scramble (`scrambleColor`) cho phép chỉnh màu tùy ý (`null` hoặc `#rrggbb`, mặc định `null` theo theme) bằng color picker, ô hex, màu gợi ý, nút Mặc định và xem trước trực tiếp. Áp dụng qua `--timer-color` (đồng hồ IDLE/RUNNING/STOPPED bình thường và đồng hồ chờ Battle; giữ nguyên màu HOLDING/READY/Inspection/+2/DNF) và `--scramble-color` (scramble Timer, hộp thoại Cube preview và Battle; giữ nguyên màu cảnh báo smart cube và chi tiết lượt giải). Không đổi IndexedDB version; backup JSON v1 thiếu trường mặc định `null`.

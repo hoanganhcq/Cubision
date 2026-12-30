@@ -323,3 +323,7 @@ Mobile mặc định Auto, 56 px; desktop Follow, 82 px. Free Roam tự đi và 
 Cat Pet có lựa chọn Ngoại hình kèm preview canvas tĩnh, dùng được khi tính năng tắt. Cả desktop/mobile giữ cùng 12 mẫu và lựa chọn đã lưu.
 
 Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.
+
+## Scramble & Timer Color (2026-12-30)
+
+Cài đặt → Timer (Màu đồng hồ) và Cài đặt → Scramble (Màu scramble) dùng chung bộ chọn màu tự do (`input[type="color"]`), ô nhập mã hex `#RRGGBB`, nút Mặc định, dải màu gợi ý và khung xem trước trực tiếp theo giao diện tối/sáng nháp (cỡ chữ cho scramble; phông chữ và độ chính xác cho đồng hồ). Áp dụng qua `--timer-color` (chữ số đồng hồ lúc IDLE/RUNNING/STOPPED bình thường và glow mặc định, giữ nguyên màu HOLDING/READY/Inspection/+2/DNF) và `--scramble-color` (Timer, hộp thoại mở rộng Cube preview và Battle, giữ nguyên màu cảnh báo smart cube và Chi tiết lượt giải).

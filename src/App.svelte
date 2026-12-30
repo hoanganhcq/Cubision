@@ -682,6 +682,8 @@
   data-ambient={ambientTone}
   style:--scale={options.scale / 100}
   style:--moves={options.scrambleSize + 'px'}
+  style:--timer-color={options.timerColor ?? undefined}
+  style:--scramble-color={options.scrambleColor ?? undefined}
 >
   <CustomCursor
     solving={snapshot.state === 'RUNNING'}

@@ -12,7 +12,12 @@
     Cat,
     Info,
   } from '@lucide/svelte';
-  import { holds, initial, type Preferences } from '../data/database';
+  import {
+    holds,
+    initial,
+    HEX_COLOR_RE,
+    type Preferences,
+  } from '../data/database';
   import type { Practice } from '../features/practice.svelte';
   import { t, type Message } from './i18n.svelte';
   import { label } from '../core/statistics';
@@ -45,11 +50,55 @@
     focus: () => void;
     navigate: (view: 'timer' | 'history' | 'stats') => void;
   } = $props();
+  type ColorKey = 'timerColor' | 'scrambleColor';
   let dialog: HTMLDialogElement;
   let draft = $state<Preferences>({ ...initial });
+  let hexText = $state<Record<ColorKey, string>>({
+    timerColor: '',
+    scrambleColor: '',
+  });
   let reset = $state(false);
   let working = $state(false);
   let startExport = $state(false);
+  const colorPresets = [
+    '#f4f4f5',
+    '#a78bfa',
+    '#5eead4',
+    '#38bdf8',
+    '#fbbf24',
+    '#fb7185',
+    '#a3e635',
+    '#172034',
+  ] as const;
+  const resolveTheme = (theme: Preferences['theme']) =>
+    theme === 'system'
+      ? matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light'
+      : theme;
+  const draftTheme = $derived(resolveTheme(draft.theme));
+  const defaultTextColor = $derived(
+    draftTheme === 'light' ? '#172034' : '#f4f4f5',
+  );
+  function setColor(key: ColorKey, color: string | null) {
+    draft[key] = color;
+    hexText[key] = color ?? '';
+  }
+  function onHexInput(key: ColorKey, raw: string) {
+    hexText[key] = raw;
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      draft[key] = null;
+      return;
+    }
+    const candidate = trimmed.startsWith('#') ? trimmed : '#' + trimmed;
+    if (HEX_COLOR_RE.test(candidate)) {
+      draft[key] = candidate.toLowerCase();
+    }
+  }
+  function onHexBlur(key: ColorKey) {
+    hexText[key] = draft[key] ?? '';
+  }
   const tabs = [
     ['General', SlidersHorizontal],
     ['Data & backup', Database],
@@ -86,6 +135,10 @@
     for (const k of Object.keys(initial) as (keyof Preferences)[])
       Object.assign(draft, { [k]: options[k] });
     draft.metrics = [...options.metrics];
+    hexText = {
+      timerColor: options.timerColor ?? '',
+      scrambleColor: options.scrambleColor ?? '',
+    };
   }
   export function open(help = false, data = false, exportBackup = false) {
     startExport = exportBackup;
@@ -112,12 +165,6 @@
         Object.assign(changes, { [k]: values[k] });
     }
     const next = clear ? initial : values;
-    const resolveTheme = (theme: Preferences['theme']) =>
-      theme === 'system'
-        ? matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light'
-        : theme;
     const save = () => store.preferences(clear ? {} : changes, clear);
     const saved =
       resolveTheme(current.theme) === resolveTheme(next.theme)
@@ -135,6 +182,79 @@
       bind:checked={draft[key]}
     />
   </label>
+{/snippet}
+{#snippet colorPicker(
+  key: ColorKey,
+  labelText: Message,
+  previewLabel: Message,
+  previewText: string,
+)}
+  <div class="setting custom-color-setting">
+    <div class="custom-color-row">
+      <span>{t(labelText)}</span>
+      <div class="custom-color-controls">
+        <input
+          type="color"
+          class="custom-color-picker"
+          aria-label={t(labelText)}
+          value={draft[key] ?? defaultTextColor}
+          oninput={(event) =>
+            setColor(key, event.currentTarget.value.toLowerCase())}
+        />
+        <input
+          type="text"
+          class="custom-hex-input"
+          aria-label={t('Hex color')}
+          maxlength="7"
+          spellcheck="false"
+          placeholder={t('Default')}
+          value={hexText[key]}
+          oninput={(event) => onHexInput(key, event.currentTarget.value)}
+          onblur={() => onHexBlur(key)}
+        />
+        <button
+          type="button"
+          class="custom-color-reset"
+          disabled={draft[key] === null}
+          onclick={() => setColor(key, null)}
+        >
+          {t('Default')}
+        </button>
+      </div>
+    </div>
+    <div
+      class="custom-color-presets"
+      role="group"
+      aria-label={t('Color presets')}
+    >
+      {#each colorPresets as color (color)}
+        <button
+          type="button"
+          class="color-swatch"
+          style:--swatch={color}
+          aria-label={color}
+          aria-pressed={draft[key] === color}
+          title={color}
+          onclick={() => setColor(key, color)}
+        ></button>
+      {/each}
+    </div>
+    <div
+      class={['custom-color-preview', { 'is-timer': key === 'timerColor' }]}
+      data-preview-theme={draftTheme}
+      data-preview-font={key === 'timerColor' ? draft.font : undefined}
+      aria-label={t(previewLabel)}
+    >
+      <p
+        style:font-size={key === 'scrambleColor'
+          ? draft.scrambleSize + 'px'
+          : undefined}
+        style:color={draft[key] ?? undefined}
+      >
+        {previewText}
+      </p>
+    </div>
+  </div>
 {/snippet}
 <dialog
   class="settings"
@@ -258,6 +378,12 @@
                   </option>
                 </select>
               </label>
+              {@render colorPicker(
+                'timerColor',
+                'Timer color',
+                'Timer preview',
+                draft.precision === 3 ? '12.345' : '12.34',
+              )}
               <label class="setting">
                 {t('While solving')}<select bind:value={draft.mode}>
                   {#each ['full', 'tenths', 'seconds', 'hidden'] as mode, i (mode)}<option
@@ -301,6 +427,12 @@
                   bind:value={draft.scrambleSize}
                 />
               </label>
+              {@render colorPicker(
+                'scrambleColor',
+                'Scramble color',
+                'Scramble preview',
+                "R U R' U' F2 D' L B2 U2 R'",
+              )}
               {@render toggle('preview', 'Cube preview')}{@render toggle(
                 'focusScramble',
                 'Show scramble in Focus Mode',

@@ -1187,3 +1187,7 @@ Unit: schema/mặc định/khôi phục giá trị lỗi, `catVisible`, hash ven
 Fixed View Transition overlay ordering: mobile navigation has an independent stationary named snapshot above tab-content; content snapshots are clipped to the measured navigation boundary. Existing slide/opacity timing, backdrop, safe area and document scrolling remain unchanged; desktop CSS is unchanged. Regression: tests/e2e/tab-navigation.spec.ts (Timer/History/Statistics/Battle repeated navigation). Physical devices and Firefox/WebKit not run.
 
 Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.
+
+## Scramble & Timer Color (2026-12-30)
+
+Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../../tests/unit/backup.test.ts)): kiểm tra lưu/chuẩn hóa `#rrggbb` cho `timerColor` và `scrambleColor`, từ chối giá trị không hợp lệ không ghi dở dang, tương thích bản ghi/backup v1 thiếu trường (về `null`), round-trip JSON v1 và đặt lại mặc định. E2E ([settings.spec.ts](../../tests/e2e/settings.spec.ts)): kiểm tra chọn màu tự do bằng color picker và mã hex, xem trước trực tiếp, áp dụng vào scramble và đồng hồ (kể cả khi RUNNING/STOPPED trong khi READY vẫn giữ màu xanh lá), bền qua reload và đặt lại về Mặc định.

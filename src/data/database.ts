@@ -11,6 +11,7 @@ export interface Session {
   revision: number;
 }
 export const holds = [0, 150, 300, 500, 750, 1000] as const;
+export const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
 export interface Preferences {
   reminderDays: 0 | 7 | 30;
   theme: 'dark' | 'light' | 'system';
@@ -29,10 +30,12 @@ export interface Preferences {
   precision: 2 | 3;
   scale: number;
   font: 'mono' | 'sans';
+  timerColor: string | null;
   mode: 'full' | 'tenths' | 'seconds' | 'hidden';
   autoFocus: boolean;
   quick: boolean;
   scrambleSize: number;
+  scrambleColor: string | null;
   preview: boolean;
   focusScramble: boolean;
   metrics: (3 | 5 | 12 | 50 | 100)[];
@@ -59,10 +62,12 @@ export const initial: Preferences = {
   precision: 2,
   scale: 100,
   font: 'mono',
+  timerColor: null,
   mode: 'full',
   autoFocus: false,
   quick: true,
   scrambleSize: 23,
+  scrambleColor: null,
   preview: true,
   focusScramble: true,
   metrics: [5, 12, 100],

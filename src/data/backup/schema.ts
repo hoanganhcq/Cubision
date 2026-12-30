@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Session, Settings } from '../database';
+import { HEX_COLOR_RE, type Session, type Settings } from '../database';
 import type { Solve } from '../../features/solves/practice-solve';
 import { inspectionPenalty } from '../../core/timer/inspection';
 export const MAX_BYTES = 128 * 1024 * 1024;
@@ -70,6 +70,12 @@ const solve = z
             inspectionPenalty(s.inspectionMs) === s.penalty)),
   );
 const flag = z.boolean();
+const hexColor = z
+  .string()
+  .regex(HEX_COLOR_RE)
+  .transform((v) => v.toLowerCase())
+  .nullable()
+  .default(null);
 const settings = z.strictObject({
   key: z.literal('global'),
   revision: z.int().positive(),
@@ -92,10 +98,12 @@ const settings = z.strictObject({
   precision: z.literal([2, 3]),
   scale: z.int().min(70).max(125),
   font: z.enum(['mono', 'sans']),
+  timerColor: hexColor,
   mode: z.enum(['full', 'tenths', 'seconds', 'hidden']),
   autoFocus: flag,
   quick: flag,
   scrambleSize: z.int().min(16).max(32),
+  scrambleColor: hexColor,
   preview: flag,
   focusScramble: flag,
   metrics: z

@@ -135,13 +135,26 @@ it('merges old v1 preferences and resets settings without touching session or so
     holdDurationMs: 500,
     language: 'vi',
     precision: 2,
+    timerColor: null,
+    scrambleColor: null,
   });
-  await repo.settings.update({ language: 'en', quick: false });
+  await repo.settings.update({
+    language: 'en',
+    quick: false,
+    timerColor: '#A3E635',
+    scrambleColor: '#38BDF8',
+  });
+  expect(await repo.settings.load()).toMatchObject({
+    timerColor: '#a3e635',
+    scrambleColor: '#38bdf8',
+  });
   expect(await repo.settings.reset()).toMatchObject({
     activeSessionId,
     language: 'vi',
     theme: 'dark',
     holdDurationMs: 300,
+    timerColor: null,
+    scrambleColor: null,
   });
   expect(await repo.solves.getById(result.id)).toEqual(result);
 });
@@ -151,6 +164,12 @@ it('rejects invalid preferences without partial writes', async () => {
     { scale: 126 },
     { volume: -1 },
     { scrambleSize: 15 },
+    { timerColor: '' },
+    { timerColor: '#abc' },
+    { timerColor: 'blue' },
+    { scrambleColor: '' },
+    { scrambleColor: '#fff' },
+    { scrambleColor: 'red' },
     { metrics: [5, 5] as [5, 5] },
   ]) {
     await expect(repo.settings.update(patch)).rejects.toThrow();

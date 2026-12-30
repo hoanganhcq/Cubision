@@ -451,6 +451,7 @@
   }
   .shared {
     font: 500 clamp(16px, 1.65vw, 30px)/1.55 var(--mono);
+    color: var(--scramble-color, var(--foreground));
     text-wrap: balance;
     min-height: 3.1em;
     max-width: 100%;
@@ -530,6 +531,7 @@
   }
   .clock {
     font: 550 clamp(56px, min(7.6vw, 11vh), 132px)/1.05 var(--mono);
+    color: var(--timer-color, var(--foreground));
     letter-spacing: -0.065em;
   }
   .metrics {

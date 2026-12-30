@@ -299,3 +299,7 @@ Cat Pet localStorage bổ sung `appearance`: black/orange/white/grey/cream/tuxed
 ## Bluetooth Timer (2026-12-30)
 
 Giữ nguyên IndexedDB v1 và JSON backup v1 (`schemaVersion=1`). Mở rộng `Solve.source` thêm `BLUETOOTH_TIMER` và `Solve.clockSource` thêm `HARDWARE` (bắt buộc `clockSource="HARDWARE"` và `scramble` khác rỗng cho lượt `BLUETOOTH_TIMER`; hỗ trợ đầy đủ JSON v1, CSV round-trip và bộ lọc Lịch sử). Không lưu định danh thiết bị BLE vào DB hay bản sao lưu.
+
+## Scramble & Timer Color (2026-12-30)
+
+`Preferences` bổ sung `timerColor: string | null` và `scrambleColor: string | null` (mặc định `null`, chỉ chấp nhận `null` hoặc mã hex 6 ký tự `#rrggbb`, chuẩn hóa chữ thường). Không đổi IndexedDB version hay index. Bản sao lưu JSON v1 thiếu các trường này được chuẩn hóa về `null`; giá trị sai định dạng bị từ chối khi ghi hoặc nhập.
