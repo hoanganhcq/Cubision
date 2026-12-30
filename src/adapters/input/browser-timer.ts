@@ -10,6 +10,13 @@ export interface BrowserTimer {
   smartInspect(atMs?: number): void;
   smartStart(atMs?: number): void;
   smartStop(atMs?: number): void;
+  btHandsOn(atMs?: number): void;
+  btReady(atMs?: number): void;
+  btHandsOff(atMs?: number): void;
+  btStart(atMs?: number): void;
+  btStop(durationMs: number | null, atMs?: number): void;
+  btReset(atMs?: number): void;
+  btDisconnect(atMs?: number): void;
   interrupt(atMs?: number): void;
   cancelInspection(): void;
   resolve(): void;
@@ -28,6 +35,7 @@ export function connectBrowserTimer(
   settings: () => {
     ready: boolean;
     smartConnected?: boolean;
+    btConnected?: boolean;
     inspection: boolean;
     sound: boolean;
     hold: number;
@@ -100,10 +108,28 @@ export function connectBrowserTimer(
       event = { ...event, inspection: config.inspection };
       if (config.inspection && config.sound && previous.state !== 'RUNNING')
         unlock();
-    } else if (event.type === 'SMART_INSPECT' || event.type === 'SMART_START') {
+    } else if (
+      event.type === 'SMART_INSPECT' ||
+      event.type === 'SMART_START' ||
+      event.type === 'BT_HANDS_ON' ||
+      event.type === 'BT_READY' ||
+      event.type === 'BT_START'
+    ) {
       const config = settings();
       if (!config.ready) return;
-      if (event.type === 'SMART_INSPECT' && config.inspection && config.sound)
+      if (event.type === 'BT_HANDS_ON') {
+        event = { ...event, inspection: config.inspection };
+        if (
+          config.inspection &&
+          config.sound &&
+          (previous.state === 'IDLE' || previous.state === 'STOPPED')
+        )
+          unlock();
+      } else if (
+        event.type === 'SMART_INSPECT' &&
+        config.inspection &&
+        config.sound
+      )
         unlock();
     }
     const next = engine.dispatch(event);
@@ -153,7 +179,12 @@ export function connectBrowserTimer(
       }
       if (event.code !== 'Space' || protectedTarget(event.target)) return;
       event.preventDefault();
-      if (settings().smartConnected) return;
+      const config = settings();
+      if (config.smartConnected) return;
+      if (config.btConnected) {
+        const st = engine.getSnapshot().state;
+        if (!config.inspection || (st !== 'IDLE' && st !== 'STOPPED')) return;
+      }
       spaceHeld = true;
       send({ type: 'DOWN', input: 'space', source: 'KEYBOARD' }, atMs);
     },
@@ -178,7 +209,12 @@ export function connectBrowserTimer(
       const atMs = performance.now();
       if (!event.isPrimary || event.button !== 0 || capturedPointer !== null)
         return;
-      if (settings().smartConnected) return;
+      const config = settings();
+      if (config.smartConnected) return;
+      if (config.btConnected) {
+        const st = engine.getSnapshot().state;
+        if (!config.inspection || (st !== 'IDLE' && st !== 'STOPPED')) return;
+      }
       event.preventDefault();
       surface.focus({ preventScroll: true });
       capturedPointer = event.pointerId;
@@ -274,6 +310,17 @@ export function connectBrowserTimer(
     smartStart: (atMs = performance.now()) =>
       send({ type: 'SMART_START' }, atMs),
     smartStop: (atMs = performance.now()) => send({ type: 'SMART_STOP' }, atMs),
+    btHandsOn: (atMs = performance.now()) =>
+      send({ type: 'BT_HANDS_ON' }, atMs),
+    btReady: (atMs = performance.now()) => send({ type: 'BT_READY' }, atMs),
+    btHandsOff: (atMs = performance.now()) =>
+      send({ type: 'BT_HANDS_OFF' }, atMs),
+    btStart: (atMs = performance.now()) => send({ type: 'BT_START' }, atMs),
+    btStop: (durationMs: number | null, atMs = performance.now()) =>
+      send({ type: 'BT_STOP', durationMs }, atMs),
+    btReset: (atMs = performance.now()) => send({ type: 'BT_RESET' }, atMs),
+    btDisconnect: (atMs = performance.now()) =>
+      send({ type: 'BT_DISCONNECT' }, atMs),
     interrupt: (atMs = performance.now()) => interrupt(atMs),
     cancelInspection: () =>
       send({ type: 'CANCEL_INSPECTION' }, performance.now()),

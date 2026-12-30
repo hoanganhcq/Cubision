@@ -110,7 +110,11 @@ export function csvBackup(text: string): {
       scramble: string('scramble'),
       penaltyReason: 'MANUAL_OVERRIDE',
       clockSource:
-        source === 'MANUAL' || source === 'CSTIMER' ? null : 'DISPATCH',
+        source === 'MANUAL' || source === 'CSTIMER'
+          ? null
+          : source === 'BLUETOOTH_TIMER'
+            ? 'HARDWARE'
+            : 'DISPATCH',
       interrupted: false,
       generator: 'CSV',
       orientation: 'U_WHITE_F_GREEN',

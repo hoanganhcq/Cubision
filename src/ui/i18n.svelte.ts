@@ -580,6 +580,59 @@ const vi = {
     'Mèo chỉ chạy trong tab này và không chặn click hoặc phím.',
   'Cat Pet settings could not be saved.': 'Không thể lưu cài đặt mèo cưng.',
   'Cat Pet could not be loaded.': 'Không thể tải mèo cưng.',
+  'Bluetooth Timer': 'Bluetooth Timer',
+  'Bluetooth devices': 'Thiết bị Bluetooth',
+  'Timer details': 'Chi tiết timer',
+  'Switch to Smart Cube': 'Chuyển sang Smart Cube',
+  Device: 'Thiết bị',
+  'Connect Bluetooth Timer': 'Kết nối Bluetooth Timer',
+  'Stop on Bluetooth timer': 'Đặt tay lên Bluetooth Timer để dừng',
+  'Lift hands to start': 'Nhấc tay khỏi timer để bắt đầu',
+  'Hold hands on timer until green': 'Giữ tay trên timer đến khi đèn xanh',
+  'Place hands on Bluetooth timer': 'Đặt hai tay lên Bluetooth Timer',
+  'Tap both hands on timer to inspect': 'Chạm 2 tay lên timer để inspection',
+  'Place hands on timer when ready': 'Đặt 2 tay lên timer khi sẵn sàng giải',
+  'Press Reset on timer (or Space) to inspect again':
+    'Nhấn Reset trên timer (hoặc Space) để inspection mới',
+  'Press Reset on timer (or tap) to inspect again':
+    'Nhấn Reset trên timer (hoặc chạm) để inspection mới',
+  'Tap to inspect, or place hands on timer':
+    'Chạm để inspection, hoặc đặt tay lên timer',
+  'Press Space to inspect, or place hands on timer':
+    'Nhấn Space để inspection, hoặc đặt tay lên timer',
+  'Timer status': 'Trạng thái timer',
+  'Last hardware time': 'Thời gian phần cứng gần nhất',
+  'Packets received': 'Gói tin đã nhận',
+  'Received an unrecognized packet format from this timer:':
+    'Nhận được định dạng gói tin chưa nhận diện từ timer này:',
+  'Solve times are recorded directly from the timer hardware clock. Keyboard and touch start/stop are paused while connected.':
+    'Thời gian lượt giải được lấy trực tiếp từ đồng hồ phần cứng của timer. Bàn phím và cảm ứng tạm dừng khi đang kết nối.',
+  'Connect a QiYi Smart Timer (QY-Timer / V2) or GAN Smart Timer via Web Bluetooth to record hardware-accurate times directly into Cubision.':
+    'Kết nối QiYi Smart Timer (QY-Timer / V2) hoặc GAN Smart Timer qua Web Bluetooth để ghi thời gian chuẩn phần cứng vào Cubision.',
+  'This device does not expose a supported Bluetooth timer service (QiYi FD50 or GAN FFF0).':
+    'Thiết bị này không cung cấp dịch vụ Bluetooth Timer được hỗ trợ (QiYi FD50 hoặc GAN FFF0).',
+  'Could not connect to the Bluetooth timer. Make sure it is powered on, Bluetooth is enabled, and no other app is connected.':
+    'Không thể kết nối Bluetooth Timer. Hãy đảm bảo timer đã bật nguồn, bật Bluetooth và không kết nối với ứng dụng khác.',
+  'The Bluetooth timer disconnected during a solve. Review or discard the interrupted attempt.':
+    'Bluetooth Timer bị ngắt kết nối giữa lượt giải. Hãy xem lại hoặc hủy lượt bị gián đoạn.',
+  'Turn on your QiYi or GAN timer and enable Bluetooth on it.':
+    'Bật nguồn QiYi hoặc GAN Timer và bật Bluetooth trên thiết bị.',
+  'Disconnect the timer from other apps (such as QiYi Smart or CubeStation).':
+    'Ngắt kết nối timer khỏi ứng dụng khác (như QiYi Smart hoặc CubeStation).',
+  'Click Connect and choose your timer in the browser dialog.':
+    'Nhấn Kết nối và chọn timer của bạn trong hộp thoại trình duyệt.',
+  'Could not determine timer MAC address. Connection cancelled.':
+    'Không xác định được địa chỉ MAC của timer. Đã hủy kết nối.',
+  'QiYi Smart Timer requires its Bluetooth MAC address for the handshake. Open the Chrome Bluetooth Internals page to copy the exact Address of your timer (saved locally on this browser only).':
+    'QiYi Smart Timer cần địa chỉ MAC Bluetooth để bắt tay kết nối. Mở trang Chrome Bluetooth Internals để sao chép chính xác cột Address của timer (chỉ lưu cục bộ trên trình duyệt này).',
+  'Timer MAC address': 'Địa chỉ MAC của timer',
+  'Enter a valid MAC address (e.g. CC:A1:12:34:EC:B2).':
+    'Nhập địa chỉ MAC hợp lệ (ví dụ: CC:A1:12:34:EC:B2).',
+  'No response from the QiYi timer yet. Check its exact MAC address at chrome://bluetooth-internals/#devices and resend the handshake:':
+    'Chưa nhận được phản hồi từ QiYi Timer. Kiểm tra địa chỉ MAC chính xác tại chrome://bluetooth-internals/#devices rồi gửi lại bắt tay:',
+  Send: 'Gửi',
+  Continue: 'Tiếp tục',
+  'Forget MAC': 'Quên MAC',
 } as const;
 export type Message = keyof typeof vi;
 export const locale = $state<{ language: 'vi' | 'en' }>({ language: 'vi' });

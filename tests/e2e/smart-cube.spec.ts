@@ -233,8 +233,9 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
 
   const scramble = (await page.getByTestId('scramble').innerText()).trim();
 
-  // Open Smart Cube dialog & exercise interactive Live Stepper before/during pairing
+  // Open Smart Cube dialog via unified Bluetooth menu & exercise interactive Live Stepper
   await page.getByTestId('smart-cube-trigger').click();
+  await page.getByTestId('bt-menu-smart-cube').click();
   const dialog = page.getByRole('dialog');
   const stepper = dialog.getByTestId('smart-live-stepper');
   await expect(stepper).toBeVisible();
