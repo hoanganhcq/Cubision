@@ -125,6 +125,8 @@ const vi = {
   Total: 'Tổng',
   'Recognition estimate': 'Nhận diện (ước tính)',
   'CFOP recognition and execution': 'Chi tiết nhận diện và thực hiện CFOP',
+  'CFOP breakdown unavailable (Bluetooth resynced during solve)':
+    'Bỏ qua phân tích CFOP do đồng bộ lại trạng thái BLE',
   'Recognition is estimated from the pause before the next move; it includes movement and Bluetooth delay. Cross inspection is not recorded.':
     'Ước tính từ khoảng dừng trước move tiếp theo, gồm cả thao tác và độ trễ Bluetooth. Không ghi nhận inspection trước Cross.',
   Stage: 'Giai đoạn',
@@ -502,6 +504,14 @@ const vi = {
   Off: 'Tắt',
   'No scramble': 'Không gắn scramble',
   'Copy result': 'Sao chép kết quả',
+  'Copy full': 'Sao chép đầy đủ',
+  'Previous solve': 'Lượt trước',
+  'Next solve': 'Lượt tiếp theo',
+  'Add a note (PLL skip, lockup, cross…)':
+    'Ghi chú lượt giải (PLL skip, lockup, cross…)',
+  Touch: 'Cảm ứng',
+  Mouse: 'Chuột',
+  Manual: 'Thủ công',
   'Save penalty and comment': 'Lưu mức phạt và ghi chú',
   'Saving overrides the inspection penalty.':
     'Lưu thay đổi sẽ thay thế mức phạt inspection.',

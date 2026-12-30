@@ -1,8 +1,29 @@
 <script lang="ts">
-  import { t, locale } from '../../ui/i18n.svelte';
+  import { t, locale, type Message } from '../../ui/i18n.svelte';
   import FilterSelect from '../../ui/FilterSelect.svelte';
+  import CubePreview from '../cube/CubePreview.svelte';
   import { spotlight } from '../../ui/spotlight';
-  import { Copy, Plus, Timer, Trash2, TriangleAlert, X } from '@lucide/svelte';
+  import {
+    Award,
+    Bluetooth,
+    Calendar,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    Clock,
+    Copy,
+    Eye,
+    FileSpreadsheet,
+    Hand,
+    Keyboard,
+    Mouse,
+    Pencil,
+    Plus,
+    Timer,
+    Trash2,
+    TriangleAlert,
+    X,
+  } from '@lucide/svelte';
   import type { Penalty } from '../../core/timer/inspection';
   import { formatDuration } from '../../core/timer/format-duration';
   import {
@@ -55,7 +76,9 @@
   let comment = $state(''),
     time = $state(''),
     attach = $state(false),
-    feedback = $state('');
+    feedback = $state(''),
+    copiedKey = $state<'scramble' | 'result' | 'full' | ''>('');
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let entry: HTMLDialogElement;
   let page = $state(0);
   const filtered = $derived.by(() => {
@@ -80,13 +103,41 @@
   const offset = $derived(
     Math.min(page, Math.max(0, Math.floor((filtered.length - 1) / 30))) * 30,
   );
-  async function copy(value: string) {
+  function clearCopyTimer() {
+    clearTimeout(copyTimer);
+    copyTimer = undefined;
+  }
+  async function copy(value: string, key: 'scramble' | 'result' | 'full') {
+    clearCopyTimer();
     try {
       await navigator.clipboard.writeText(value);
+      copiedKey = key;
       feedback = t('Copied');
+      copyTimer = setTimeout(() => {
+        copiedKey = '';
+        feedback = '';
+      }, 1800);
     } catch {
+      copiedKey = '';
       feedback = t('Copy failed');
     }
+  }
+  function formatPrecise(ms: number) {
+    const text = formatDuration(ms) + Math.floor(Math.max(0, ms) % 10);
+    return text.includes(':') ? text : text + 's';
+  }
+  const sourceLabels: Record<Solve['source'], Message | 'csTimer'> = {
+    SMART_CUBE: 'Smart Cube',
+    BLUETOOTH_TIMER: 'Bluetooth Timer',
+    KEYBOARD: 'Keyboard',
+    TOUCH: 'Touch',
+    MOUSE: 'Mouse',
+    MANUAL: 'Manual',
+    CSTIMER: 'csTimer',
+  };
+  function sourceText(value: Solve['source']) {
+    const labelText = sourceLabels[value];
+    return labelText === 'csTimer' ? 'csTimer' : t(labelText);
   }
 
   let windowView = $state.raw<
@@ -157,9 +208,73 @@
   );
   $effect(() => {
     if (active) clearActionsNow();
-    return () => clearTimeout(hideTimer);
+    return () => {
+      clearTimeout(hideTimer);
+      clearCopyTimer();
+    };
   });
   let choice = $state<Penalty>('NONE');
+  const selectedIndex = $derived(
+    selected && selected.sessionId === store.current?.id
+      ? (store.stats.index.get(selected.id) ?? -1)
+      : -1,
+  );
+  const previewSolve = $derived(
+    selected ? { ...selected, penalty: choice } : undefined,
+  );
+  const dirty = $derived(
+    !!selected && (choice !== selected.penalty || comment !== selected.comment),
+  );
+  const isSessionPb = $derived(
+    !!selected &&
+      selected.sessionId === store.current?.id &&
+      bestCs !== null &&
+      scoreCs(selected) === bestCs,
+  );
+  const contextAverages = $derived.by(() => {
+    if (selectedIndex < 0) return [];
+    return ([5, 12] as const)
+      .map((n) => {
+        const series = store.stats.metric(n);
+        const value = series.values[selectedIndex];
+        return value === undefined
+          ? null
+          : { n, value, detail: series.at(store.stats.rows, selectedIndex) };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  });
+  function loadSolve(solve: Solve, penalty = solve.penalty) {
+    clearCopyTimer();
+    selected = solve;
+    comment = solve.comment;
+    feedback = '';
+    copiedKey = '';
+    choice = penalty;
+  }
+  function stepSolve(delta: -1 | 1) {
+    if (selectedIndex < 0) return;
+    const next = solves[selectedIndex + delta];
+    if (next) loadSolve(next);
+  }
+  function handleDetailKey(e: KeyboardEvent) {
+    if (
+      dirty ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      (e.target instanceof Element &&
+        e.target.closest('textarea,input,[contenteditable]'))
+    )
+      return;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepSolve(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepSolve(1);
+    }
+  }
   export function enter() {
     choice = 'NONE';
     comment = '';
@@ -168,10 +283,7 @@
     entry.showModal();
   }
   export function open(solve: Solve, edit = false, penalty = solve.penalty) {
-    selected = solve;
-    comment = solve.comment;
-    feedback = '';
-    choice = penalty;
+    loadSolve(solve, penalty);
     dialog.showModal();
     if (edit)
       requestAnimationFrame(() => dialog.querySelector('textarea')?.focus());
@@ -429,94 +541,210 @@
   bind:this={dialog}
   class="panel solve-dialog solve-detail-dialog"
   aria-label={t('Solve details')}
+  onkeydown={handleDetailKey}
+  onclick={(e) => {
+    if (e.target === e.currentTarget) dialog.close();
+  }}
+  onclose={() => {
+    clearCopyTimer();
+    selected = undefined;
+  }}
 >
-  {#if selected}
+  {#if selected && previewSolve}
     <div class="dialog-header">
       <div class="dialog-title-group">
         <h2>{t('Solve details')}</h2>
+        {#if selectedIndex >= 0}
+          <span class="detail-index-badge">#{selectedIndex + 1}</span>
+        {/if}
         <span class="count-badge">
           {store.sessions.find((s) => s.id === selected?.sessionId)?.name}
         </span>
       </div>
-      <button
-        type="button"
-        class="dialog-close"
-        aria-label={t('Close')}
-        onclick={() => dialog.close()}
-      >
-        <X size={18} />
-      </button>
+      <div class="detail-header-actions">
+        {#if selectedIndex >= 0 && solves.length > 1}
+          <div class="detail-nav" role="group">
+            <button
+              type="button"
+              class="dialog-close"
+              aria-label={t('Previous solve')}
+              title={t('Previous solve') + ' (←)'}
+              disabled={selectedIndex <= 0}
+              onclick={() => stepSolve(-1)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <button
+              type="button"
+              class="dialog-close"
+              aria-label={t('Next solve')}
+              title={t('Next solve') + ' (→)'}
+              disabled={selectedIndex >= solves.length - 1}
+              onclick={() => stepSolve(1)}
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        {/if}
+        <button
+          type="button"
+          class="dialog-close"
+          aria-label={t('Close')}
+          onclick={() => dialog.close()}
+        >
+          <X size={18} />
+        </button>
+      </div>
     </div>
 
     <div class="detail-hero">
-      <strong
-        class={[
-          'detail-hero-time',
-          {
-            'is-plus2': selected.penalty === 'PLUS2',
-            'is-dnf': selected.penalty === 'DNF',
-          },
-        ]}
-      >
-        {single(selected)}
-      </strong>
-      <div class="detail-pills">
-        <span class="detail-pill">3×3×3</span>
-        {#if selected.penalty === 'PLUS2'}<span class="detail-pill is-warn">
-            +2
-          </span>{:else if selected.penalty === 'DNF'}<span
-            class="detail-pill is-danger"
-          >
-            DNF
-          </span>{/if}
-        {#if selected.interrupted}<span class="detail-pill is-warn">
-            <TriangleAlert size={12} />{t('Interrupted')}
-          </span>{/if}
+      <div class="detail-hero-main">
+        <strong
+          class={[
+            'detail-hero-time',
+            {
+              'is-plus2': choice === 'PLUS2',
+              'is-dnf': choice === 'DNF',
+              'is-pb': isSessionPb && choice === selected.penalty,
+            },
+          ]}
+        >
+          {single(previewSolve)}
+        </strong>
+        <div class="detail-pills">
+          <span class="detail-pill">3×3×3</span>
+          {#if isSessionPb && choice === selected.penalty}
+            <span class="detail-pill is-pb">
+              <Award size={12} />{t('Session PB')}
+            </span>
+          {/if}
+          {#if choice === 'PLUS2'}
+            <span class="detail-pill is-warn">+2</span>
+          {:else if choice === 'DNF'}
+            <span class="detail-pill is-danger">DNF</span>
+          {/if}
+          {#if selected.interrupted}
+            <span class="detail-pill is-warn">
+              <TriangleAlert size={12} />{t('Interrupted')}
+            </span>
+          {/if}
+        </div>
       </div>
+      {#if contextAverages.length}
+        <div class="detail-context-avgs">
+          {#each contextAverages as item (item.n)}
+            <button
+              type="button"
+              class="detail-avg-chip"
+              disabled={!item.detail}
+              onclick={() => {
+                if (item.detail) {
+                  dialog.close();
+                  show(item.detail);
+                }
+              }}
+            >
+              <span>{label(item.n)}</span>
+              <b>{display(item.value)}</b>
+            </button>
+          {/each}
+        </div>
+      {/if}
     </div>
 
     <div class="detail-meta">
       <div class="detail-meta-item">
-        <span>{t('Raw')}</span>
+        <span><Clock size={12} />{t('Raw')}</span>
         <b title={selected.durationMs + ' ms'}>
-          {formatDuration(selected.durationMs)}
-          <small>({Number(selected.durationMs.toFixed(1))} ms)</small>
+          {formatPrecise(selected.durationMs)}
+          {#if choice === 'PLUS2'}
+            <small>+ 2.00s</small>
+          {/if}
         </b>
       </div>
       <div class="detail-meta-item">
-        <span>Inspection</span>
-        <b>
+        <span><Eye size={12} />Inspection</span>
+        <b
+          title={selected.inspectionMs === null
+            ? undefined
+            : selected.inspectionMs + ' ms'}
+        >
           {selected.inspectionMs === null
             ? t('Off')
-            : selected.inspectionMs + ' ms'}
+            : (selected.inspectionMs / 1000).toFixed(2) + 's'}
+          {#if selected.penaltyReason === 'INSPECTION'}
+            <small>· {selected.penalty === 'DNF' ? 'DNF' : '+2'}</small>
+          {/if}
         </b>
       </div>
       <div class="detail-meta-item">
-        <span>{t('Source')}</span>
-        <b>{selected.source}</b>
+        <span>
+          {#if selected.source === 'SMART_CUBE'}<Bluetooth
+              size={12}
+            />{:else if selected.source === 'BLUETOOTH_TIMER'}<Timer
+              size={12}
+            />{:else if selected.source === 'KEYBOARD'}<Keyboard
+              size={12}
+            />{:else if selected.source === 'TOUCH'}<Hand
+              size={12}
+            />{:else if selected.source === 'MOUSE'}<Mouse
+              size={12}
+            />{:else if selected.source === 'MANUAL'}<Pencil
+              size={12}
+            />{:else}<FileSpreadsheet size={12} />{/if}{t('Source')}
+        </span>
+        <b>{sourceText(selected.source)}</b>
       </div>
       <div class="detail-meta-item">
-        <span>{t('Date and time')}</span>
+        <span><Calendar size={12} />{t('Date and time')}</span>
         <b>{new Date(selected.solvedAt).toLocaleString(locale.language)}</b>
       </div>
     </div>
 
     <div class="detail-scramble">
-      <p class="algorithm">{selected.scramble || t('No scramble')}</p>
+      <div class={['detail-scramble-body', { 'has-net': !!selected.scramble }]}>
+        <p class="algorithm">{selected.scramble || t('No scramble')}</p>
+        {#if selected.scramble}
+          <div class="detail-cube-thumb">
+            <CubePreview scramble={selected.scramble} />
+          </div>
+        {/if}
+      </div>
       {#if selected.sessionId === store.current?.id}
         <div class="detail-copy-row">
           <button
             type="button"
+            class={{ 'is-copied': copiedKey === 'scramble' }}
             disabled={!selected.scramble}
-            onclick={() => selected && copy(selected.scramble)}
+            onclick={() => selected && copy(selected.scramble, 'scramble')}
           >
-            <Copy size={13} />{t('Copy scramble')}
+            {#if copiedKey === 'scramble'}<Check size={13} />{:else}<Copy
+                size={13}
+              />{/if}{t('Copy scramble')}
           </button>
           <button
             type="button"
-            onclick={() => selected && copy(single(selected))}
+            class={{ 'is-copied': copiedKey === 'result' }}
+            onclick={() => previewSolve && copy(single(previewSolve), 'result')}
           >
-            <Copy size={13} />{t('Copy result')}
+            {#if copiedKey === 'result'}<Check size={13} />{:else}<Copy
+                size={13}
+              />{/if}{t('Copy result')}
+          </button>
+          <button
+            type="button"
+            class={{ 'is-copied': copiedKey === 'full' }}
+            onclick={() => {
+              if (!selected || !previewSolve) return;
+              const parts = [single(previewSolve)];
+              if (selected.scramble) parts.push(selected.scramble);
+              if (comment.trim()) parts.push('// ' + comment.trim());
+              void copy(parts.join('   '), 'full');
+            }}
+          >
+            {#if copiedKey === 'full'}<Check size={13} />{:else}<Copy
+                size={13}
+              />{/if}{t('Copy full')}
           </button>
           {#if feedback}<span class="detail-feedback" role="status">
               {feedback}
@@ -535,21 +763,46 @@
         </button>
       </div>
     {:else}
-      <label class="detail-field">
-        {t('Penalty')}
-        <select bind:value={choice}>
-          <option value="NONE">{t('No penalty')}</option><option value="PLUS2">
-            +2
-          </option><option value="DNF">DNF</option>
-        </select>
-      </label>
+      <div class="detail-field">
+        <span class="detail-field-label" id="detail-penalty-label">
+          {t('Penalty')}
+        </span>
+        <div
+          class="detail-penalty-group"
+          role="radiogroup"
+          aria-labelledby="detail-penalty-label"
+        >
+          {#each [['NONE', 'OK'], ['PLUS2', '+2'], ['DNF', 'DNF']] as const as [val, text] (val)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={choice === val}
+              data-penalty={val}
+              class={['detail-penalty-btn', { 'is-active': choice === val }]}
+              onclick={() => (choice = val)}
+            >
+              {text}
+            </button>
+          {/each}
+        </div>
+      </div>
       {#if selected.penaltyReason === 'INSPECTION'}<p class="detail-note">
           {t('Saving overrides the inspection penalty.')}
         </p>{/if}
-      <label class="detail-field">
-        {t('Comment')}<textarea rows="2" maxlength="2000" bind:value={comment}
-        ></textarea>
-      </label>
+      <div class="detail-field">
+        <div class="detail-comment-head">
+          <label for="detail-comment-input">{t('Comment')}</label>
+          {#if comment.length > 0}
+            <small class="detail-char-count">{comment.length}/2000</small>
+          {/if}
+        </div>
+        <textarea
+          id="detail-comment-input"
+          rows="2"
+          maxlength="2000"
+          placeholder={t('Add a note (PLL skip, lockup, cross…)')}
+          bind:value={comment}></textarea>
+      </div>
       <div class="dialog-footer">
         <button
           type="button"
@@ -569,6 +822,7 @@
           </button><button
             type="button"
             class="primary"
+            disabled={!dirty}
             onclick={() => {
               if (selected) {
                 dialog.close();
@@ -581,7 +835,7 @@
               }
             }}
           >
-            {t('Save penalty and comment')}
+            {t('Save')}
           </button>
         </div>
       </div>

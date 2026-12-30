@@ -50,6 +50,7 @@ export type LiveCubeRenderEvent =
 
 export class SmartCubeController {
   lastCfop = $state.raw<CfopResult | null>(null);
+  lastCfopSkipped = $state(false);
   private cfopFrames: CfopFrame[] = [];
   private cfopStartMs = 0;
   private readonly tracker = new SmartScrambleTracker();
@@ -378,6 +379,7 @@ export class SmartCubeController {
             this.hooks.isTimerReady());
         if (starting) {
           this.lastCfop = null;
+          this.lastCfopSkipped = false;
           this.cfopStartMs = event.receivedAtMs;
           this.cfopFrames = beforeFacelets
             ? [{ facelets: beforeFacelets, atMs: event.receivedAtMs }]
@@ -500,6 +502,7 @@ export class SmartCubeController {
         source === 'MOVE'
           ? analyzeCfop(this.cfopFrames, this.cfopStartMs, atMs)
           : null;
+      this.lastCfopSkipped = this.lastCfop === null;
       this.cfopFrames = [];
       // Bounded local diagnostic: no cube identifiers, network or DB writes.
       performance.clearMeasures('cubision.smart-stop');
@@ -536,6 +539,8 @@ export class SmartCubeController {
     this.orbitQueuedMoves = 0;
     this.lastMoveText = '';
     this.packetCount = 0;
+    this.lastCfop = null;
+    this.lastCfopSkipped = false;
     this.scrambleState = this.tracker.resetDisconnected();
   }
 }

@@ -144,9 +144,12 @@ test('shortcut guards, inspection preferences and quick edit, undo', async ({
   await button(page, 'Ghi chú').click();
   await expect(dialog.locator('textarea')).toBeFocused();
   await dialog.locator('textarea').fill('test edit');
-  await button(page, 'Lưu mức phạt và ghi chú').click();
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await button(page, 'Chi tiết lượt giải').click();
   await expect(dialog.locator('textarea')).toHaveValue('test edit');
+  await expect(
+    dialog.getByRole('button', { name: 'Lưu', exact: true }),
+  ).toBeDisabled();
   await page.keyboard.press('Escape');
   await button(page, 'Xóa lượt giải').click();
   await expect(count(page)).toHaveText('0');
@@ -269,6 +272,10 @@ test('custom scramble and timer colors preview, persist across reload, preserve 
   await expect(timerValue).toHaveCSS('color', 'rgb(163, 230, 53)');
 
   await page.reload();
+  await expect(page.getByTestId('timer-surface')).toHaveAttribute(
+    'aria-disabled',
+    'false',
+  );
   await expect(page.getByTestId('scramble')).toHaveCSS(
     'color',
     'rgb(56, 189, 248)',

@@ -141,6 +141,7 @@ function invertQuarterTurns(quarters: readonly string[]): string[] {
 
 test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free solve', async ({
   page,
+  isMobile,
 }) => {
   const encrypt = createGen4Encryptor(TEST_MAC);
   const initialSolvedPacket = encrypt(buildGen4SolvedFacelets(10));
@@ -460,16 +461,49 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
   });
   expect(stopDiagnostic?.detail.source).toBe('MOVE');
   console.log('Smart stop dispatch diagnostic:', stopDiagnostic);
-  // Result metrics must not shrink the scramble beneath the 3D stage.
-  await expect(async () => {
-    const scrambleBox = await page.locator('.scramble-panel').boundingBox();
-    const cubeBox = await page.getByTestId('smart-center-stage').boundingBox();
-    expect(scrambleBox).not.toBeNull();
-    expect(cubeBox).not.toBeNull();
-    expect(cubeBox!.y).toBeGreaterThanOrEqual(
-      scrambleBox!.y + scrambleBox!.height - 1,
-    );
-  }).toPass();
+  // Result metrics must not shrink the scramble beneath the 3D stage,
+  // and post-solve smart cube content must fit common desktop viewports without vertical clipping.
+  const viewports = isMobile
+    ? [null]
+    : [
+        { width: 1280, height: 680 },
+        { width: 1440, height: 740 },
+        { width: 1920, height: 940 },
+      ];
+  for (const viewport of viewports) {
+    if (viewport) await page.setViewportSize(viewport);
+    await expect(async () => {
+      const scrambleBox = await page.locator('.scramble-panel').boundingBox();
+      const cubeBox = await page
+        .getByTestId('smart-center-stage')
+        .boundingBox();
+      expect(scrambleBox).not.toBeNull();
+      expect(cubeBox).not.toBeNull();
+      expect(cubeBox!.y).toBeGreaterThanOrEqual(
+        scrambleBox!.y + scrambleBox!.height - 1,
+      );
+      if (viewport) {
+        const metricsBox = await page.locator('.metrics-panel').boundingBox();
+        const quickBox = await page.locator('.quick-actions').boundingBox();
+        expect(metricsBox).not.toBeNull();
+        expect(quickBox).not.toBeNull();
+        expect(quickBox!.y + quickBox!.height).toBeLessThanOrEqual(
+          viewport.height + 1,
+        );
+        expect(metricsBox!.y + metricsBox!.height).toBeLessThanOrEqual(
+          viewport.height + 1,
+        );
+      }
+    }).toPass();
+  }
+
+  // Opening CFOP recognition/execution details shows a modal dialog without expanding page height.
+  await page.getByTestId('cfop-details-trigger').click();
+  const cfopDialog = page.locator('dialog.cfop-dialog');
+  await expect(cfopDialog).toBeVisible();
+  await expect(cfopDialog.locator('tbody tr')).toHaveCount(7);
+  await cfopDialog.getByRole('button', { name: 'Đóng' }).click();
+  await expect(cfopDialog).not.toBeVisible();
 
   // Verify 3D cube returned to solved pattern!
   await expect

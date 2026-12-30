@@ -8,6 +8,7 @@
     LegendComponent,
     DataZoomComponent,
     MarkPointComponent,
+    MarkLineComponent,
   } from 'echarts/components';
   import { CanvasRenderer } from 'echarts/renderers';
   import {
@@ -26,9 +27,14 @@
     LegendComponent,
     DataZoomComponent,
     MarkPointComponent,
+    MarkLineComponent,
     CanvasRenderer,
   ]);
-  let { stats, name }: { stats: Statistics; name: string } = $props();
+  let {
+    stats,
+    name,
+    targetMs = null,
+  }: { stats: Statistics; name: string; targetMs?: number | null } = $props();
   let limit = $state(100),
     metric = $state<Size>(1);
   const data = $derived(chartData(stats, limit));
@@ -41,7 +47,12 @@
     observer.observe(node);
     function update(value: ChartOptions) {
       const style = getComputedStyle(node);
-      const color = style.getPropertyValue('--muted-foreground').trim();
+      const customBg = !!node.closest('.app-shell[data-custom-background]');
+      const color = (
+        customBg
+          ? style.getPropertyValue('--foreground')
+          : style.getPropertyValue('--muted-foreground')
+      ).trim();
       const line = style.getPropertyValue('--border').trim();
       const labels = { color, hideOverlap: true };
       chart.setOption(
@@ -87,7 +98,7 @@
     const theme = new MutationObserver(() => update(option));
     theme.observe(node.closest('.app-shell')!, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-accent'],
+      attributeFilter: ['data-theme', 'data-accent', 'data-custom-background'],
     });
     update(option);
     return {
@@ -143,7 +154,7 @@
       },
       yAxis: axis,
       series: [
-        ...data.lines.map((l) => ({
+        ...data.lines.map((l, idx) => ({
           type: 'line',
           name: label(l.n),
           showSymbol: data.rows.length < 60,
@@ -156,6 +167,27 @@
               coord: [stats.index.get(r.end.id)! - data.start, r.ms],
             })),
           },
+          ...(idx === 0 && targetMs !== null && targetMs > 0
+            ? {
+                markLine: {
+                  silent: true,
+                  symbol: 'none',
+                  lineStyle: {
+                    type: 'dashed',
+                    width: 1.5,
+                    color: '#38bdf8',
+                    opacity: 0.72,
+                  },
+                  label: {
+                    formatter: `Sub-${Number((targetMs / 1000).toFixed(3))}s`,
+                    position: 'insideEndTop',
+                    color: '#38bdf8',
+                    fontSize: 11,
+                  },
+                  data: [{ yAxis: targetMs }],
+                },
+              }
+            : {}),
         })),
         {
           type: 'scatter',
@@ -219,27 +251,63 @@
   });
 </script>
 
-<div class="filters">
-  <label>
-    {t('Chart range')}
-    <select bind:value={limit}>
-      {#each [50, 100, 500, 0] as n (n)}<option value={n}>
-          {n ? n + ' ' + t('latest solves') : t('Full session')}
-        </option>{/each}
-    </select>
-  </label>{t('Records are unaffected')}
+<div class="panel chart-toolbar">
+  <div class="chart-toolbar-group">
+    <span class="chart-toolbar-label" id="chart-range-label">
+      {t('Chart range')}
+    </span>
+    <div
+      class="chart-range-pills"
+      role="radiogroup"
+      aria-labelledby="chart-range-label"
+    >
+      {#each [50, 100, 500, 0] as n (n)}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={limit === n}
+          class={['chart-pill-btn', { selected: limit === n }]}
+          onclick={() => (limit = n)}
+        >
+          {n ? String(n) : t('Full session')}
+        </button>
+      {/each}
+    </div>
+  </div>
+  <span class="chart-toolbar-note">{t('Records are unaffected')}</span>
 </div>
 {#each [t('Solve progression'), t('Time distribution'), t('PB progression')] as title, i (title)}
-  <section class="panel">
-    <h2>{title}</h2>
-    {#if i === 0}<p>
-        {t('◆ Session PB · ▲ DNF (not timed)')}
-      </p>{:else if i === 1}<p>
-        {t('Excluded')}
-        {data.rows.length - data.valid} DNF
-      </p>{:else}<select aria-label={t('PB metric')} bind:value={metric}>
-        {#each choices as n (n)}<option value={n}>{label(n)}</option>{/each}
-      </select>{/if}
+  <section class="panel chart-card">
+    <div class="chart-card-head">
+      <div>
+        <h2>{title}</h2>
+        {#if i === 0}<p>
+            {t('◆ Session PB · ▲ DNF (not timed)')}
+          </p>{:else if i === 1}<p>
+            {t('Excluded')}
+            {data.rows.length - data.valid} DNF
+          </p>{/if}
+      </div>
+      {#if i === 2}
+        <div
+          class="chart-range-pills"
+          role="radiogroup"
+          aria-label={t('PB metric')}
+        >
+          {#each choices as n (n)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={metric === n}
+              class={['chart-pill-btn', { selected: metric === n }]}
+              onclick={() => (metric = n)}
+            >
+              {label(n)}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
     {#if i === 0 ? data.rows.length : i === 1 ? data.valid : pb.length}
       <div
         role="img"

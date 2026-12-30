@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test('validates, previews, persists, resets and removes a local background', async ({
   page,
@@ -156,6 +156,29 @@ test('plays one muted video and falls back to a still for reduced motion', async
     'INSPECTING',
   );
   await expect(ambient).toHaveJSProperty('paused', false);
+  await page.keyboard.down('Space');
+  await expect(page.locator('.timer-stage')).toHaveAttribute(
+    'data-state',
+    'READY',
+  );
+  await page.keyboard.up('Space');
+  await expect(page.locator('.timer-stage')).toHaveAttribute(
+    'data-state',
+    'RUNNING',
+  );
+  await expect(ambient).toHaveJSProperty('paused', false);
+  await page.keyboard.press('Space');
+  await expect(ambient).toHaveJSProperty('paused', false);
+  await page.getByRole('button', { name: 'Cài đặt', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Hiển thị', exact: true }).click();
+  await dialog.getByLabel('Tạm dừng khi giải').check();
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await surface.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.timer-stage')).toHaveAttribute(
+    'data-state',
+    'INSPECTING',
+  );
   await page.keyboard.down('Space');
   await expect(page.locator('.timer-stage')).toHaveAttribute(
     'data-state',

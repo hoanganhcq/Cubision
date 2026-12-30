@@ -331,3 +331,15 @@ Cài đặt → Timer (Màu đồng hồ) và Cài đặt → Scramble (Màu scr
 ## Smart Cube Scramble Feedback (2026-12-30)
 
 Khi smart cube theo dõi scramble ở Timer và Battle: `SmartScrambleTokens` vẽ viên spotlight trượt mượt dưới bước hiện tại (tông `--scramble-color`/`--accent` ở Timer, `--tone` từng người ở Battle), bước đôi dang dở đổi vàng với thanh dưới 50% và nhãn `½`, phân cấp lookahead 2 bước tiếp theo. Khung scramble có thanh tiến độ mỏng 3px ở đáy, lóe xanh lá khi `READY`, rung nhẹ 230ms khi xoay nhầm và hiển thị dãy hoàn tác dạng chip đỏ có mũi tên `↩` (Timer giữ dòng scramble mờ làm ngữ cảnh; Battle giữ chữ scramble không thêm ký tự thừa). Cài đặt → Scramble có công tắc "Âm thanh xáo smart cube". Giảm chuyển động tắt mọi chuyển động trượt/rung/lóe.
+
+## Smart Cube Desktop Viewport Fit (2026-12-31)
+
+Khi kết nối smart cube trên desktop, ngân sách chiều dọc của cột giữa được tối ưu theo `dvh` và các mốc chiều cao (`≤760px`, `≤720px`): thu gọn khoảng trống thừa ở `.scramble-panel`, `.smart-center-stage` (co thêm nhẹ khi có kết quả CFOP), `.timer-stage`, `.cfop-timeline`, `.quick-actions` và `.metrics-panel` để toàn bộ khối hiển thị trọn vẹn trong một màn hình ở các tỷ lệ máy tính phổ biến (`1280×680`, `1440×740`, `1920×940`). Bảng chi tiết nhận diện/thực hiện CFOP chuyển từ `<details>` bung tại chỗ sang nút gọn mở hộp thoại modal (`dialog.cfop-dialog`) để không đẩy bố cục tràn xuống dưới; khi lượt dừng qua gói đồng bộ `FACELETS` khiến không đủ dữ liệu bước xoay, hiển thị ghi chú gọn giải thích bỏ qua phân tích CFOP.
+
+## Solve Details Dialog Refresh (2026-12-31)
+
+Hộp thoại Chi tiết lượt giải ([SolveHistory.svelte](../../src/features/solves/SolveHistory.svelte)) nâng cấp: (1) đổi chọn phạt từ `<select>` sang cụm 3 nút radio `OK` / `+2` / `DNF` cập nhật xem trước trực tiếp thời gian lớn phía trên; (2) định dạng thân thiện cho `Raw` (`16.725s`), `Inspection` (`5.84s`, hover xem ms), `Source` có icon và nhãn Việt/Anh thay enum thô; (3) hiển thị `#thứ tự`, huy hiệu `Session PB`, chip `Ao5`/`Ao12` tại lượt đó (nhấn để xem breakdown) và điều hướng nhanh `‹` / `›` (hoặc mũi tên trái/phải khi chưa chỉnh sửa); (4) kèm hình Cube 2D SVG cạnh scramble, nút `Copy full` và dấu tick xác nhận; (5) ô ghi chú có placeholder + đếm ký tự, nút `Lưu` chỉ bật khi có thay đổi, và bỏ hiệu ứng đổi viền tím khi di chuột lên `dialog.panel`. Giữ nguyên schema IndexedDB v1.
+
+## Statistics Dashboard Refresh (2026-12-31)
+
+Trang Thống kê ([Dashboard.svelte](../../src/features/stats/Dashboard.svelte), [Charts.svelte](../../src/features/stats/Charts.svelte)) nâng cấp: (1) đồng bộ nền kính mờ `--background-glass` cho khối `Overview` và bọc `Chart range` trong thẻ kính riêng, tăng tương phản nhãn trục biểu đồ khi bật hình nền tùy chỉnh; (2) `Session summary` chuyển sang lưới 6 thẻ stat gọn + dòng mốc thời gian, `Sub-X` thêm thanh tiến độ phần trăm và cặp chuỗi hiện tại/dài nhất; (3) phân cấp màu cột bảng `Records` (`Current` chữ chính, `Session best` màu nhấn, `All-time best` vàng) và gắn icon/nhấn màu cho 8 ô KPI; (4) đổi `Chart range` và `PB metric` sang nút radio 1 chạm; (5) bổ sung đường tham chiếu nét đứt `Sub-X` trên biểu đồ `Solve progression`.

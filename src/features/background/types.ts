@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 
 export const MB = 1_000_000;
 export const MAX_BYTES = 200 * MB;
@@ -13,7 +13,7 @@ export const appearanceSchema = z.object({
   fit: z.enum(['cover', 'contain', 'fill']).default('cover'),
   x: z.number().min(0).max(100).default(50),
   y: z.number().min(0).max(100).default(50),
-  pause: z.boolean().default(true),
+  pause: z.boolean().default(false),
   dim: z.boolean().default(true),
 });
 

@@ -65,7 +65,7 @@ export const initial: Preferences = {
   font: 'mono',
   timerColor: null,
   mode: 'full',
-  autoFocus: false,
+  autoFocus: true,
   quick: true,
   scrambleSize: 23,
   scrambleColor: null,

@@ -64,8 +64,8 @@ test('another tab observes committed solves without interrupting a running timer
   }
   await peer.locator('.solve-time').first().click();
   const dialog = peer.getByRole('dialog');
-  await dialog.getByRole('combobox').selectOption('DNF');
-  await dialog.getByText('Lưu mức phạt').click();
+  await dialog.getByRole('radio', { name: 'DNF' }).click();
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.locator('.solve-time').first()).toHaveText('DNF');
   await peer.locator('.solve-time').first().click();
   await dialog.getByText('Xóa lượt giải').click();
@@ -334,8 +334,12 @@ test('333 preview, inspection warnings, frozen scramble and manual penalty', asy
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(original);
   await expect(dialog).toContainText(/Gốc\s+\d/);
-  await dialog.getByRole('combobox').selectOption('DNF');
-  await dialog.getByText('Lưu mức phạt').click();
+  await expect(
+    dialog.locator('.detail-cube-thumb .cube-net svg'),
+  ).toBeVisible();
+  await dialog.getByRole('radio', { name: 'DNF' }).click();
+  await expect(dialog.locator('.detail-hero-time')).toHaveText('DNF');
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(page.getByTestId('timer-value')).toHaveText('DNF');
   await expect(page.locator('.pb-value')).toContainText('—');
   await page.getByLabel('Scramble trước').click();
@@ -520,7 +524,7 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   const selector = page.getByRole('combobox', { name: 'Session', exact: true });
   const first = (await selector.getAttribute('data-value')) ?? '';
   await keyboardStart(page);
-  await expect(selector).toBeDisabled();
+  await expect(page.locator('.session-select [role=combobox]')).toBeDisabled();
   await page.keyboard.press('Space');
   await expect(count(page)).toHaveText('1');
   await page.reload();
@@ -545,8 +549,8 @@ test('persist, switch sessions, edit, undo, manual and settings', async ({
   await openLatest();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Ghi chú').fill('test note');
-  await dialog.getByRole('combobox').selectOption('DNF');
-  await dialog.getByText('Lưu mức phạt').click();
+  await dialog.getByRole('radio', { name: 'DNF' }).click();
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(
     isMobile
       ? page.locator('.mobile-latest .latest-val')
@@ -745,8 +749,8 @@ test('statistics, breakdown, chart filters, history and PB isolation', async ({
   await page.getByRole('combobox', { name: 'Sắp xếp', exact: true }).click();
   await page.getByRole('option', { name: 'Nhanh nhất', exact: true }).click();
   await page.locator('.solve-time').first().click();
-  await modal.getByRole('combobox').selectOption('DNF');
-  await modal.getByText('Lưu mức phạt và ghi chú').click();
+  await modal.getByRole('radio', { name: 'DNF' }).click();
+  await modal.getByRole('button', { name: 'Lưu', exact: true }).click();
   await page.getByRole('combobox', { name: 'Lọc phạt', exact: true }).click();
   await page.getByRole('option', { name: 'DNF', exact: true }).click();
   await expect(page.getByTestId('solve-row')).toHaveCount(1);
@@ -785,8 +789,9 @@ test('history page 2 and search keep original Ao5; chart range keeps PB', async 
   await expect(page.getByTitle('Ao5')).toHaveText('12.00');
   await page.getByRole('button', { name: 'Thống kê', exact: true }).click();
   await page
-    .getByLabel('Phạm vi biểu đồ')
-    .selectOption({ label: 'Toàn phiên' });
+    .getByRole('radiogroup', { name: 'Phạm vi biểu đồ' })
+    .getByRole('radio', { name: 'Toàn phiên' })
+    .click();
   await expect(page.locator('.dashboard table')).toContainText('12.00');
   await expect(page.locator('.dashboard table')).toContainText('42.00');
   await expect(page.locator('.plot canvas')).toHaveCount(3);

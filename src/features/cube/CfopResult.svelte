@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { X } from '@lucide/svelte';
   import type { CfopResult } from '../../core/cube/cfop';
   import { t } from '../../ui/i18n.svelte';
   let { result }: { result: CfopResult } = $props();
   let selected = $state<number | null>(null);
+  let detailsDialog = $state<HTMLDialogElement>();
   const totalMs = $derived(result.durationsMs.reduce((sum, ms) => sum + ms, 0));
   const f2lTurns = $derived(
     result.steps.slice(1, 5).reduce((sum, step) => sum + step.turns, 0),
@@ -104,15 +106,39 @@
       </div>
     {/each}
   </div>
-  <details class="cfop-details">
-    <summary>
-      <span>{t('CFOP recognition and execution')}</span><span
-        class="cfop-summary-total"
+  <button
+    type="button"
+    class="cfop-details-trigger"
+    data-testid="cfop-details-trigger"
+    onclick={() => detailsDialog?.showModal()}
+  >
+    <span class="cfop-trigger-plus" aria-hidden="true">+</span>
+    <span>{t('CFOP recognition and execution')}</span>
+    <span class="cfop-summary-total">{seconds(totalMs)}</span>
+  </button>
+  <dialog
+    bind:this={detailsDialog}
+    class="panel cfop-dialog"
+    aria-label={t('CFOP recognition and execution')}
+    onclick={(event) => {
+      if (event.target === event.currentTarget) detailsDialog?.close();
+    }}
+  >
+    <div class="dialog-header">
+      <div class="dialog-title-group">
+        <h2>{t('CFOP recognition and execution')}</h2>
+        <span class="cfop-summary-total">{seconds(totalMs)}</span>
+      </div>
+      <button
+        type="button"
+        class="dialog-close"
+        aria-label={t('Close')}
+        onclick={() => detailsDialog?.close()}
       >
-        {seconds(totalMs)}
-      </span>
-    </summary>
-    <p>
+        <X size={18} />
+      </button>
+    </div>
+    <p class="cfop-dialog-note">
       {t(
         'Recognition is estimated from the pause before the next move; it includes movement and Bluetooth delay. Cross inspection is not recorded.',
       )}
@@ -154,5 +180,5 @@
         </tbody>
       </table>
     </div>
-  </details>
+  </dialog>
 </div>

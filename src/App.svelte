@@ -1645,6 +1645,10 @@
 
         {#if smartCube.connected && snapshot.state === 'STOPPED' && !snapshot.needsReview && smartCube.lastCfop}
           <CfopResult result={smartCube.lastCfop} />
+        {:else if smartCube.connected && snapshot.state === 'STOPPED' && !snapshot.needsReview && smartCube.lastCfopSkipped}
+          <p class="cfop-skipped-note" role="status" data-testid="cfop-skipped">
+            {t('CFOP breakdown unavailable (Bluetooth resynced during solve)')}
+          </p>
         {/if}
         <div class="quick-actions">
           {#if options.quick && result && snapshot.state === 'STOPPED' && !snapshot.needsReview}

@@ -156,6 +156,7 @@ it('merges old v1 preferences and resets settings without touching session or so
     language: 'vi',
     theme: 'dark',
     holdDurationMs: 300,
+    autoFocus: true,
     timerColor: null,
     scrambleColor: null,
     scrambleSound: true,
