@@ -581,6 +581,9 @@ const vi = {
   'Cat Pet settings could not be saved.': 'Không thể lưu cài đặt mèo cưng.',
   'Cat Pet could not be loaded.': 'Không thể tải mèo cưng.',
   'Bluetooth Timer': 'Bluetooth Timer',
+  'Bluetooth devices': 'Thiết bị Bluetooth',
+  'Timer details': 'Chi tiết timer',
+  'Switch to Smart Cube': 'Chuyển sang Smart Cube',
   Device: 'Thiết bị',
   'Connect Bluetooth Timer': 'Kết nối Bluetooth Timer',
   'Stop on Bluetooth timer': 'Đặt tay lên Bluetooth Timer để dừng',
@@ -589,6 +592,10 @@ const vi = {
   'Place hands on Bluetooth timer': 'Đặt hai tay lên Bluetooth Timer',
   'Tap both hands on timer to inspect': 'Chạm 2 tay lên timer để inspection',
   'Place hands on timer when ready': 'Đặt 2 tay lên timer khi sẵn sàng giải',
+  'Press Reset on timer (or Space) to inspect again':
+    'Nhấn Reset trên timer (hoặc Space) để inspection mới',
+  'Press Reset on timer (or tap) to inspect again':
+    'Nhấn Reset trên timer (hoặc chạm) để inspection mới',
   'Tap to inspect, or place hands on timer':
     'Chạm để inspection, hoặc đặt tay lên timer',
   'Press Space to inspect, or place hands on timer':

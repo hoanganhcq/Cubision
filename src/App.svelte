@@ -439,7 +439,7 @@
       stopThemeTransition();
   });
   $effect(() => {
-    if (!smartCube.connected) smartMenuOpen = false;
+    if (active) smartMenuOpen = false;
   });
   $effect(() => {
     if (!options.keepAwake) return;
@@ -915,22 +915,20 @@
             class={[
               'manage',
               'smart-cube-trigger',
-              { 'is-connected': smartCube.connected, 'is-open': smartMenuOpen },
+              {
+                'is-connected': smartCube.connected || btTimer.connected,
+                'is-open': smartMenuOpen,
+              },
             ]}
             data-testid="smart-cube-trigger"
             disabled={active && !smartCube.connected}
-            aria-haspopup={smartCube.connected ? 'menu' : 'dialog'}
-            aria-expanded={smartCube.connected ? smartMenuOpen : undefined}
+            aria-haspopup="menu"
+            aria-expanded={smartMenuOpen}
             onclick={() => {
-              if (smartCube.connected) {
-                smartMenuOpen = !smartMenuOpen;
-              } else {
-                if (btTimer.connected) void btTimer.disconnect();
-                smartPanel?.open();
-              }
+              smartMenuOpen = !smartMenuOpen;
             }}
-            aria-label={t('Smart cube')}
-            title={t('Smart cube')}
+            aria-label={t('Bluetooth devices')}
+            title={t('Bluetooth devices')}
           >
             {#if smartCube.connected}
               <span class="smart-live-dot" aria-hidden="true"></span>
@@ -940,95 +938,155 @@
                   : smartCube.deviceName || 'GAN'}
               </span>
               <ChevronDown size={14} class="smart-chevron" />
+            {:else if btTimer.connected}
+              <span class="smart-live-dot" aria-hidden="true"></span>
+              <span class="smart-trigger-label">
+                {btTimer.deviceName || 'BT Timer'}
+              </span>
+              <ChevronDown size={14} class="smart-chevron" />
             {:else}
               <Bluetooth size={16} />
-              <span class="smart-trigger-label">GAN Cube</span>
+              <span class="smart-trigger-label">Bluetooth</span>
+              <ChevronDown size={14} class="smart-chevron" />
             {/if}
           </button>
 
-          {#if smartCube.connected && smartMenuOpen}
+          {#if smartMenuOpen}
             <div
               class="smart-dropdown panel"
               role="menu"
-              aria-label={t('Smart cube')}
+              aria-label={t('Bluetooth devices')}
             >
-              <button
-                type="button"
-                role="menuitem"
-                disabled={active}
-                onclick={() => {
-                  smartMenuOpen = false;
-                  void smartCube.resetSolved();
-                }}
-              >
-                <RotateCcw size={15} />
-                <span>{t('Reset cube')}</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onclick={() => {
-                  smartMenuOpen = false;
-                  smartCube.resetGyro();
-                }}
-              >
-                <Compass size={15} />
-                <span>{t('Reset gyro')}</span>
-                <kbd class="smart-menu-kbd" aria-hidden="true">G</kbd>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={active}
-                onclick={() => {
-                  smartMenuOpen = false;
-                  smartPanel?.open();
-                }}
-              >
-                <Box size={15} />
-                <span>{t('Cube details')}</span>
-              </button>
-              <div class="smart-menu-sep" role="separator"></div>
-              <button
-                type="button"
-                role="menuitem"
-                class="is-danger"
-                disabled={active}
-                onclick={() => {
-                  smartMenuOpen = false;
-                  void smartCube.disconnect();
-                }}
-              >
-                <Power size={15} />
-                <span>{t('Disconnect')}</span>
-              </button>
+              {#if smartCube.connected}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    void smartCube.resetSolved();
+                  }}
+                >
+                  <RotateCcw size={15} />
+                  <span>{t('Reset cube')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    smartCube.resetGyro();
+                  }}
+                >
+                  <Compass size={15} />
+                  <span>{t('Reset gyro')}</span>
+                  <kbd class="smart-menu-kbd" aria-hidden="true">G</kbd>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    smartPanel?.open();
+                  }}
+                >
+                  <Box size={15} />
+                  <span>{t('Cube details')}</span>
+                </button>
+                <div class="smart-menu-sep" role="separator"></div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="is-danger"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    void smartCube.disconnect();
+                  }}
+                >
+                  <Power size={15} />
+                  <span>{t('Disconnect')}</span>
+                </button>
+              {:else if btTimer.connected}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    btTimerPanel?.open();
+                  }}
+                >
+                  <Timer size={15} />
+                  <span>{t('Timer details')}</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    void btTimer.disconnect();
+                    smartPanel?.open();
+                  }}
+                >
+                  <Box size={15} />
+                  <span>{t('Switch to Smart Cube')}</span>
+                </button>
+                <div class="smart-menu-sep" role="separator"></div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="is-danger"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    void btTimer.disconnect();
+                  }}
+                >
+                  <Power size={15} />
+                  <span>{t('Disconnect')}</span>
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="bt-device-option"
+                  data-testid="bt-menu-smart-cube"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    smartPanel?.open();
+                  }}
+                >
+                  <Box size={15} />
+                  <span class="bt-device-text">
+                    <span>{t('Smart cube')}</span>
+                    <span class="bt-device-sub">GAN Gen2 / Gen3 / Gen4</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="bt-device-option"
+                  data-testid="bt-menu-timer"
+                  disabled={active}
+                  onclick={() => {
+                    smartMenuOpen = false;
+                    btTimerPanel?.open();
+                  }}
+                >
+                  <Timer size={15} />
+                  <span class="bt-device-text">
+                    <span>{t('Bluetooth Timer')}</span>
+                    <span class="bt-device-sub">QiYi / GAN Timer</span>
+                  </span>
+                </button>
+              {/if}
             </div>
           {/if}
         </div>
-        <button
-          type="button"
-          class={[
-            'manage',
-            'smart-cube-trigger',
-            { 'is-connected': btTimer.connected },
-          ]}
-          data-testid="bt-timer-trigger"
-          disabled={active && !btTimer.connected}
-          aria-haspopup="dialog"
-          onclick={() => btTimerPanel?.open()}
-          aria-label={t('Bluetooth Timer')}
-          title={t('Bluetooth Timer')}
-        >
-          {#if btTimer.connected}
-            <span class="smart-live-dot" aria-hidden="true"></span>
-            <span class="smart-trigger-label">
-              {btTimer.deviceName || 'BT Timer'}
-            </span>
-          {:else}
-            <Timer size={16} />
-            <span class="smart-trigger-label">BT Timer</span>
-          {/if}
-        </button>
       </div>
       <div class="inspection-options">
         <label class="inspect-toggle">
@@ -1449,6 +1507,9 @@
             smartConnected={smartCube.connected}
             smartReady={smartCube.scrambleState.phase === 'READY'}
             btConnected={btTimer.connected}
+            btNeedsReset={btTimer.connected &&
+              btTimer.padState === 'hands_on' &&
+              snapshot.state === 'IDLE'}
             smartTurns={snapshot.state === 'RUNNING'
               ? smartCube.solveMoves
               : smartCube.lastSolveMoves}

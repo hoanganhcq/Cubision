@@ -4414,6 +4414,23 @@ html[data-tab-transition='backward']::view-transition-new(tab-content) {
   margin: 4px 6px;
   background: var(--border);
 }
+.smart-dropdown button.bt-device-option {
+  min-height: 46px;
+  padding: 7px 11px;
+  align-items: center;
+}
+.bt-device-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  line-height: 1.25;
+}
+.bt-device-sub {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
 
 /* Always-visible acubemy-style 3D Smart Cube in center column */
 .smart-center-stage {

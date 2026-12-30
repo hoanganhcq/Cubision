@@ -363,6 +363,13 @@
         </div>
       {/if}
 
+      {#if btTimer.recentEvents.length > 0}
+        <details class="bt-log">
+          <summary>Event log ({btTimer.recentEvents.length})</summary>
+          <pre>{btTimer.recentEvents.join('\n')}</pre>
+        </details>
+      {/if}
+
       <p class="bt-note">
         {t(
           'Solve times are recorded directly from the timer hardware clock. Keyboard and touch start/stop are paused while connected.',
@@ -700,6 +707,27 @@
     justify-content: flex-end;
     gap: 8px;
     padding-top: 4px;
+  }
+  .bt-log {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    background: var(--background);
+    font-size: 0.78rem;
+    color: var(--muted-foreground);
+  }
+  .bt-log summary {
+    cursor: pointer;
+    user-select: none;
+  }
+  .bt-log pre {
+    margin: 8px 0 0;
+    max-height: 140px;
+    overflow: auto;
+    font-family: var(--mono, monospace);
+    font-size: 0.74rem;
+    line-height: 1.4;
+    color: var(--foreground);
   }
   :global(.bt-timer-dialog .spin) {
     animation: bt-spin 1s linear infinite;

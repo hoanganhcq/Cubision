@@ -25,6 +25,7 @@
     smartConnected = false,
     smartReady = false,
     btConnected = false,
+    btNeedsReset = false,
     smartTurns = null,
     smartTps = null,
     onSnapshot,
@@ -42,6 +43,7 @@
     smartConnected?: boolean;
     smartReady?: boolean;
     btConnected?: boolean;
+    btNeedsReset?: boolean;
     smartTurns?: number | null;
     smartTps?: string | null;
     onSnapshot: (snapshot: TimerSnapshot) => void;
@@ -307,9 +309,15 @@
             ? t('Hold hands on timer until green')
             : elapsed != null
               ? t('Place hands on timer when ready')
-              : inspection
-                ? t('Tap both hands on timer to inspect')
-                : t('Place hands on Bluetooth timer')
+              : inspection && btNeedsReset
+                ? t(
+                    coarse
+                      ? 'Press Reset on timer (or tap) to inspect again'
+                      : 'Press Reset on timer (or Space) to inspect again',
+                  )
+                : inspection
+                  ? t('Tap both hands on timer to inspect')
+                  : t('Place hands on Bluetooth timer')
         : smartConnected && elapsed != null
           ? t('Turn cube to start')
           : smartConnected && smartReady

@@ -55,6 +55,8 @@ export type BtTimerAdapterEvent =
   | {
       readonly type: 'STATE';
       readonly state: Exclude<BtTimerStateCode, 'STOPPED' | 'DISCONNECT'>;
+      readonly rawStateByte?: number | undefined;
+      readonly rawValue?: number | undefined;
       readonly receivedAtMs: number;
     }
   | {
@@ -611,6 +613,8 @@ export class QiyiFrameAssembler {
 export interface ParsedQiyiEvent {
   readonly state: BtTimerStateCode;
   readonly durationMs: number | null;
+  readonly rawStateByte?: number | undefined;
+  readonly rawValue?: number | undefined;
   readonly needsAck: boolean;
 }
 
@@ -627,17 +631,22 @@ export function parseQiyiCommandBody(
     return {
       state: 'STOPPED',
       durationMs: solveTime,
+      rawStateByte: 101,
+      rawValue: solveTime,
       needsAck: true,
     };
   }
 
   if (dpId === 4 && dpType === 4 && body.length >= 5) {
-    const state = QIYI_STATE_BY_BYTE[body[4]!];
+    const rawStateByte = body[4]!;
+    const state = QIYI_STATE_BY_BYTE[rawStateByte];
     if (!state) return null;
     const solveTime = body.length >= 9 ? readUint32BE(body, 5) : null;
     return {
       state,
       durationMs: state === 'STOPPED' ? solveTime : null,
+      rawStateByte,
+      rawValue: solveTime ?? undefined,
       needsAck: false,
     };
   }
@@ -1005,6 +1014,8 @@ export async function connectBluetoothTimer(
     options.onEvent({
       type: 'STATE',
       state: parsed.state,
+      rawStateByte: parsed.rawStateByte,
+      rawValue: parsed.rawValue,
       receivedAtMs,
     });
   };

@@ -49,6 +49,7 @@ export class BluetoothTimerController {
   handshakeAcked = $state(false);
   lastHardwareDurationMs = $state<number | null>(null);
   lastUnknownHex = $state('');
+  recentEvents = $state.raw<readonly string[]>([]);
   macPrompt = $state.raw<BtTimerMacHint | null>(null);
 
   constructor(
@@ -188,6 +189,7 @@ export class BluetoothTimerController {
     this.packetCount = 0;
     this.rawNotifyCount = 0;
     this.lastRawHex = '';
+    this.recentEvents = [];
     this.errorCode = null;
     this.errorDetail = '';
     if (wasRunning) {
@@ -198,38 +200,62 @@ export class BluetoothTimerController {
     }
   }
 
+  private recordEvent(entry: string): void {
+    this.recentEvents = [...this.recentEvents.slice(-9), entry];
+  }
+
   private handleEvent(event: BtTimerAdapterEvent): void {
     switch (event.type) {
       case 'STATE': {
         this.packetCount++;
         this.handshakeAcked = true;
+        this.recordEvent(
+          `STATE ${event.state}` +
+            (event.rawStateByte !== undefined
+              ? ` (b=${event.rawStateByte}, v=${event.rawValue ?? '-'})`
+              : ''),
+        );
         switch (event.state) {
-          case 'HANDS_ON':
+          case 'HANDS_ON': {
+            const changed = this.padState !== 'hands_on';
             this.padState = 'hands_on';
-            if (this.hooks.isTimerReady()) {
+            if (changed && this.hooks.isTimerReady()) {
               this.hooks.onHandsOn(event.receivedAtMs);
             }
             break;
-          case 'GET_SET':
+          }
+          case 'GET_SET': {
+            const changed = this.padState !== 'ready';
             this.padState = 'ready';
-            if (this.hooks.isTimerReady()) {
+            if (changed && this.hooks.isTimerReady()) {
               this.hooks.onReady(event.receivedAtMs);
             }
             break;
-          case 'HANDS_OFF':
+          }
+          case 'HANDS_OFF': {
+            const changed = this.padState !== 'idle';
             this.padState = 'idle';
-            this.hooks.onHandsOff(event.receivedAtMs);
+            if (changed) {
+              this.hooks.onHandsOff(event.receivedAtMs);
+            }
             break;
-          case 'RUNNING':
+          }
+          case 'RUNNING': {
+            const changed = this.padState !== 'running';
             this.padState = 'running';
-            if (this.hooks.isTimerReady()) {
+            if (changed && this.hooks.isTimerReady()) {
               this.hooks.onStart(event.receivedAtMs);
             }
             break;
-          case 'IDLE':
+          }
+          case 'IDLE': {
+            const changed = this.padState !== 'idle';
             this.padState = 'idle';
-            this.hooks.onReset(event.receivedAtMs);
+            if (changed) {
+              this.hooks.onReset(event.receivedAtMs);
+            }
             break;
+          }
           case 'FINISHED':
             // Timer finished holding stop pads; keep showing solve time until physical Reset (IDLE).
             this.padState = 'stopped';
@@ -242,6 +268,7 @@ export class BluetoothTimerController {
         this.handshakeAcked = true;
         this.padState = 'stopped';
         this.lastHardwareDurationMs = event.durationMs;
+        this.recordEvent(`STOPPED (${event.durationMs ?? 'null'}ms)`);
         this.hooks.onStop(event.durationMs, event.receivedAtMs);
         break;
       }
@@ -253,6 +280,7 @@ export class BluetoothTimerController {
       case 'PROTOCOL_MSG': {
         this.packetCount++;
         this.handshakeAcked = true;
+        this.recordEvent(`CMD 0x${event.cmd.toString(16)} [${event.hex}]`);
         break;
       }
       case 'UNKNOWN_PACKET': {

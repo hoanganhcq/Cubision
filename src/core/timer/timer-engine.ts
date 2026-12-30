@@ -278,10 +278,6 @@ export class TimerEngine {
         return this.snapshot;
       }
       case 'BT_RESET': {
-        if (this.btInspectionLatch) {
-          this.btInspectionLatch = false;
-          return this.snapshot;
-        }
         if (
           this.externalActive &&
           (this.snapshot.state === 'HOLDING' || this.snapshot.state === 'READY')

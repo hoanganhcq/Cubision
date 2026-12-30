@@ -19,6 +19,7 @@ import {
   type BtTimerDeviceLike,
 } from '../../src/adapters/bluetooth/bt-timer';
 import { TimerEngine } from '../../src/core/timer/timer-engine';
+import { BluetoothTimerController } from '../../src/features/timer/bt-timer.svelte';
 import { csvBackup, CSV_ENCODING } from '../../src/data/backup/csv';
 import { validate } from '../../src/data/backup/schema';
 
@@ -453,9 +454,27 @@ describe('AES-128 & QiYi Smart Timer V2 protocol', () => {
 
     expect(events.filter((e) => e.type === 'RAW_NOTIFY')).toHaveLength(8);
     expect(events.filter((e) => e.type !== 'RAW_NOTIFY')).toEqual([
-      { type: 'STATE', state: 'HANDS_ON', receivedAtMs: 1020 },
-      { type: 'STATE', state: 'GET_SET', receivedAtMs: 1040 },
-      { type: 'STATE', state: 'RUNNING', receivedAtMs: 1060 },
+      {
+        type: 'STATE',
+        state: 'HANDS_ON',
+        rawStateByte: 1,
+        rawValue: 0,
+        receivedAtMs: 1020,
+      },
+      {
+        type: 'STATE',
+        state: 'GET_SET',
+        rawStateByte: 2,
+        rawValue: 0,
+        receivedAtMs: 1040,
+      },
+      {
+        type: 'STATE',
+        state: 'RUNNING',
+        rawStateByte: 3,
+        rawValue: 0,
+        receivedAtMs: 1060,
+      },
       { type: 'STOPPED', durationMs: 12_345, receivedAtMs: 1080 },
     ]);
 
@@ -692,9 +711,9 @@ describe('TimerEngine Bluetooth Timer flow', () => {
     expect(engine.getSnapshot().state).toBe('INSPECTING');
     expect(engine.getSnapshot().inspectingMs).toBe(0);
 
-    // Releasing hands (QiYi sends IDLE -> BT_RESET) keeps inspection running.
+    // Releasing hands (GAN sends HANDS_OFF -> BT_HANDS_OFF) keeps inspection running.
     now = 1200;
-    engine.dispatch({ type: 'BT_RESET' });
+    engine.dispatch({ type: 'BT_HANDS_OFF' });
     expect(engine.getSnapshot().state).toBe('INSPECTING');
 
     now = 6000;
@@ -730,14 +749,85 @@ describe('TimerEngine Bluetooth Timer flow', () => {
     expect(afterReset.durationMs).toBe(0);
     expect(afterReset.result).toBeNull();
 
-    // Starting inspection again then pressing physical Reset cancels inspection back to IDLE.
+    // Starting inspection again then pressing physical Reset once cancels inspection back to IDLE.
     now = 16_000;
     engine.dispatch({ type: 'BT_HANDS_ON', inspection: true });
-    engine.dispatch({ type: 'BT_RESET' }); // release latch
     expect(engine.getSnapshot().state).toBe('INSPECTING');
-    engine.dispatch({ type: 'BT_RESET' }); // physical Reset button
+    engine.dispatch({ type: 'BT_RESET' }); // physical Reset button cancels immediately
     expect(engine.getSnapshot().state).toBe('IDLE');
     expect(engine.getSnapshot().inspectingMs).toBeUndefined();
+  });
+
+  it('ignores repeated HANDS_ON and IDLE packets so cancelled inspection does not restart', async () => {
+    let now = 1000;
+    const engine = new TimerEngine({ now: () => now }, () => 'solve-edge', 300);
+    let emit: ((ev: BtTimerAdapterEvent) => void) | null = null;
+
+    const controller = new BluetoothTimerController(
+      {
+        getTimerSnapshot: () => engine.getSnapshot(),
+        isTimerReady: () => true,
+        onHandsOn: () =>
+          engine.dispatch({ type: 'BT_HANDS_ON', inspection: true }),
+        onReady: () => engine.dispatch({ type: 'BT_READY' }),
+        onHandsOff: () => engine.dispatch({ type: 'BT_HANDS_OFF' }),
+        onStart: () => engine.dispatch({ type: 'BT_START' }),
+        onStop: (durationMs) =>
+          engine.dispatch({ type: 'BT_STOP', durationMs }),
+        onReset: () => engine.dispatch({ type: 'BT_RESET' }),
+        onDisconnect: () => engine.dispatch({ type: 'BT_DISCONNECT' }),
+      },
+      async (opts) => {
+        emit = opts.onEvent;
+        return {
+          ok: true,
+          handle: {
+            deviceId: 'qiyi-edge',
+            deviceName: 'QY-Timer-V2-ECB2',
+            protocol: 'qiyi',
+            getRecordedTimes: async () => null,
+            disconnect: async () => {},
+          },
+        };
+      },
+    );
+
+    await controller.connect();
+    expect(emit).not.toBeNull();
+
+    // First HANDS_ON starts inspection.
+    emit!({ type: 'STATE', state: 'HANDS_ON', receivedAtMs: (now += 100) });
+    expect(engine.getSnapshot().state).toBe('INSPECTING');
+
+    // User cancels inspection in UI while QiYi keeps broadcasting state=1 (HANDS_ON).
+    engine.dispatch({ type: 'CANCEL_INSPECTION' });
+    expect(engine.getSnapshot().state).toBe('IDLE');
+
+    // Repeated HANDS_ON heartbeats must NOT re-trigger inspection.
+    emit!({ type: 'STATE', state: 'HANDS_ON', receivedAtMs: (now += 200) });
+    emit!({ type: 'STATE', state: 'HANDS_ON', receivedAtMs: (now += 200) });
+    expect(engine.getSnapshot().state).toBe('IDLE');
+
+    // Pressing physical Reset (IDLE) then touching again starts a fresh inspection.
+    emit!({ type: 'STATE', state: 'IDLE', receivedAtMs: (now += 100) });
+    emit!({ type: 'STATE', state: 'HANDS_ON', receivedAtMs: (now += 100) });
+    expect(engine.getSnapshot().state).toBe('INSPECTING');
+
+    // Pressing physical Reset once during inspection cancels inspection back to IDLE.
+    emit!({ type: 'STATE', state: 'IDLE', receivedAtMs: (now += 100) });
+    expect(engine.getSnapshot().state).toBe('IDLE');
+
+    // Space-started inspection is NOT cancelled by repeated IDLE heartbeats.
+    engine.dispatch({
+      type: 'DOWN',
+      input: 'space',
+      source: 'KEYBOARD',
+      inspection: true,
+    });
+    engine.dispatch({ type: 'UP', input: 'space' });
+    expect(engine.getSnapshot().state).toBe('INSPECTING');
+    emit!({ type: 'STATE', state: 'IDLE', receivedAtMs: (now += 200) });
+    expect(engine.getSnapshot().state).toBe('INSPECTING');
   });
 
   it('marks invalid hardware stop as clockInvalid and disconnect during run as interrupted', () => {
