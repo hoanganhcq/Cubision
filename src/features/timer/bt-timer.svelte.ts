@@ -1,0 +1,282 @@
+import {
+  clearSavedBtTimerMac,
+  connectBluetoothTimer,
+  isWebBluetoothSupported,
+  type BtTimerAdapterEvent,
+  type BtTimerErrorCode,
+  type BtTimerHandle,
+  type BtTimerMacHint,
+  type BtTimerProtocol,
+  type ConnectBtTimerOptions,
+} from '../../adapters/bluetooth/bt-timer';
+import { normalizeMacAddress } from '../../adapters/bluetooth/gan-cube';
+import type { TimerSnapshot } from '../../core/timer/timer-engine';
+
+export type BtTimerPadState =
+  'idle' | 'hands_on' | 'ready' | 'running' | 'stopped';
+
+export interface BluetoothTimerHooks {
+  readonly getTimerSnapshot: () => TimerSnapshot;
+  readonly isTimerReady: () => boolean;
+  readonly onHandsOn: (atMs: number) => void;
+  readonly onReady: (atMs: number) => void;
+  readonly onHandsOff: (atMs: number) => void;
+  readonly onStart: (atMs: number) => void;
+  readonly onStop: (durationMs: number | null, atMs: number) => void;
+  readonly onReset: (atMs: number) => void;
+  readonly onDisconnect: (atMs: number) => void;
+}
+
+export class BluetoothTimerController {
+  private handle: BtTimerHandle | null = null;
+  private connectAbort: AbortController | null = null;
+  private macResolver: ((mac: string | null) => void) | null = null;
+
+  status = $state<'disconnected' | 'connecting' | 'connected'>('disconnected');
+  padState = $state<BtTimerPadState>('idle');
+  supported = $state(isWebBluetoothSupported());
+  deviceId = $state<string | undefined>(undefined);
+  deviceName = $state('');
+  deviceMac = $state('');
+  protocol = $state<BtTimerProtocol | null>(null);
+  errorCode = $state<BtTimerErrorCode | null>(null);
+  errorDetail = $state('');
+  disconnectedDuringAttempt = $state(false);
+  packetCount = $state(0);
+  rawNotifyCount = $state(0);
+  lastRawHex = $state('');
+  writeProps = $state('');
+  handshakeAcked = $state(false);
+  lastHardwareDurationMs = $state<number | null>(null);
+  lastUnknownHex = $state('');
+  macPrompt = $state.raw<BtTimerMacHint | null>(null);
+
+  constructor(
+    private readonly hooks: BluetoothTimerHooks,
+    private readonly connectImpl: (
+      options: ConnectBtTimerOptions,
+    ) => Promise<
+      Awaited<ReturnType<typeof connectBluetoothTimer>>
+    > = connectBluetoothTimer,
+  ) {}
+
+  get connected(): boolean {
+    return this.status === 'connected';
+  }
+
+  clearError(): void {
+    this.errorCode = null;
+    this.errorDetail = '';
+  }
+
+  submitMacAddress(rawMac: string): boolean {
+    const normalized = normalizeMacAddress(rawMac);
+    if (!normalized) return false;
+    const resolver = this.macResolver;
+    this.macResolver = null;
+    this.macPrompt = null;
+    resolver?.(normalized);
+    return true;
+  }
+
+  cancelMacPrompt(): void {
+    const resolver = this.macResolver;
+    this.macResolver = null;
+    this.macPrompt = null;
+    resolver?.(null);
+  }
+
+  async updateMacAndResendHello(
+    rawMac: string,
+    variant: 'auto' | 'v1' | 'v2' = 'auto',
+  ): Promise<boolean> {
+    if (!this.handle?.resendHello) return false;
+    const normalized = normalizeMacAddress(rawMac);
+    if (!normalized) return false;
+    this.errorDetail = '';
+    try {
+      const applied = await this.handle.resendHello(normalized, variant);
+      if (!applied) return false;
+      this.deviceMac = applied;
+      return true;
+    } catch (error) {
+      this.errorDetail = error instanceof Error ? error.message : String(error);
+      return false;
+    }
+  }
+
+  async forgetMacAndDisconnect(): Promise<void> {
+    if (this.deviceId || this.deviceName) {
+      clearSavedBtTimerMac({ id: this.deviceId, name: this.deviceName });
+    }
+    await this.disconnect();
+  }
+
+  async connect(): Promise<boolean> {
+    if (this.status === 'connecting') return false;
+    this.supported = isWebBluetoothSupported();
+    this.errorCode = null;
+    this.errorDetail = '';
+    this.disconnectedDuringAttempt = false;
+    this.lastUnknownHex = '';
+
+    if (this.handle) {
+      await this.disconnect();
+    }
+
+    this.connectAbort?.abort();
+    const abort = new AbortController();
+    this.connectAbort = abort;
+    this.status = 'connecting';
+
+    const result = await this.connectImpl({
+      signal: abort.signal,
+      onEvent: (event) => this.handleEvent(event),
+      requestMacAddress: (hint) =>
+        new Promise<string | null>((resolve) => {
+          this.macPrompt = hint;
+          this.macResolver = resolve;
+        }),
+    });
+
+    this.macPrompt = null;
+    this.macResolver = null;
+
+    if (this.connectAbort === abort) {
+      this.connectAbort = null;
+    }
+
+    if (!result.ok) {
+      this.status = 'disconnected';
+      this.padState = 'idle';
+      this.protocol = null;
+      this.deviceMac = '';
+      this.handshakeAcked = false;
+      this.errorCode = result.code === 'CANCELLED' ? null : result.code;
+      this.errorDetail =
+        result.code === 'CANCELLED' ? '' : (result.detail ?? '');
+      return false;
+    }
+
+    this.handle = result.handle;
+    this.deviceId = result.handle.deviceId;
+    this.deviceName = result.handle.deviceName;
+    this.deviceMac = result.handle.deviceMac ?? '';
+    this.writeProps = result.handle.writeProps ?? '';
+    this.protocol = result.handle.protocol;
+    this.status = 'connected';
+    this.padState = 'idle';
+    this.lastHardwareDurationMs = null;
+    return true;
+  }
+
+  async disconnect(): Promise<void> {
+    this.cancelMacPrompt();
+    this.connectAbort?.abort();
+    this.connectAbort = null;
+    const active = this.handle;
+    this.handle = null;
+    const wasRunning = this.hooks.getTimerSnapshot().state === 'RUNNING';
+    this.status = 'disconnected';
+    this.padState = 'idle';
+    this.deviceId = undefined;
+    this.deviceName = '';
+    this.deviceMac = '';
+    this.writeProps = '';
+    this.protocol = null;
+    this.handshakeAcked = false;
+    this.packetCount = 0;
+    this.rawNotifyCount = 0;
+    this.lastRawHex = '';
+    this.errorCode = null;
+    this.errorDetail = '';
+    if (wasRunning) {
+      this.hooks.onDisconnect(performance.now());
+    }
+    if (active) {
+      await active.disconnect().catch(() => {});
+    }
+  }
+
+  private handleEvent(event: BtTimerAdapterEvent): void {
+    switch (event.type) {
+      case 'STATE': {
+        this.packetCount++;
+        this.handshakeAcked = true;
+        switch (event.state) {
+          case 'HANDS_ON':
+            this.padState = 'hands_on';
+            if (this.hooks.isTimerReady()) {
+              this.hooks.onHandsOn(event.receivedAtMs);
+            }
+            break;
+          case 'GET_SET':
+            this.padState = 'ready';
+            if (this.hooks.isTimerReady()) {
+              this.hooks.onReady(event.receivedAtMs);
+            }
+            break;
+          case 'HANDS_OFF':
+            this.padState = 'idle';
+            this.hooks.onHandsOff(event.receivedAtMs);
+            break;
+          case 'RUNNING':
+            this.padState = 'running';
+            if (this.hooks.isTimerReady()) {
+              this.hooks.onStart(event.receivedAtMs);
+            }
+            break;
+          case 'IDLE':
+            this.padState = 'idle';
+            this.hooks.onReset(event.receivedAtMs);
+            break;
+          case 'FINISHED':
+            // Timer finished holding stop pads; keep showing solve time until physical Reset (IDLE).
+            this.padState = 'stopped';
+            break;
+        }
+        break;
+      }
+      case 'STOPPED': {
+        this.packetCount++;
+        this.handshakeAcked = true;
+        this.padState = 'stopped';
+        this.lastHardwareDurationMs = event.durationMs;
+        this.hooks.onStop(event.durationMs, event.receivedAtMs);
+        break;
+      }
+      case 'RAW_NOTIFY': {
+        this.rawNotifyCount++;
+        this.lastRawHex = event.hex;
+        break;
+      }
+      case 'PROTOCOL_MSG': {
+        this.packetCount++;
+        this.handshakeAcked = true;
+        break;
+      }
+      case 'UNKNOWN_PACKET': {
+        this.packetCount++;
+        this.lastUnknownHex = event.hex;
+        break;
+      }
+      case 'DISCONNECT': {
+        const snapshot = this.hooks.getTimerSnapshot();
+        const interrupted =
+          snapshot.state === 'RUNNING' ||
+          snapshot.state === 'INSPECTING' ||
+          snapshot.state === 'HOLDING' ||
+          snapshot.state === 'READY';
+        this.handle = null;
+        this.status = 'disconnected';
+        this.padState = 'idle';
+        this.handshakeAcked = false;
+        this.disconnectedDuringAttempt = interrupted;
+        if (interrupted) {
+          this.hooks.onDisconnect(event.receivedAtMs);
+        }
+        break;
+      }
+    }
+  }
+}

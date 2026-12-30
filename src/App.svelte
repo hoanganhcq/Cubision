@@ -68,6 +68,8 @@
   import CubeOrbit from './features/cube/CubeOrbit.svelte';
   import SmartCubePanel from './features/cube/SmartCubePanel.svelte';
   import { SmartCubeController } from './features/cube/smart-cube.svelte';
+  import BluetoothTimerPanel from './features/timer/BluetoothTimerPanel.svelte';
+  import { BluetoothTimerController } from './features/timer/bt-timer.svelte';
   import { ScrambleQueue, type ScrambleView } from './features/cube/scramble';
 
   import { Practice } from './features/practice.svelte';
@@ -97,6 +99,7 @@
       if (next === 'battle') {
         manualFocus = false;
         void smartCube.disconnect();
+        void btTimer.disconnect();
       }
     }
     transitionTab(prev, next, options.reduced || fromHistory, () => {
@@ -110,6 +113,7 @@
     if (
       active ||
       smartCube.status === 'connecting' ||
+      btTimer.status === 'connecting' ||
       document.querySelector('dialog[open]')
     ) {
       window.history.pushState({ tab }, '', tab === 'battle' ? '/battle' : '/');
@@ -134,6 +138,7 @@
   let history = $state<SolveHistory>();
   let timer = $state<TimerSurface>();
   let smartPanel = $state<SmartCubePanel>();
+  let btTimerPanel = $state<BluetoothTimerPanel>();
   let smartMenuOpen = $state(false);
   let smartMenuWrap = $state<HTMLElement>();
   let previewSource = $state<'live' | 'scramble'>('live');
@@ -291,6 +296,17 @@
     onSmartStop: (atMs) => timer?.smartStop(atMs),
     onSmartInterrupt: (atMs) => timer?.interrupt(atMs),
   });
+  const btTimer = new BluetoothTimerController({
+    getTimerSnapshot: () => snapshot,
+    isTimerReady: () => timerReady,
+    onHandsOn: (atMs) => timer?.btHandsOn(atMs),
+    onReady: (atMs) => timer?.btReady(atMs),
+    onHandsOff: (atMs) => timer?.btHandsOff(atMs),
+    onStart: (atMs) => timer?.btStart(atMs),
+    onStop: (durationMs, atMs) => timer?.btStop(durationMs, atMs),
+    onReset: (atMs) => timer?.btReset(atMs),
+    onDisconnect: (atMs) => timer?.btDisconnect(atMs),
+  });
   const showLiveCube = $derived(
     smartCube.connected &&
       smartCube.liveFacelets !== null &&
@@ -346,6 +362,7 @@
       document.removeEventListener('pointerdown', closeSmartMenu);
       store.destroy();
       smartCube.destroy();
+      void btTimer.disconnect();
       disconnect();
       window.removeEventListener('focus', refresh);
       queue.destroy();
@@ -728,6 +745,15 @@
     {active}
     focus={focusTimer}
   />
+  <BluetoothTimerPanel
+    bind:this={btTimerPanel}
+    {btTimer}
+    {active}
+    onBeforeConnect={async () => {
+      if (smartCube.connected) await smartCube.disconnect();
+    }}
+    focus={focusTimer}
+  />
   {#if offline.applying}
     <div class="updating" role="status">{t('Updating…')}</div>
   {:else if !active && !store.undo && offline.waiting && !offline.later}
@@ -772,7 +798,9 @@
           class={['nav-item', { selected: tab === key }]}
           aria-current={tab === key ? 'page' : undefined}
           disabled={active ||
-            (key === 'battle' && smartCube.status === 'connecting')}
+            (key === 'battle' &&
+              (smartCube.status === 'connecting' ||
+                btTimer.status === 'connecting'))}
           onclick={() => navigate(key)}
         >
           {#if key === 'timer'}<Timer
@@ -897,6 +925,7 @@
               if (smartCube.connected) {
                 smartMenuOpen = !smartMenuOpen;
               } else {
+                if (btTimer.connected) void btTimer.disconnect();
                 smartPanel?.open();
               }
             }}
@@ -976,6 +1005,30 @@
             </div>
           {/if}
         </div>
+        <button
+          type="button"
+          class={[
+            'manage',
+            'smart-cube-trigger',
+            { 'is-connected': btTimer.connected },
+          ]}
+          data-testid="bt-timer-trigger"
+          disabled={active && !btTimer.connected}
+          aria-haspopup="dialog"
+          onclick={() => btTimerPanel?.open()}
+          aria-label={t('Bluetooth Timer')}
+          title={t('Bluetooth Timer')}
+        >
+          {#if btTimer.connected}
+            <span class="smart-live-dot" aria-hidden="true"></span>
+            <span class="smart-trigger-label">
+              {btTimer.deviceName || 'BT Timer'}
+            </span>
+          {:else}
+            <Timer size={16} />
+            <span class="smart-trigger-label">BT Timer</span>
+          {/if}
+        </button>
       </div>
       <div class="inspection-options">
         <label class="inspect-toggle">
@@ -1395,6 +1448,7 @@
             {snapshot}
             smartConnected={smartCube.connected}
             smartReady={smartCube.scrambleState.phase === 'READY'}
+            btConnected={btTimer.connected}
             smartTurns={snapshot.state === 'RUNNING'
               ? smartCube.solveMoves
               : smartCube.lastSolveMoves}

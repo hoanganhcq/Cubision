@@ -24,6 +24,7 @@
     snapshot,
     smartConnected = false,
     smartReady = false,
+    btConnected = false,
     smartTurns = null,
     smartTps = null,
     onSnapshot,
@@ -40,6 +41,7 @@
     snapshot: TimerSnapshot;
     smartConnected?: boolean;
     smartReady?: boolean;
+    btConnected?: boolean;
     smartTurns?: number | null;
     smartTps?: string | null;
     onSnapshot: (snapshot: TimerSnapshot) => void;
@@ -57,6 +59,27 @@
   }
   export function smartStop(atMs?: number): void {
     controller?.smartStop(atMs);
+  }
+  export function btHandsOn(atMs?: number): void {
+    controller?.btHandsOn(atMs);
+  }
+  export function btReady(atMs?: number): void {
+    controller?.btReady(atMs);
+  }
+  export function btHandsOff(atMs?: number): void {
+    controller?.btHandsOff(atMs);
+  }
+  export function btStart(atMs?: number): void {
+    controller?.btStart(atMs);
+  }
+  export function btStop(durationMs: number | null, atMs?: number): void {
+    controller?.btStop(durationMs, atMs);
+  }
+  export function btReset(atMs?: number): void {
+    controller?.btReset(atMs);
+  }
+  export function btDisconnect(atMs?: number): void {
+    controller?.btDisconnect(atMs);
   }
   export function interrupt(atMs?: number): void {
     controller?.interrupt(atMs);
@@ -274,20 +297,32 @@
     running
       ? smartConnected
         ? t('Solve cube to stop automatically')
-        : t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
-      : smartConnected && elapsed != null
-        ? t('Turn cube to start')
-        : smartConnected && smartReady
-          ? t('Scrambled · Turn cube to start')
-          : smartConnected
-            ? t('Follow scramble on cube')
-            : inspection && elapsed == null
-              ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
-              : t(
-                  coarse
-                    ? 'Touch and hold to start'
-                    : 'Hold Space or touch to start',
-                ),
+        : btConnected
+          ? t('Stop on Bluetooth timer')
+          : t(coarse ? 'Tap to stop' : 'Press Space or tap to stop')
+      : btConnected
+        ? snapshot.state === 'READY'
+          ? t('Lift hands to start')
+          : snapshot.state === 'HOLDING'
+            ? t('Hold hands on timer until green')
+            : elapsed != null
+              ? t('Place hands on timer when ready')
+              : inspection
+                ? t('Tap both hands on timer to inspect')
+                : t('Place hands on Bluetooth timer')
+        : smartConnected && elapsed != null
+          ? t('Turn cube to start')
+          : smartConnected && smartReady
+            ? t('Scrambled · Turn cube to start')
+            : smartConnected
+              ? t('Follow scramble on cube')
+              : inspection && elapsed == null
+                ? t(coarse ? 'Tap to inspect' : 'Press Space or tap to inspect')
+                : t(
+                    coarse
+                      ? 'Touch and hold to start'
+                      : 'Hold Space or touch to start',
+                  ),
   );
   const hintParts = $derived(hint.split('Space'));
   onMount(() => {
@@ -309,6 +344,7 @@
       () => ({
         ready,
         smartConnected,
+        btConnected,
         inspection,
         sound,
         volume: options.volume,
@@ -330,7 +366,7 @@
   data-warning={warning}
   data-penalty={penalty}
   data-ring={showRing}
-  style:--hold-ms={options.holdDurationMs + 'ms'}
+  style:--hold-ms={(btConnected ? 0 : options.holdDurationMs) + 'ms'}
 >
   {#if rippleKey}<span class="timer-fx" aria-hidden="true">
       {#key rippleKey}<span class="stop-ripple"></span>{/key}

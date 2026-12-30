@@ -295,3 +295,7 @@ cubision-battle v1: mỗi kết quả thêm method smart/keyboard (thiếu = sma
 
 `localStorage["cubision.catPet"]` JSON: `enabled`, `behavior` (`auto`/`follow`/`roam`/`idle`), `size`, `speed`, `cursorStyle` (`laser`/`cubision`/`system`/`hidden`), `laserSize`, `laserGlow`, `laserColor` (#RRGGBB), `hideDuringSolve`, `hideDuringInspection`. Zod kiểm từng trường, trường lỗi về mặc định. Không đổi IndexedDB, Preferences hay định dạng backup. Khi chưa có `behavior`, đọc `follow: false` thành `idle`, còn lại dùng mặc định thiết bị. Trên mobile, kích thước mặc định cũ 82 chuyển thành 56, giữ kích thước tùy chỉnh khác. Ghi định dạng mới khi người dùng đổi cài đặt.
 Cat Pet localStorage bổ sung `appearance`: black/orange/white/grey/cream/tuxedo/kitsune/mochi/calico/ragdoll/shorthair/galaxy. Thiếu hoặc lỗi về black; không đổi DB/backup.
+
+## Bluetooth Timer (2026-12-30)
+
+Giữ nguyên IndexedDB v1 và JSON backup v1 (`schemaVersion=1`). Mở rộng `Solve.source` thêm `BLUETOOTH_TIMER` và `Solve.clockSource` thêm `HARDWARE` (bắt buộc `clockSource="HARDWARE"` và `scramble` khác rỗng cho lượt `BLUETOOTH_TIMER`; hỗ trợ đầy đủ JSON v1, CSV round-trip và bộ lọc Lịch sử). Không lưu định danh thiết bị BLE vào DB hay bản sao lưu.

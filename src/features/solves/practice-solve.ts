@@ -1,5 +1,5 @@
 import { score } from '../../core/statistics';
-import type { TimerResult } from '../../core/timer/timer-engine';
+import type { ClockSource, TimerResult } from '../../core/timer/timer-engine';
 import type { Penalty } from '../../core/timer/inspection';
 import { formatDuration } from '../../core/timer/format-duration';
 import { PUZZLE } from '../cube/scramble';
@@ -9,7 +9,7 @@ export interface PracticeSolve extends Omit<
   'penalty' | 'inspectionMs' | 'source' | 'clockSource'
 > {
   readonly source: TimerResult['source'] | 'MANUAL' | 'CSTIMER';
-  readonly clockSource: 'DISPATCH' | null;
+  readonly clockSource: ClockSource | null;
   readonly solvedAt: string;
   readonly penalty: Penalty;
   readonly inspectionMs: number | null;

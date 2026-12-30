@@ -223,6 +223,7 @@
             'TOUCH',
             'MOUSE',
             'SMART_CUBE',
+            'BLUETOOTH_TIMER',
             'MANUAL',
             'CSTIMER',
           ].map((value) => ({ value, label: value })),

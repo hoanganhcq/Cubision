@@ -4,7 +4,9 @@ export const MAX_DURATION_MS = 86_400_000;
 
 export type TimerState =
   'IDLE' | 'INSPECTING' | 'HOLDING' | 'READY' | 'RUNNING' | 'STOPPED';
-export type InputSource = 'KEYBOARD' | 'TOUCH' | 'MOUSE' | 'SMART_CUBE';
+export type InputSource =
+  'KEYBOARD' | 'TOUCH' | 'MOUSE' | 'SMART_CUBE' | 'BLUETOOTH_TIMER';
+export type ClockSource = 'DISPATCH' | 'HARDWARE';
 export type InputId = 'space' | `pointer:${number}`;
 export interface MonotonicClock {
   now(): number;
@@ -16,7 +18,7 @@ export interface TimerResult {
   readonly id: string;
   readonly durationMs: number;
   readonly source: InputSource;
-  readonly clockSource: 'DISPATCH';
+  readonly clockSource: ClockSource;
   readonly interrupted: boolean;
 }
 
@@ -41,6 +43,15 @@ export type TimerEvent =
   | { type: 'UP' | 'CANCEL'; input: InputId }
   | { type: 'CANCEL_INSPECTION' }
   | { type: 'SMART_INSPECT' | 'SMART_START' | 'SMART_STOP' }
+  | {
+      type: 'BT_HANDS_ON';
+      inspection?: boolean;
+    }
+  | {
+      type:
+        'BT_READY' | 'BT_HANDS_OFF' | 'BT_START' | 'BT_RESET' | 'BT_DISCONNECT';
+    }
+  | { type: 'BT_STOP'; durationMs: number | null }
   | { type: 'TICK' | 'INTERRUPT' | 'RESET' | 'RESOLVE' };
 
 const initialSnapshot = (): TimerSnapshot =>
@@ -60,6 +71,8 @@ export class TimerEngine {
   private snapshot = initialSnapshot();
   private readonly pressed = new Set<InputId>();
   private owner: InputId | null = null;
+  private externalActive = false;
+  private btInspectionLatch = false;
   private holdStartedMs = 0;
   private startedMs = 0;
   private lastNowMs = -Infinity;
@@ -98,6 +111,8 @@ export class TimerEngine {
         this.inspectionMs = null;
         // Reset is explicit; still latch physically held inputs until their UP.
         this.owner = null;
+        this.externalActive = false;
+        this.btInspectionLatch = false;
         this.lastNowMs = -Infinity;
         this.snapshot = initialSnapshot();
         return this.snapshot;
@@ -170,10 +185,197 @@ export class TimerEngine {
         if (this.snapshot.state !== 'RUNNING') return this.snapshot;
         return this.stopRunning();
       }
+      case 'BT_HANDS_ON': {
+        if (
+          this.snapshot.needsReview ||
+          this.owner !== null ||
+          (this.snapshot.state !== 'IDLE' &&
+            this.snapshot.state !== 'STOPPED' &&
+            this.snapshot.state !== 'INSPECTING') ||
+          (this.snapshot.state !== 'INSPECTING' && this.pressed.size > 0)
+        )
+          return this.snapshot;
+        if (this.snapshot.state === 'INSPECTING' && this.btInspectionLatch) {
+          return this.snapshot;
+        }
+        const nowMs = this.readClock();
+        if (nowMs === null) return this.snapshot;
+        this.returnTo = this.snapshot.state;
+        if (this.returnTo !== 'INSPECTING') {
+          this.attemptId = this.createId();
+          this.inspectionMs = null;
+          if (event.inspection) {
+            this.inspectionStartMs = nowMs;
+            this.source = 'BLUETOOTH_TIMER';
+            this.externalActive = false;
+            this.btInspectionLatch = true;
+            this.update({
+              ...initialSnapshot(),
+              state: 'INSPECTING',
+              inspectingMs: 0,
+            });
+            return this.snapshot;
+          }
+        }
+        this.source = 'BLUETOOTH_TIMER';
+        this.externalActive = true;
+        this.update({
+          state: 'HOLDING',
+          interrupted:
+            this.returnTo === 'INSPECTING' && this.snapshot.interrupted,
+          clockInvalid:
+            this.returnTo === 'INSPECTING' && this.snapshot.clockInvalid,
+        });
+        return this.snapshot;
+      }
+      case 'BT_READY': {
+        if (
+          this.snapshot.needsReview ||
+          this.owner !== null ||
+          (this.snapshot.state !== 'IDLE' &&
+            this.snapshot.state !== 'STOPPED' &&
+            this.snapshot.state !== 'INSPECTING' &&
+            this.snapshot.state !== 'HOLDING')
+        )
+          return this.snapshot;
+        const nowMs = this.readClock();
+        if (nowMs === null) return this.snapshot;
+        this.btInspectionLatch = false;
+        if (!this.externalActive && this.snapshot.state !== 'HOLDING') {
+          this.returnTo = this.snapshot.state;
+          if (this.returnTo !== 'INSPECTING') {
+            this.attemptId = this.createId();
+            this.inspectionMs = null;
+          }
+        }
+        this.source = 'BLUETOOTH_TIMER';
+        this.externalActive = true;
+        this.update({
+          state: 'READY',
+          interrupted:
+            (this.returnTo === 'INSPECTING' ||
+              this.snapshot.state === 'HOLDING') &&
+            this.snapshot.interrupted,
+          clockInvalid:
+            (this.returnTo === 'INSPECTING' ||
+              this.snapshot.state === 'HOLDING') &&
+            this.snapshot.clockInvalid,
+        });
+        return this.snapshot;
+      }
+      case 'BT_HANDS_OFF': {
+        if (this.btInspectionLatch) {
+          this.btInspectionLatch = false;
+          return this.snapshot;
+        }
+        if (
+          !this.externalActive ||
+          (this.snapshot.state !== 'HOLDING' && this.snapshot.state !== 'READY')
+        )
+          return this.snapshot;
+        this.externalActive = false;
+        this.update({ state: this.returnTo });
+        return this.snapshot;
+      }
+      case 'BT_RESET': {
+        if (this.btInspectionLatch) {
+          this.btInspectionLatch = false;
+          return this.snapshot;
+        }
+        if (
+          this.externalActive &&
+          (this.snapshot.state === 'HOLDING' || this.snapshot.state === 'READY')
+        ) {
+          this.externalActive = false;
+          this.update({ state: this.returnTo });
+          return this.snapshot;
+        }
+        if (
+          (this.snapshot.state === 'STOPPED' && !this.snapshot.needsReview) ||
+          this.snapshot.state === 'INSPECTING'
+        ) {
+          this.inspectionStartMs = null;
+          this.inspectionMs = null;
+          this.externalActive = false;
+          this.btInspectionLatch = false;
+          this.snapshot = initialSnapshot();
+        }
+        return this.snapshot;
+      }
+      case 'BT_START': {
+        if (
+          this.snapshot.needsReview ||
+          this.owner !== null ||
+          (this.snapshot.state !== 'IDLE' &&
+            this.snapshot.state !== 'STOPPED' &&
+            this.snapshot.state !== 'INSPECTING' &&
+            this.snapshot.state !== 'HOLDING' &&
+            this.snapshot.state !== 'READY')
+        )
+          return this.snapshot;
+        const nowMs = this.readClock();
+        if (nowMs === null) return this.snapshot;
+        const hadInspection = this.inspectionStartMs !== null;
+        if (this.inspectionStartMs !== null) {
+          this.inspectionMs = Math.floor(nowMs - this.inspectionStartMs);
+          if (
+            this.snapshot.clockInvalid ||
+            this.inspectionMs > MAX_DURATION_MS
+          ) {
+            this.externalActive = false;
+            this.btInspectionLatch = false;
+            this.update({ state: 'INSPECTING', clockInvalid: true });
+            return this.snapshot;
+          }
+          this.inspectionStartMs = null;
+        } else if (!this.externalActive) {
+          this.attemptId = this.createId();
+          this.inspectionMs = null;
+        }
+        this.source = 'BLUETOOTH_TIMER';
+        this.externalActive = false;
+        this.btInspectionLatch = false;
+        this.startedMs = nowMs;
+        this.update({
+          state: 'RUNNING',
+          inspectingMs: null,
+          durationMs: 0,
+          result: null,
+          interrupted: hadInspection && this.snapshot.interrupted,
+          clockInvalid: hadInspection && this.snapshot.clockInvalid,
+        });
+        return this.snapshot;
+      }
+      case 'BT_STOP': {
+        if (
+          this.snapshot.state !== 'RUNNING' ||
+          this.source !== 'BLUETOOTH_TIMER'
+        )
+          return this.snapshot;
+        return this.stopRunningHardware(event.durationMs);
+      }
+      case 'BT_DISCONNECT': {
+        this.btInspectionLatch = false;
+        if (
+          this.externalActive &&
+          (this.snapshot.state === 'HOLDING' || this.snapshot.state === 'READY')
+        ) {
+          this.externalActive = false;
+          this.update({ state: this.returnTo });
+        } else if (
+          this.snapshot.state === 'RUNNING' &&
+          this.source === 'BLUETOOTH_TIMER'
+        ) {
+          this.update({ interrupted: true });
+        }
+        return this.snapshot;
+      }
       case 'INTERRUPT':
         this.pressed.clear();
         if (this.inspectionStartMs !== null) this.update({ interrupted: true });
         this.owner = null;
+        this.externalActive = false;
+        this.btInspectionLatch = false;
         if (
           this.snapshot.state === 'HOLDING' ||
           this.snapshot.state === 'READY'
@@ -230,7 +432,7 @@ export class TimerEngine {
         if (event.repeat || this.pressed.has(event.input)) return this.snapshot;
         const wasReleased = this.pressed.size === 0;
         this.pressed.add(event.input);
-        if (this.owner !== null) return this.snapshot;
+        if (this.owner !== null || this.externalActive) return this.snapshot;
         if (this.snapshot.state === 'RUNNING') {
           return this.stopRunning();
         } else if (
@@ -285,6 +487,7 @@ export class TimerEngine {
               });
             if (
               this.snapshot.state === 'HOLDING' &&
+              !this.externalActive &&
               nowMs !== null &&
               nowMs - this.holdStartedMs >= this.holdMs
             )
@@ -331,6 +534,41 @@ export class TimerEngine {
           durationMs,
           source: this.source,
           clockSource: 'DISPATCH',
+          interrupted: this.snapshot.interrupted,
+        })
+      : null;
+    this.update({
+      state: 'STOPPED',
+      durationMs,
+      result,
+      clockInvalid: !valid,
+      needsReview: !valid || this.snapshot.interrupted,
+    });
+    return this.snapshot;
+  }
+
+  private stopRunningHardware(
+    hardwareDurationMs: number | null,
+  ): TimerSnapshot {
+    const valid =
+      hardwareDurationMs !== null &&
+      Number.isFinite(hardwareDurationMs) &&
+      hardwareDurationMs >= 0 &&
+      hardwareDurationMs <= MAX_DURATION_MS &&
+      !this.snapshot.clockInvalid;
+    const durationMs = valid ? hardwareDurationMs : this.snapshot.durationMs;
+    const result: TimerResult | null = valid
+      ? Object.freeze({
+          id: this.attemptId,
+          ...(this.inspectionMs === null
+            ? {}
+            : {
+                inspectionMs: this.inspectionMs,
+                penalty: inspectionPenalty(this.inspectionMs),
+              }),
+          durationMs,
+          source: 'BLUETOOTH_TIMER',
+          clockSource: 'HARDWARE',
           interrupted: this.snapshot.interrupted,
         })
       : null;

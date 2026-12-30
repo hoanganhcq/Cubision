@@ -42,8 +42,9 @@ const solve = z
       'TOUCH',
       'MOUSE',
       'SMART_CUBE',
+      'BLUETOOTH_TIMER',
     ]),
-    clockSource: z.literal('DISPATCH').nullable(),
+    clockSource: z.enum(['DISPATCH', 'HARDWARE']).nullable(),
     interrupted: z.boolean(),
     penalty: z.enum(['NONE', 'PLUS2', 'DNF']),
     penaltyReason: z.enum(['NONE', 'INSPECTION', 'MANUAL_OVERRIDE']),
@@ -57,7 +58,9 @@ const solve = z
     (s) =>
       (s.source === 'MANUAL' || s.source === 'CSTIMER'
         ? s.clockSource === null && s.inspectionMs === null
-        : s.clockSource === 'DISPATCH' && !!s.scramble.trim()) &&
+        : s.source === 'BLUETOOTH_TIMER'
+          ? s.clockSource === 'HARDWARE' && !!s.scramble.trim()
+          : s.clockSource === 'DISPATCH' && !!s.scramble.trim()) &&
       (s.penaltyReason === 'MANUAL_OVERRIDE' ||
         (s.penaltyReason === 'NONE'
           ? s.penalty === 'NONE' &&
