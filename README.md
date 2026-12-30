@@ -1,5 +1,7 @@
 # Cubision — Core Timer
 
+🌐 **Trang ứng dụng:** [cubision.app](https://cubision.app)
+
 Ứng dụng luyện tập Rubik 3×3 local-first. Đã triển khai timer, kết nối smart cube GAN (Gen2/Gen3/Gen4 gồm GAN i4) qua Web Bluetooth, scramble 333, cube 2D/3D trực tiếp, inspection, phiên, nhập tay, chỉnh phạt, lịch sử, thống kê, cài đặt, sao lưu và PWA; chưa phải toàn bộ MVP. **TASK 06** chuẩn bị Cloudflare Pages Alpha, chưa deploy thật. Không backend, cloud hoặc camera.
 
 ## Chạy local
