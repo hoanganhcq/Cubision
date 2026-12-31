@@ -69,6 +69,18 @@
   );
   const progress = $derived(cube.progress);
   const online = $derived(!keyboard && cube.status === 'Connected');
+  const connecting = $derived(
+    !keyboard && cube.status !== 'Connected' && cube.status !== 'Disconnected',
+  );
+  const batteryTone = $derived(
+    cube.battery === null
+      ? ''
+      : cube.battery > 50
+        ? 'is-high'
+        : cube.battery > 20
+          ? 'is-mid'
+          : 'is-low',
+  );
   const tracking = $derived(online && !cube.syncing && !cube.error && !loading);
 
   let wrongSeq = $state(0);
@@ -190,17 +202,35 @@
     {#if keyboard}<kbd title={t('Hold key or touch this side')}>
         {keyLabel}<Hand size={12} class="touch-hint" />
       </kbd>{:else}
-      <div class="connection" title={cube.name || t(cube.status)}>
-        <Bluetooth size={15} /><span>
+      <div
+        class={[
+          'connection',
+          {
+            'is-connected': online,
+            'is-connecting': connecting,
+            'is-disconnected': !online && !connecting,
+            'is-error': !!cube.error,
+          },
+        ]}
+        title={cube.name || t(cube.status)}
+      >
+        <span class="conn-dot" aria-hidden="true"></span>
+        <Bluetooth size={14} class="conn-bt" />
+        <span class="conn-name">
           {online ? cube.name : t(cube.status)}
         </span>
-        <Battery size={17} />{cube.battery === null ? '—' : cube.battery + '%'}
+        <span class={['conn-battery', batteryTone]}>
+          <Battery size={15} />{cube.battery === null
+            ? '—'
+            : cube.battery + '%'}
+        </span>
         {#if online}<button
+            class="conn-disconnect"
             aria-label={t('Disconnect')}
             title={t('Disconnect')}
             onclick={() => void cube.disconnect()}
           >
-            <Unplug size={16} />
+            <Unplug size={15} />
           </button>{/if}
       </div>
     {/if}
@@ -499,21 +529,103 @@
   }
   .connection {
     color: var(--muted-foreground);
-    font-size: 13px;
-    gap: 5px;
+    font-size: 12.5px;
+    gap: 6px;
     max-width: 100%;
     height: 32px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    backdrop-filter: blur(6px);
+    border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+    transition:
+      border-color var(--fast),
+      background-color var(--fast),
+      color var(--fast);
+  }
+  .connection.is-connected {
+    border-color: color-mix(in srgb, var(--green) 42%, var(--border));
+    color: var(--foreground);
+  }
+  .connection.is-connecting {
+    border-color: color-mix(in srgb, var(--gold) 48%, var(--border));
+    color: var(--gold);
+  }
+  .connection.is-disconnected {
+    border-color: color-mix(in srgb, var(--red) 32%, var(--border));
+  }
+  .connection.is-error {
+    border-color: color-mix(in srgb, var(--red) 55%, var(--border));
+    color: var(--red);
+  }
+  .conn-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--red);
+    opacity: 0.75;
+  }
+  .connection.is-connected .conn-dot {
+    background: var(--green);
+    opacity: 1;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--green) 75%, transparent);
+  }
+  .connection.is-connecting .conn-dot {
+    background: var(--gold);
+    opacity: 1;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--gold) 70%, transparent);
+  }
+  .connection :global(.conn-bt) {
+    color: var(--muted-foreground);
+  }
+  .connection.is-connected :global(.conn-bt) {
+    color: var(--green);
+  }
+  .connection.is-connecting :global(.conn-bt) {
+    color: var(--gold);
+  }
+  .connection.is-disconnected :global(.conn-bt) {
+    color: var(--red);
+    opacity: 0.8;
   }
   .connection :global(svg) {
     flex: none;
   }
-  .connection button {
-    width: 30px;
-    height: 32px;
-  }
-  .connection span {
-    margin-right: 6px;
+  .conn-name {
     max-width: 14ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 550;
+  }
+  .conn-battery {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font: 600 12px/1 var(--mono);
+    color: var(--muted-foreground);
+    padding-left: 4px;
+    border-left: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  }
+  .conn-battery.is-high {
+    color: var(--green);
+  }
+  .conn-battery.is-mid {
+    color: var(--gold);
+  }
+  .conn-battery.is-low {
+    color: var(--red);
+  }
+  .connection .conn-disconnect {
+    width: 26px;
+    height: 26px;
+    margin-right: -4px;
+    color: var(--muted-foreground);
+  }
+  .connection .conn-disconnect:hover {
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 14%, transparent);
   }
   .shared {
     font: 500 clamp(16px, 1.65vw, 30px)/1.55 var(--mono);

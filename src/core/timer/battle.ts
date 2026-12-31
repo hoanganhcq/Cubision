@@ -41,6 +41,8 @@ export function dnf(l: Lane, now: number) {
   l.dnf = true;
   l.stopMs = now;
 }
+const POST_SOLVE_PLUS2_WINDOW_MS = 450;
+
 export function packet(
   r: Round,
   l: Lane,
@@ -49,7 +51,21 @@ export function packet(
   solved: boolean,
 ) {
   advance(r, now);
-  if (l.readyMs === null || l.stopMs !== null) return;
+  if (l.readyMs === null) return;
+  if (l.stopMs !== null) {
+    if (
+      move &&
+      !solved &&
+      !l.dnf &&
+      !l.plus &&
+      l.startMs !== null &&
+      now - l.stopMs >= 0 &&
+      now - l.stopMs <= POST_SOLVE_PLUS2_WINDOW_MS
+    ) {
+      l.plus = true;
+    }
+    return;
+  }
   if (move) {
     if (r.go !== null && now < r.go) {
       l.early = true;

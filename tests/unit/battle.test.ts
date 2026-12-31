@@ -42,3 +42,19 @@ it('Classic keeps a late player outside the first inspection and freezes results
   expect(waiting.plus).toBe(true);
   expect(first.stopMs).toBe(2500);
 });
+it('marks post-solve overshoot move within 450ms as +2 in Battle', () => {
+  const r = round(0, false, false),
+    a = r.lanes[0]!,
+    b = r.lanes[1]!;
+  packet(r, a, 100, true, false);
+  packet(r, a, 1000, true, true);
+  expect(a.stopMs).toBe(1000);
+  expect(a.plus).toBe(false);
+  packet(r, a, 1350, true, false);
+  expect(a.plus).toBe(true);
+  expect(a.stopMs).toBe(1000);
+  packet(r, b, 100, true, false);
+  packet(r, b, 1000, true, true);
+  packet(r, b, 1600, true, false);
+  expect(b.plus).toBe(false);
+});

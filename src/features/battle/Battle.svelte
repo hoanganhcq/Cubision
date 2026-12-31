@@ -138,7 +138,24 @@
     const result = score(active, keyboard);
     if (!result) return;
     untrack(() => {
-      if (last) return;
+      if (last) {
+        if (
+          last.results[0]?.cs === result.results[0]?.cs &&
+          last.results[1]?.cs === result.results[1]?.cs &&
+          last.results[0]?.plus === result.results[0]?.plus &&
+          last.results[1]?.plus === result.results[1]?.plus &&
+          last.winner === result.winner
+        )
+          return;
+        const updated: Row = { ...last, ...result };
+        history = [updated, ...history.slice(1)];
+        void save(updated);
+        if (champion >= 0) {
+          settings.close();
+          summary.showModal();
+        }
+        return;
+      }
       const row: Row = {
         ...result,
         id: matchId + ':' + number,
