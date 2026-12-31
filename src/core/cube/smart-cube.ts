@@ -148,6 +148,14 @@ export type CubingTransformationState = {
 };
 
 const FACES: readonly Face[] = ['U', 'R', 'F', 'D', 'L', 'B'];
+const FACE_AXIS: Record<Face, 'UD' | 'RL' | 'FB'> = {
+  U: 'UD',
+  D: 'UD',
+  R: 'RL',
+  L: 'RL',
+  F: 'FB',
+  B: 'FB',
+};
 const FACE_OFFSET: Record<Face, number> = {
   U: 0,
   R: 9,
@@ -437,6 +445,17 @@ function appendSimplifiedTurn(
 export type SmartScramblePhase =
   'SYNCING' | 'UNSOLVED' | 'SCRAMBLING' | 'READY';
 
+/**
+ * A scramble move that was turned ahead of `completedMoves` because it sits on
+ * the opposite face of the same axis (e.g. `B2 F2`): such moves commute, so
+ * the cuber may perform them in any order.
+ */
+export interface SmartAheadMove {
+  readonly index: number;
+  /** True when only one quarter of an X2 move has been turned. */
+  readonly half: boolean;
+}
+
 export interface SmartScrambleSnapshot {
   readonly phase: SmartScramblePhase;
   readonly scramble: string;
@@ -445,6 +464,8 @@ export interface SmartScrambleSnapshot {
   readonly currentFacelets: string | null;
   readonly completedMoves: number;
   readonly halfTurnPending: boolean;
+  /** Commuting opposite-face moves already turned out of order (see SmartAheadMove). */
+  readonly aheadMoves: readonly SmartAheadMove[];
   readonly correctionMoves: readonly string[];
 }
 
@@ -452,6 +473,38 @@ export interface SmartMoveOutcome {
   readonly snapshot: SmartScrambleSnapshot;
   readonly justMatchedScramble: boolean;
   readonly isSolved: boolean;
+}
+
+interface PartialTurnOption {
+  readonly turn: CubeTurn | null;
+  readonly status: 'none' | 'half' | 'done';
+}
+
+interface TrackerMatch {
+  readonly step: number;
+  readonly halfTurn: boolean;
+  readonly ahead: readonly SmartAheadMove[];
+  /** Turns applied on top of prefixes[step] to reach the matched state. */
+  readonly remainder: readonly CubeTurn[];
+}
+
+const NO_AHEAD: readonly SmartAheadMove[] = Object.freeze([]);
+
+function quarterTurn(face: Face, quarterTurns: 1 | 3): CubeTurn {
+  return { face, quarterTurns, notation: formatTurn(face, quarterTurns) };
+}
+
+/** Half-way states of an X2 move: one quarter turn in either direction. */
+function halfTurnOptions(expected: CubeTurn): PartialTurnOption[] {
+  if (expected.quarterTurns !== 2) return [];
+  return [
+    { turn: quarterTurn(expected.face, 1), status: 'half' },
+    { turn: quarterTurn(expected.face, 3), status: 'half' },
+  ];
+}
+
+export function isOppositeFace(a: Face, b: Face): boolean {
+  return a !== b && FACE_AXIS[a] === FACE_AXIS[b];
 }
 
 /** Pure tracker matching physical smart-cube facelets/moves against a target 3x3 scramble. */
@@ -517,19 +570,22 @@ export class SmartScrambleTracker {
     const previousPhase = this.snapshot.phase;
     this.currentFacelets = applyTurn(this.currentFacelets, turn);
 
-    const matched = this.matchPrefixOrHalf(this.currentFacelets);
+    const matched = this.matchProgress(this.currentFacelets);
     if (matched !== null) {
-      this.anchorStep = matched.step;
-      this.offTrackTurns = matched.halfTurn ? [matched.halfRemainderTurn] : [];
-      this.snapshot = this.buildSnapshot(matched.step, matched.halfTurn, []);
+      this.acceptMatch(matched);
     } else if (this.anchorStep >= 0) {
       this.offTrackTurns = appendSimplifiedTurn(this.offTrackTurns, turn);
       const corrections = [...this.offTrackTurns]
         .reverse()
         .map((t) => invertTurn(t).notation);
-      this.snapshot = this.buildSnapshot(this.anchorStep, false, corrections);
+      this.snapshot = this.buildSnapshot(
+        this.anchorStep,
+        false,
+        NO_AHEAD,
+        corrections,
+      );
     } else {
-      this.snapshot = this.buildSnapshot(0, false, []);
+      this.snapshot = this.buildSnapshot();
     }
 
     return {
@@ -549,54 +605,93 @@ export class SmartScrambleTracker {
       this.snapshot = this.buildSnapshot();
       return;
     }
-    const matched = this.matchPrefixOrHalf(this.currentFacelets);
+    const matched = this.matchProgress(this.currentFacelets);
     if (matched !== null) {
-      this.anchorStep = matched.step;
-      this.offTrackTurns = matched.halfTurn ? [matched.halfRemainderTurn] : [];
-      this.snapshot = this.buildSnapshot(matched.step, matched.halfTurn, []);
+      this.acceptMatch(matched);
       return;
     }
     this.anchorStep = -1;
     this.offTrackTurns = [];
-    this.snapshot = this.buildSnapshot(0, false, []);
+    this.snapshot = this.buildSnapshot();
   }
 
-  private matchPrefixOrHalf(
-    facelets: string,
-  ):
-    | { step: number; halfTurn: false }
-    | { step: number; halfTurn: true; halfRemainderTurn: CubeTurn }
-    | null {
+  private acceptMatch(matched: TrackerMatch): void {
+    this.anchorStep = matched.step;
+    this.offTrackTurns = [...matched.remainder];
+    this.snapshot = this.buildSnapshot(
+      matched.step,
+      matched.halfTurn,
+      matched.ahead,
+      [],
+    );
+  }
+
+  private matchProgress(facelets: string): TrackerMatch | null {
     if (this.moves.length === 0) {
-      return isSolvedFacelets(facelets) ? { step: 0, halfTurn: false } : null;
+      return isSolvedFacelets(facelets)
+        ? { step: 0, halfTurn: false, ahead: NO_AHEAD, remainder: [] }
+        : null;
     }
     const target = this.prefixes[this.moves.length]!;
     if (facelets === target) {
-      return { step: this.moves.length, halfTurn: false };
+      return {
+        step: this.moves.length,
+        halfTurn: false,
+        ahead: NO_AHEAD,
+        remainder: [],
+      };
     }
     for (let k = this.moves.length - 1; k >= 0; k--) {
       const prefix = this.prefixes[k]!;
       if (facelets === prefix) {
-        return { step: k, halfTurn: false };
+        return { step: k, halfTurn: false, ahead: NO_AHEAD, remainder: [] };
       }
       const expected = this.moves[k]!;
-      if (expected.quarterTurns === 2) {
-        const cwTurn: CubeTurn = {
-          face: expected.face,
-          quarterTurns: 1,
-          notation: expected.face,
-        };
-        if (facelets === applyTurn(prefix, cwTurn)) {
-          return { step: k, halfTurn: true, halfRemainderTurn: cwTurn };
+      for (const option of halfTurnOptions(expected)) {
+        if (facelets === applyTurn(prefix, option.turn!)) {
+          return {
+            step: k,
+            halfTurn: true,
+            ahead: NO_AHEAD,
+            remainder: [option.turn!],
+          };
         }
-        const ccwTurn: CubeTurn = {
-          face: expected.face,
-          quarterTurns: 3,
-          notation: `${expected.face}'`,
+      }
+      const parallel = this.matchParallel(facelets, k);
+      if (parallel !== null) return parallel;
+    }
+    return null;
+  }
+
+  /**
+   * Moves k and k+1 on opposite faces of one axis commute, so turning k+1
+   * (fully or half) before finishing k is still on track.
+   */
+  private matchParallel(facelets: string, k: number): TrackerMatch | null {
+    const first = this.moves[k]!;
+    const second = this.moves[k + 1];
+    if (!second || !isOppositeFace(first.face, second.face)) return null;
+    const prefix = this.prefixes[k]!;
+    const firstOptions: PartialTurnOption[] = [
+      { turn: null, status: 'none' },
+      ...halfTurnOptions(first),
+    ];
+    const secondOptions: PartialTurnOption[] = [
+      { turn: second, status: 'done' },
+      ...halfTurnOptions(second),
+    ];
+    for (const a of firstOptions) {
+      const base = a.turn ? applyTurn(prefix, a.turn) : prefix;
+      for (const b of secondOptions) {
+        if (facelets !== applyTurn(base, b.turn!)) continue;
+        return {
+          step: k,
+          halfTurn: a.status === 'half',
+          ahead: Object.freeze([
+            Object.freeze({ index: k + 1, half: b.status === 'half' }),
+          ]),
+          remainder: a.turn ? [a.turn, b.turn!] : [b.turn!],
         };
-        if (facelets === applyTurn(prefix, ccwTurn)) {
-          return { step: k, halfTurn: true, halfRemainderTurn: ccwTurn };
-        }
       }
     }
     return null;
@@ -605,6 +700,7 @@ export class SmartScrambleTracker {
   private buildSnapshot(
     completedMoves = 0,
     halfTurnPending = false,
+    aheadMoves: readonly SmartAheadMove[] = NO_AHEAD,
     correctionMoves: readonly string[] = [],
   ): SmartScrambleSnapshot {
     const targetFacelets = this.prefixes[this.moves.length] ?? SOLVED_FACELETS;
@@ -629,6 +725,7 @@ export class SmartScrambleTracker {
       currentFacelets: this.currentFacelets,
       completedMoves: phase === 'READY' ? this.moves.length : completedMoves,
       halfTurnPending: phase === 'SCRAMBLING' && halfTurnPending,
+      aheadMoves: phase === 'SCRAMBLING' ? aheadMoves : NO_AHEAD,
       correctionMoves: phase === 'SCRAMBLING' ? correctionMoves : [],
     });
   }

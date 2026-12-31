@@ -8,6 +8,26 @@ export interface ScrambleProgressInfo {
   readonly ratio: number;
 }
 
+/** Fully turned moves, counting commuting opposite-face moves done ahead. */
+function doneCount(snapshot: SmartScrambleSnapshot): number {
+  if (snapshot.correctionMoves.length > 0) return snapshot.completedMoves;
+  return (
+    snapshot.completedMoves +
+    snapshot.aheadMoves.filter((move) => !move.half).length
+  );
+}
+
+/** Quarter turns of X2 moves still awaiting their second half. */
+function halfCount(snapshot: SmartScrambleSnapshot): number {
+  if (snapshot.phase !== 'SCRAMBLING' || snapshot.correctionMoves.length > 0) {
+    return 0;
+  }
+  return (
+    (snapshot.halfTurnPending ? 1 : 0) +
+    snapshot.aheadMoves.filter((move) => move.half).length
+  );
+}
+
 export function scrambleProgress(
   snapshot: SmartScrambleSnapshot | null,
 ): ScrambleProgressInfo {
@@ -18,13 +38,8 @@ export function scrambleProgress(
   if (snapshot.phase === 'READY') {
     return { completed: total, total, ratio: 1 };
   }
-  const completed = Math.max(0, Math.min(total, snapshot.completedMoves));
-  const half =
-    snapshot.phase === 'SCRAMBLING' &&
-    snapshot.halfTurnPending &&
-    snapshot.correctionMoves.length === 0
-      ? 0.5
-      : 0;
+  const completed = Math.max(0, Math.min(total, doneCount(snapshot)));
+  const half = halfCount(snapshot) * 0.5;
   return {
     completed,
     total,
@@ -55,16 +70,12 @@ export function detectScrambleCue(
   if (next.correctionMoves.length < prev.correctionMoves.length) {
     return 'undo';
   }
-  if (next.completedMoves > prev.completedMoves) {
+  const prevDone = doneCount(prev);
+  const nextDone = doneCount(next);
+  if (nextDone > prevDone) {
     return 'step';
   }
-  if (
-    next.phase === 'SCRAMBLING' &&
-    next.halfTurnPending &&
-    !prev.halfTurnPending &&
-    next.completedMoves === prev.completedMoves &&
-    next.correctionMoves.length === 0
-  ) {
+  if (nextDone === prevDone && halfCount(next) > halfCount(prev)) {
     return 'half';
   }
   return null;
@@ -86,6 +97,8 @@ export function tokenTier(
     if (snapshot.correctionMoves.length > 0) return 'plain';
     return snapshot.halfTurnPending ? 'half' : 'next';
   }
+  const ahead = snapshot.aheadMoves.find((move) => move.index === index);
+  if (ahead) return ahead.half ? 'half' : 'done';
   if (index <= snapshot.completedMoves + 2) return 'upcoming';
   return 'far';
 }

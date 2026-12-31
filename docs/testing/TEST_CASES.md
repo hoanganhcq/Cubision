@@ -1196,6 +1196,8 @@ Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../.
 
 Unit ([smart-cube.test.ts](../../tests/unit/smart-cube.test.ts)): kiểm tra `detectScrambleCue` (`step`/`half`/`wrong`/`undo`/`ready`/`null`), `scrambleProgress` (kể cả +0.5 khi `halfTurnPending`) và phân tầng `tokenTier`. E2E ([smart-cube.spec.ts](../../tests/e2e/smart-cube.spec.ts)): kiểm tra trên cả Timer và Battle (mock GAN Gen4) spotlight hiển thị, thanh tiến độ & bộ đếm, chip hoàn tác `↩` khi xoay nhầm, trạng thái nửa bước `is-half`, `data-smart-phase="ready"` khi khớp scramble mà không phá bố cục hoặc remount khối 3D; xác nhận sau khi hoàn tất lượt giải smart cube, toàn bộ cụm Scramble/3D/Timer/CFOP/Quick actions/Metrics nằm gọn trong viewport `1280×680`, `1440×740`, `1920×940` và modal chi tiết CFOP (`dialog.cfop-dialog`) mở/đóng 7 dòng bình thường. Chưa kiểm âm thanh và BLE trên thiết bị thật.
 
+Bước đối mặt (2026-12-31), unit [smart-cube.test.ts](../../tests/unit/smart-cube.test.ts): `F2` trước `B2` vẫn đúng hướng (`aheadMoves`, tier `done`, bộ đếm 2), nửa bước `B'` báo cue `half`, `D` trước `U'` rồi khớp `READY`; xen kẽ `F`/`B` của `B2 F2` báo `½` cả hai, xoay nhầm rồi hoàn tác trở lại trạng thái đối mặt; bước kề khác trục (`R U` xoay `U` trước) vẫn là bước sai. Chưa kiểm BLE thật.
+
 ## Solve Details Dialog Refresh (2026-12-31)
 
 E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts), [settings.spec.ts](../../tests/e2e/settings.spec.ts)): kiểm tra cụm radio phạt `OK`/`+2`/`DNF` cập nhật xem trước trực tiếp, hình Cube 2D trong hộp thoại chi tiết, nút `Lưu` vô hiệu khi chưa thay đổi và lưu chính xác phạt/ghi chú qua reload.

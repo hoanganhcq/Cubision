@@ -275,9 +275,9 @@
         </strong>
       {:else if progress.moves.length}
         <span class="battle-step-count">
-          {progress.completedMoves} / {progress.moves.length}
+          {scrambleProgress(progress).completed} / {progress.moves.length}
         </span>
-        {#if progress.halfTurnPending}
+        {#if progress.halfTurnPending || progress.aheadMoves.some((m) => m.half)}
           <span class="battle-half-pill">· {t('Half turn')} ½</span>{/if}
       {/if}
     {/if}

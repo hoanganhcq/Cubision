@@ -194,6 +194,79 @@ describe('SmartScrambleTracker — guided scramble, half-turns, and mistake reco
     expect(snap.phase).toBe('UNSOLVED');
   });
 
+  it('accepts consecutive opposite-face moves in either order, including half turns', () => {
+    const tracker = new SmartScrambleTracker();
+    tracker.setScramble("R B2 F2 U' D");
+    tracker.syncFacelets(SOLVED_FACELETS);
+    tracker.applyMove('R');
+
+    // F2 before B2: still on track, spotlight stays on B2, F2 shown as done.
+    let out = tracker.applyMove('F2');
+    expect(out.snapshot.completedMoves).toBe(1);
+    expect(out.snapshot.correctionMoves).toEqual([]);
+    expect(out.snapshot.aheadMoves).toEqual([{ index: 2, half: false }]);
+    expect(tokenTier(1, out.snapshot, true)).toBe('next');
+    expect(tokenTier(2, out.snapshot, true)).toBe('done');
+    expect(scrambleProgress(out.snapshot).completed).toBe(2);
+
+    // Half of B2, then the rest — both commuting moves complete.
+    const beforeHalf = out.snapshot;
+    out = tracker.applyMove("B'");
+    expect(out.snapshot.halfTurnPending).toBe(true);
+    expect(out.snapshot.aheadMoves).toEqual([{ index: 2, half: false }]);
+    expect(detectScrambleCue(beforeHalf, out.snapshot)).toBe('half');
+    out = tracker.applyMove("B'");
+    expect(out.snapshot.completedMoves).toBe(3);
+    expect(out.snapshot.aheadMoves).toEqual([]);
+
+    // D before U', then U' → READY.
+    out = tracker.applyMove('D');
+    expect(out.snapshot.completedMoves).toBe(3);
+    expect(out.snapshot.aheadMoves).toEqual([{ index: 4, half: false }]);
+    expect(tracker.applyMove("U'").justMatchedScramble).toBe(true);
+  });
+
+  it('tracks interleaved quarter turns of two opposite X2 moves and recovers from mistakes', () => {
+    const tracker = new SmartScrambleTracker();
+    tracker.setScramble('B2 F2 L');
+    tracker.syncFacelets(SOLVED_FACELETS);
+
+    let out = tracker.applyMove('F');
+    expect(out.snapshot.completedMoves).toBe(0);
+    expect(out.snapshot.halfTurnPending).toBe(false);
+    expect(out.snapshot.aheadMoves).toEqual([{ index: 1, half: true }]);
+    expect(tokenTier(1, out.snapshot, true)).toBe('half');
+
+    out = tracker.applyMove('B');
+    expect(out.snapshot.halfTurnPending).toBe(true);
+    expect(out.snapshot.aheadMoves).toEqual([{ index: 1, half: true }]);
+    expect(scrambleProgress(out.snapshot).ratio).toBeCloseTo(1 / 3);
+
+    // Wrong turn while out of order, then undo it.
+    out = tracker.applyMove('U');
+    expect(out.snapshot.correctionMoves[0]).toBe("U'");
+    expect(out.snapshot.aheadMoves).toEqual([]);
+    out = tracker.applyMove("U'");
+    expect(out.snapshot.correctionMoves).toEqual([]);
+    expect(out.snapshot.aheadMoves).toEqual([{ index: 1, half: true }]);
+
+    tracker.applyMove('F');
+    out = tracker.applyMove('B');
+    expect(out.snapshot.completedMoves).toBe(2);
+    expect(tracker.applyMove('L').snapshot.phase).toBe('READY');
+  });
+
+  it('does not let non-opposite consecutive moves be turned out of order', () => {
+    const tracker = new SmartScrambleTracker();
+    tracker.setScramble('R U');
+    tracker.syncFacelets(SOLVED_FACELETS);
+    const out = tracker.applyMove('U');
+    expect(out.snapshot.aheadMoves).toEqual([]);
+    expect(out.snapshot.phase).toBe('SCRAMBLING');
+    expect(out.snapshot.correctionMoves).toEqual(["U'"]);
+    expect(out.snapshot.completedMoves).toBe(0);
+  });
+
   it('transitions from UNSOLVED to SCRAMBLING once solved or reset', () => {
     const tracker = new SmartScrambleTracker();
     tracker.setScramble('U R');

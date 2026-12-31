@@ -141,6 +141,8 @@ Cài đặt → Timer (`timerColor`) và Cài đặt → Scramble (`scrambleColo
 
 Áp dụng cho cả Timer và Battle khi smart cube đang theo dõi scramble: `SmartScrambleTokens` hiển thị spotlight trượt theo bước hiện tại, phân cấp lookahead 2 bước kế, chỉ báo bước đôi dang dở (`½` + thanh 50% màu vàng), thanh tiến độ đáy + bộ đếm, lóe viền xanh khi `READY`, rung nhẹ 230ms + chip hoàn tác `↩` khi xoay nhầm (giữ nguyên giới hạn >12 bước) và âm thanh tổng hợp offline Web Audio (`scrambleSound`, mặc định `true`, dùng chung `volume`, stereo trái/phải trong Battle). Tôn trọng `Reduce motion`; không đổi FSM, clock hay IndexedDB version. Chưa kiểm thiết bị BLE thật.
 
+Bước đối mặt liên tiếp cùng trục (vd `B2 F2`) được xoay theo thứ tự bất kỳ, kể cả xen kẽ nửa bước; snapshot `aheadMoves` báo bước kế đã làm trước, `completedMoves` giữ bước đầu chưa xong. Bước kề khác trục vẫn theo thứ tự.
+
 ## Panel Transparency — 2026-12-31
 
 Cài đặt → Hiển thị bổ sung `panelTransparency` (`null` mặc định theo theme/hình nền hoặc số nguyên `0..100`% độ trong suốt) kèm thanh kéo, nút `Mặc định` và xem trước trực tiếp. Áp dụng đồng nhất cho toàn bộ ô khung chứa ở 3 tab Timer (`.history-panel`, `.preview-panel`, `.pb-panel`, và `.scramble-panel` khi có hình nền tùy chỉnh), History (`.page .history-panel`) và Statistics (`.dashboard > .overview`, `.dashboard > .panel`); giữ nguyên nền đặc của hộp thoại modal (`dialog.panel`), menu Bluetooth và Battle. Không đổi IndexedDB version; backup JSON v1 thiếu trường mặc định `null`.

@@ -15,6 +15,7 @@
     X,
   } from '@lucide/svelte';
   import { normalizeMacAddress } from '../../adapters/bluetooth/gan-cube';
+  import { scrambleProgress } from '../../core/cube/scramble-feedback';
   import Button from '../../ui/button/Button.svelte';
   import { t } from '../../ui/i18n.svelte';
   import type { SmartCubeController } from './smart-cube.svelte';
@@ -159,7 +160,7 @@
       case 'SCRAMBLING':
         return (
           t('Follow scramble on cube') +
-          ` (${cube.scrambleState.completedMoves}/${cube.scrambleState.moves.length})`
+          ` (${scrambleProgress(cube.scrambleState).completed}/${cube.scrambleState.moves.length})`
         );
       case 'READY':
         return t('Scrambled · Turn cube to start');
