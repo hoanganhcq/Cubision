@@ -10,6 +10,8 @@
     Check,
     ChevronLeft,
     ChevronRight,
+    ChevronsLeft,
+    ChevronsRight,
     Clock,
     Copy,
     Eye,
@@ -19,6 +21,8 @@
     Mouse,
     Pencil,
     Plus,
+    RotateCcw,
+    Search,
     Timer,
     Trash2,
     TriangleAlert,
@@ -47,7 +51,11 @@
   let query = $state(''),
     filter = $state(''),
     source = $state(''),
-    sort = $state('new');
+    sort = $state('new'),
+    rangeMetric = $state<'time' | 'ao5' | 'ao12'>('time'),
+    minText = $state(''),
+    maxText = $state(''),
+    pageSize = $state<30 | 50 | 100>(30);
   let {
     full = false,
     collapsed = false,
@@ -81,15 +89,76 @@
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let entry: HTMLDialogElement;
   let page = $state(0);
+  function parseFilterBound(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const match = /^(?:(\d+):([0-5]\d)|(\d+))(?:\.(\d{1,3}))?$/.exec(trimmed);
+    if (!match) return null;
+    const ms =
+      (Number(match[1] ?? 0) * 60 + Number(match[2] ?? match[3])) * 1000 +
+      Number((match[4] ?? '').padEnd(3, '0'));
+    return ms <= 86400000 ? ms : null;
+  }
+  const minBound = $derived(parseFilterBound(minText));
+  const maxBound = $derived(parseFilterBound(maxText));
+  const minInvalid = $derived(minText.trim().length > 0 && minBound === null);
+  const maxInvalid = $derived(maxText.trim().length > 0 && maxBound === null);
+  const hasRangeFilter = $derived(minBound !== null || maxBound !== null);
+  const hasActiveFilters = $derived(
+    Boolean(
+      query.trim() ||
+      filter ||
+      source ||
+      sort !== 'new' ||
+      minText.trim() ||
+      maxText.trim(),
+    ),
+  );
+  function clearFilters() {
+    query = '';
+    filter = '';
+    source = '';
+    sort = 'new';
+    rangeMetric = 'time';
+    minText = '';
+    maxText = '';
+    page = 0;
+  }
   const filtered = $derived.by(() => {
     if (!full) return solves;
     const q = query.trim().toLowerCase();
-    const items = solves.filter(
-      (s) =>
-        (!filter || s.penalty === filter) &&
-        (!source || s.source === source) &&
-        (!q || (s.comment + ' ' + s.scramble).toLowerCase().includes(q)),
-    );
+    const ao5Values =
+      hasRangeFilter && rangeMetric === 'ao5'
+        ? store.stats.metric(5).values
+        : null;
+    const ao12Values =
+      hasRangeFilter && rangeMetric === 'ao12'
+        ? store.stats.metric(12).values
+        : null;
+    const items = solves.filter((s) => {
+      if (filter && s.penalty !== filter) return false;
+      if (source && s.source !== source) return false;
+      if (q && !(s.comment + ' ' + s.scramble).toLowerCase().includes(q))
+        return false;
+      if (hasRangeFilter) {
+        let val: number | null | undefined;
+        if (rangeMetric === 'time') {
+          val = score(s);
+        } else {
+          const idx = store.stats.index.get(s.id);
+          val =
+            idx === undefined
+              ? undefined
+              : rangeMetric === 'ao5'
+                ? ao5Values?.[idx]
+                : ao12Values?.[idx];
+        }
+        if (val === null || val === undefined) return false;
+        if (minBound !== null && val < minBound) return false;
+        if (maxBound !== null && val > maxBound) return false;
+      }
+      return true;
+    });
     if (sort === 'old') items.reverse();
     if (sort === 'fast' || sort === 'slow')
       items.sort(
@@ -99,10 +168,49 @@
       );
     return items;
   });
+  const filteredStats = $derived.by(() => {
+    if (!full || !hasActiveFilters || !filtered.length) return null;
+    let best: number | undefined;
+    let sum = 0;
+    let valid = 0;
+    let dnf = 0;
+    for (const s of filtered) {
+      const ms = score(s);
+      if (ms === null) {
+        dnf++;
+      } else {
+        valid++;
+        sum += ms;
+        if (best === undefined || ms < best) best = ms;
+      }
+    }
+    return {
+      total: filtered.length,
+      best,
+      mean: valid ? Math.round(sum / valid / 10) * 10 : undefined,
+      dnf,
+    };
+  });
   const columns: Size[] = [5, 12];
-  const offset = $derived(
-    Math.min(page, Math.max(0, Math.floor((filtered.length - 1) / 30))) * 30,
+  const activePageSize = $derived(full ? pageSize : 30);
+  const totalPages = $derived(
+    Math.max(1, Math.ceil(filtered.length / activePageSize)),
   );
+  const currentPage = $derived(Math.min(page, totalPages - 1));
+  const offset = $derived(currentPage * activePageSize);
+  const rangeStart = $derived(filtered.length ? offset + 1 : 0);
+  const rangeEnd = $derived(Math.min(filtered.length, offset + activePageSize));
+  let pageInput = $derived(String(currentPage + 1));
+  function commitPageInput() {
+    const parsed = Number.parseInt(pageInput.trim(), 10);
+    if (!Number.isFinite(parsed)) {
+      pageInput = String(currentPage + 1);
+      return;
+    }
+    const clamped = Math.max(1, Math.min(totalPages, parsed));
+    page = clamped - 1;
+    pageInput = String(clamped);
+  }
   function clearCopyTimer() {
     clearTimeout(copyTimer);
     copyTimer = undefined;
@@ -144,7 +252,12 @@
     { anchor: string; first: string; marks: Map<string, boolean> } | undefined
   >();
   const contiguous = $derived(
-    !full || (sort === 'new' && !query.trim() && !filter && !source),
+    !full ||
+      (sort === 'new' &&
+        !query.trim() &&
+        !filter &&
+        !source &&
+        !hasRangeFilter),
   );
   function previewWindow(n: Size, index: number) {
     const d = store.stats.metric(n).at(store.stats.rows, index);
@@ -314,52 +427,152 @@
     </button>
   </div>
   {#if full}<div class="filters" oninput={() => (page = 0)}>
-      <input placeholder={t('Search notes or scramble')} bind:value={query} />
-      <FilterSelect
-        label={t('Filter penalties')}
-        bind:value={filter}
-        onchange={() => (page = 0)}
-        options={[
-          { value: '', label: t('All penalties') },
-          ...['NONE', 'PLUS2', 'DNF'].map((value) => ({ value, label: value })),
-        ]}
-      />
-      <FilterSelect
-        label={t('Source')}
-        bind:value={source}
-        onchange={() => (page = 0)}
-        options={[
-          { value: '', label: t('All sources') },
-          ...[
-            'KEYBOARD',
-            'TOUCH',
-            'MOUSE',
-            'SMART_CUBE',
-            'BLUETOOTH_TIMER',
-            'MANUAL',
-            'CSTIMER',
-          ].map((value) => ({ value, label: value })),
-        ]}
-      />
-      <FilterSelect
-        label={t('Sort')}
-        bind:value={sort}
-        onchange={() => (page = 0)}
-        options={[
-          { value: 'new', label: t('Newest') },
-          { value: 'old', label: t('Oldest') },
-          { value: 'fast', label: t('Fastest') },
-          { value: 'slow', label: t('Slowest') },
-        ]}
-      />
-      <span>{filtered.length} {t('results')}</span>
-    </div>{/if}
-  {#if filtered.length > 30}<div class="history-pager">
-      <button disabled={!offset} onclick={() => (page = offset / 30 - 1)}>
+      <div class="history-search">
+        <Search size={14} class="history-search-icon" aria-hidden="true" />
+        <input placeholder={t('Search notes or scramble')} bind:value={query} />
+        {#if query}
+          <button
+            type="button"
+            class="history-search-clear"
+            aria-label={t('Clear search')}
+            onclick={() => {
+              query = '';
+              page = 0;
+            }}
+          >
+            <X size={13} />
+          </button>
+        {/if}
+      </div>
+      <div
+        class={['history-range-group', { 'is-active': hasRangeFilter }]}
+        role="group"
+        aria-label={t('Filter by metric')}
+      >
+        <div
+          class="history-range-metric"
+          role="radiogroup"
+          aria-label={t('Filter by metric')}
+        >
+          {#each [['time', t('Time')], ['ao5', 'Ao5'], ['ao12', 'Ao12']] as const as [val, text] (val)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={rangeMetric === val}
+              class={{ selected: rangeMetric === val }}
+              onclick={() => {
+                rangeMetric = val;
+                page = 0;
+              }}
+            >
+              {text}
+            </button>
+          {/each}
+        </div>
+        <input
+          type="text"
+          inputmode="decimal"
+          class="history-bound-input"
+          aria-label={t('Min time')}
+          aria-invalid={minInvalid || undefined}
+          placeholder="0.00"
+          bind:value={minText}
+        />
+        <span class="history-range-sep" aria-hidden="true">–</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          class="history-bound-input"
+          aria-label={t('Max time')}
+          aria-invalid={maxInvalid || undefined}
+          placeholder="15.00"
+          bind:value={maxText}
+        />
+      </div>
+      <div class={['history-filter-slot', { 'is-active': filter !== '' }]}>
+        <FilterSelect
+          label={t('Filter penalties')}
+          bind:value={filter}
+          onchange={() => (page = 0)}
+          options={[
+            { value: '', label: t('All penalties') },
+            ...['NONE', 'PLUS2', 'DNF'].map((value) => ({
+              value,
+              label: value,
+            })),
+          ]}
+        />
+      </div>
+      <div class={['history-filter-slot', { 'is-active': source !== '' }]}>
+        <FilterSelect
+          label={t('Source')}
+          bind:value={source}
+          onchange={() => (page = 0)}
+          options={[
+            { value: '', label: t('All sources') },
+            ...[
+              'KEYBOARD',
+              'TOUCH',
+              'MOUSE',
+              'SMART_CUBE',
+              'BLUETOOTH_TIMER',
+              'MANUAL',
+              'CSTIMER',
+            ].map((value) => ({ value, label: value })),
+          ]}
+        />
+      </div>
+      <div class={['history-filter-slot', { 'is-active': sort !== 'new' }]}>
+        <FilterSelect
+          label={t('Sort')}
+          bind:value={sort}
+          onchange={() => (page = 0)}
+          options={[
+            { value: 'new', label: t('Newest') },
+            { value: 'old', label: t('Oldest') },
+            { value: 'fast', label: t('Fastest') },
+            { value: 'slow', label: t('Slowest') },
+          ]}
+        />
+      </div>
+      <span class="history-count-pill">
+        {filtered.length.toLocaleString(locale.language)}
+        {t('results')}
+      </span>
+      {#if hasActiveFilters}
+        <button type="button" class="history-clear-btn" onclick={clearFilters}>
+          <RotateCcw size={13} />{t('Clear filters')}
+        </button>
+      {/if}
+    </div>
+    {#if filteredStats}
+      <div
+        class="history-summary-bar"
+        role="status"
+        aria-label={t('Filtered summary')}
+      >
+        <span>
+          {t('Best')}:
+          <strong class="is-gold">{display(filteredStats.best)}</strong>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {t('Mean')}: <strong>{display(filteredStats.mean)}</strong>
+        </span>
+        {#if filteredStats.dnf > 0}
+          <span aria-hidden="true">·</span>
+          <span>
+            DNF: <strong class="is-danger">{filteredStats.dnf}</strong>
+          </span>
+        {/if}
+      </div>
+    {/if}{/if}
+  {#if !full && filtered.length > 30}<div class="history-pager">
+      <button disabled={!offset} onclick={() => (page = currentPage - 1)}>
         {t('Newer')}
       </button><button
-        disabled={offset + 30 >= filtered.length}
-        onclick={() => (page = offset / 30 + 1)}
+        disabled={offset + activePageSize >= filtered.length}
+        onclick={() => (page = currentPage + 1)}
       >
         {t('Older')}
       </button>
@@ -383,7 +596,7 @@
         </thead>
         <tbody>
           {#each filtered
-            .slice(Math.max(0, filtered.length - offset - 30), filtered.length - offset)
+            .slice(Math.max(0, filtered.length - offset - activePageSize), filtered.length - offset)
             .reverse()
             .map( (solve) => ({ solve, index: store.stats.index.get(solve.id) ?? 0 }) ) as { solve, index } (solve.id)}
             <tr
@@ -440,9 +653,11 @@
                     </button>{/if}
                 </td>
               {/each}
-              {#if full}<td>
+              {#if full}<td class="history-date">
                   {new Date(solve.solvedAt).toLocaleString(locale.language)}
-                </td><td>{solve.comment}</td>
+                </td><td class="history-comment">
+                  {solve.comment || '—'}
+                </td>
                 {#if solve.sessionId === store.current?.id}<td
                     class="row-actions-cell"
                   >
@@ -485,7 +700,95 @@
           <Timer size={32} strokeWidth={1.4} />
           <p>{t('No solves yet')}</p>
         </div>{/if}
-    </div>{/if}
+    </div>
+    {#if full && filtered.length > 0}
+      <div class="history-footer">
+        <span class="history-range-info">
+          {rangeStart.toLocaleString(locale.language)}–{rangeEnd.toLocaleString(
+            locale.language,
+          )} / {filtered.length.toLocaleString(locale.language)}
+        </span>
+        <div class="history-pager history-footer-pager">
+          <button
+            type="button"
+            disabled={currentPage === 0}
+            aria-label={t('First page')}
+            title={t('First page')}
+            onclick={() => (page = 0)}
+          >
+            <ChevronsLeft size={14} />
+          </button>
+          <button
+            type="button"
+            disabled={currentPage === 0}
+            onclick={() => (page = currentPage - 1)}
+          >
+            {t('Newer')}
+          </button>
+          <span class="history-page-indicator">
+            <span>{t('Page')}</span>
+            <input
+              type="text"
+              inputmode="numeric"
+              class="history-page-input"
+              aria-label={t('Page number')}
+              disabled={totalPages <= 1}
+              style:--page-digits={String(totalPages).length}
+              bind:value={pageInput}
+              onfocus={(e) => e.currentTarget.select()}
+              onblur={commitPageInput}
+              onkeydown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitPageInput();
+                  e.currentTarget.blur();
+                } else if (e.key === 'Escape') {
+                  pageInput = String(currentPage + 1);
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+            <span>/ {totalPages.toLocaleString(locale.language)}</span>
+          </span>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages - 1}
+            onclick={() => (page = currentPage + 1)}
+          >
+            {t('Older')}
+          </button>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages - 1}
+            aria-label={t('Last page')}
+            title={t('Last page')}
+            onclick={() => (page = totalPages - 1)}
+          >
+            <ChevronsRight size={14} />
+          </button>
+        </div>
+        <div
+          class="history-page-size"
+          role="radiogroup"
+          aria-label={t('Rows per page')}
+        >
+          {#each [30, 50, 100] as const as size (size)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={pageSize === size}
+              class={{ selected: pageSize === size }}
+              onclick={() => {
+                pageSize = size;
+                page = 0;
+              }}
+            >
+              {size}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}{/if}
 </aside>
 {#if !full && floating && floatingSolve}
   <div

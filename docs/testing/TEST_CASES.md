@@ -1207,3 +1207,7 @@ E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts)): kiểm tra trang Thống k
 ## Panel Transparency (2026-12-31)
 
 Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../../tests/unit/backup.test.ts)): kiểm tra `panelTransparency` lưu số nguyên `0..100` hoặc `null`, từ chối số âm/vượt 100/số thực, tương thích bản sao lưu JSON v1 thiếu trường (`null`) và đặt lại mặc định. E2E ([settings.spec.ts](../../tests/e2e/settings.spec.ts)): kiểm tra thanh trượt `Độ trong suốt khung chứa` xem trước trực tiếp (giữ dialog modal đặc 100%), áp dụng alpha tương ứng cho các ô khung chứa ở cả 3 tab Timer, History, Statistics, bền qua reload và đặt lại về Mặc định.
+
+## History Tab Refresh & Metric Range Filter (2026-12-31)
+
+E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts)): kiểm tra phân trang chân bảng (`1–30 / 35`, chuyển trang `Cũ hơn`, đổi số dòng `50`), lọc theo khoảng thời gian cho `Time`, `Ao5`, `Ao12` (`12`–`15`), dải tóm tắt nhanh kết quả lọc (`Best: 12.00`), nút `Xóa bộ lọc` và giữ nguyên giá trị `Ao5` gốc khi tìm kiếm.

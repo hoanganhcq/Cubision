@@ -2656,7 +2656,8 @@ sup {
   padding-inline: 12px;
 }
 .history-panel .filters {
-  padding: 0 var(--pad) 16px;
+  padding: 0 var(--pad) 12px;
+  align-items: center;
 }
 .filters {
   flex-wrap: wrap;
@@ -2668,8 +2669,236 @@ sup {
   flex: 1;
   min-width: 120px;
 }
+.history-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+.history-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.history-search input {
+  width: 100%;
+  padding-left: 32px;
+  padding-right: 30px;
+}
+.filters button.history-search-clear {
+  position: absolute;
+  right: 5px;
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted-foreground);
+  border-radius: 6px;
+}
+.filters button.history-search-clear:hover {
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--foreground);
+}
+.history-range-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 5px;
+  padding: 3px 6px 3px 3px;
+  border-radius: var(--control);
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.history-range-group.is-active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--muted));
+}
+.history-range-metric {
+  display: inline-flex;
+  gap: 2px;
+}
+.filters .history-range-metric button {
+  padding: 4px 8px;
+  min-height: 28px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--muted-foreground);
+  border-radius: 6px;
+}
+.filters .history-range-metric button.selected {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
+}
+.filters input.history-bound-input {
+  flex: none;
+  width: 64px;
+  min-width: 54px;
+  padding: 5px 7px;
+  font: 500 12.5px/1.2 var(--mono);
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+.filters input.history-bound-input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.history-range-sep {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.history-filter-slot.is-active :is([role='combobox'], .filter-trigger) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+.history-count-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  white-space: nowrap;
+}
+.filters button.history-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 12.5px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.filters button.history-clear-btn:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.history-summary-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 var(--pad) 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--accent) 8%, var(--muted));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+}
+.history-summary-bar strong {
+  font-family: var(--mono);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.history-summary-bar strong.is-gold {
+  color: var(--gold);
+}
+.history-summary-bar strong.is-danger {
+  color: var(--red);
+}
+.history-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px var(--pad);
+  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.history-range-info {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.history-footer-pager {
+  margin: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.history-footer-pager button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.history-page-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.history-page-input {
+  width: calc(max(2, var(--page-digits, 2)) * 1ch + 16px);
+  max-width: 72px;
+  min-width: 36px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--foreground);
+  font: 600 12px/1.3 var(--mono);
+  text-align: center;
+}
+.history-page-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.history-page-input:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.history-page-size {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--control);
+  background: color-mix(in srgb, var(--muted) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.history-page-size button {
+  min-height: 26px;
+  padding: 2px 9px;
+  font: 550 12px/1 var(--mono);
+  border-radius: calc(var(--control) - 2px);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.history-page-size button.selected {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
+}
 .history table {
   font-size: 14px;
+}
+.history tbody tr {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 42%, transparent);
+}
+.history .history-date {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--muted-foreground) 85%, transparent);
+}
+.history .history-comment {
+  color: color-mix(in srgb, var(--foreground) 82%, var(--muted-foreground));
+}
+.history .row-actions {
+  opacity: 0.35;
+  pointer-events: auto;
+}
+.history tbody tr:hover .row-actions,
+.history tbody tr:focus-within .row-actions {
+  opacity: 1;
 }
 .history :is(td, th):last-child:not(.row-actions-cell):not(.row-actions-head),
 .history :is(td, th):has(+ .row-actions-cell),

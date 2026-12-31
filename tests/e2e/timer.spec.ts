@@ -782,8 +782,34 @@ test('history page 2 and search keep original Ao5; chart range keeps PB', async 
   await expect(count(page)).toHaveText('35');
   await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
   await expect(page.getByTestId('solve-row')).toHaveCount(30);
+  await expect(page.locator('.history-footer')).toContainText('1–30 / 35');
+  const pageInput = page.getByLabel('Số trang');
+  await expect(pageInput).toHaveValue('1');
+  await pageInput.fill('2');
+  await pageInput.press('Enter');
+  await expect(page.getByTestId('solve-row')).toHaveCount(5);
+  await page.getByText('Mới hơn').click();
+  await expect(pageInput).toHaveValue('1');
   await page.getByText('Cũ hơn').click();
   await expect(page.getByTestId('solve-row')).toHaveCount(5);
+  await page.getByRole('radio', { name: '50', exact: true }).click();
+  await expect(page.getByTestId('solve-row')).toHaveCount(35);
+  await page.getByLabel('Từ (giây)').fill('12');
+  await page.getByLabel('Đến (giây)').fill('15');
+  await expect(page.getByTestId('solve-row')).toHaveCount(4);
+  await expect(page.getByLabel('Tóm tắt kết quả lọc')).toContainText('12.00');
+  await page
+    .getByRole('radiogroup', { name: 'Lọc theo chỉ số' })
+    .getByRole('radio', { name: 'Ao5', exact: true })
+    .click();
+  await expect(page.getByTestId('solve-row')).toHaveCount(4);
+  await page
+    .getByRole('radiogroup', { name: 'Lọc theo chỉ số' })
+    .getByRole('radio', { name: 'Ao12', exact: true })
+    .click();
+  await expect(page.getByTestId('solve-row')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await expect(page.getByTestId('solve-row')).toHaveCount(35);
   await page.getByPlaceholder('Tìm ghi chú hoặc scramble').fill('fifth');
   await expect(page.getByTestId('solve-row')).toHaveCount(1);
   await expect(page.getByTitle('Ao5')).toHaveText('12.00');
