@@ -501,7 +501,9 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
   await page.getByTestId('cfop-details-trigger').click();
   const cfopDialog = page.locator('dialog.cfop-dialog');
   await expect(cfopDialog).toBeVisible();
+  await expect(cfopDialog.locator('.cfop-kpi-card')).toHaveCount(4);
   await expect(cfopDialog.locator('tbody tr')).toHaveCount(7);
+  await expect(cfopDialog.locator('tfoot tr.cfop-total-row')).toHaveCount(1);
   await cfopDialog.getByRole('button', { name: 'Đóng' }).click();
   await expect(cfopDialog).not.toBeVisible();
 

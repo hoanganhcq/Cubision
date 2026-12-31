@@ -125,6 +125,9 @@ const vi = {
   Total: 'Tổng',
   'Recognition estimate': 'Nhận diện (ước tính)',
   'CFOP recognition and execution': 'Chi tiết nhận diện và thực hiện CFOP',
+  'CFOP details': 'Chi tiết CFOP',
+  Recognition: 'Nhận diện',
+  'Slowest pause': 'Khựng lâu nhất',
   'CFOP breakdown unavailable (Bluetooth resynced during solve)':
     'Bỏ qua phân tích CFOP do đồng bộ lại trạng thái BLE',
   'Recognition is estimated from the pause before the next move; it includes movement and Bluetooth delay. Cross inspection is not recorded.':

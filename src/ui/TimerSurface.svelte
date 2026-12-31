@@ -394,11 +394,12 @@
         />{:else if snapshot.interrupted || snapshot.clockInvalid}<TriangleAlert
           size={15}
         />{:else}<span class="status-dot" aria-hidden="true"
-        ></span>{/if}{status}{snapshot.interrupted
-        ? ' · ' + t('Interrupted')
-        : ''}{elapsed != null && warning
-        ? ' · ' + warning + 's'
-        : ''}{penalty === 'PLUS2' ? ' · +2' : ''}
+        ></span>{/if}{#if elapsed != null && penalty === 'DNF'}DNF{:else if elapsed != null && penalty === 'PLUS2'}Inspection
+        + 2{:else}{status}{snapshot.interrupted
+          ? ' · ' + t('Interrupted')
+          : ''}{elapsed != null && warning
+          ? ' · ' + warning + 's'
+          : ''}{penalty === 'PLUS2' ? ' · +2' : ''}{/if}
       {#if options.holdDurationMs > 0}<span class="hold-bar" aria-hidden="true">
           <span class="hold-fill"></span>
         </span>{/if}
