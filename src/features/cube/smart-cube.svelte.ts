@@ -27,6 +27,7 @@ import {
 } from '../../core/cube/cfop';
 
 const FACELETS_SYNC_TIMEOUT_MS = 4500;
+const POST_SOLVE_PLUS2_WINDOW_MS = 450;
 
 export interface SmartCubeTimerHooks {
   readonly getTimerSnapshot: () => TimerSnapshot;
@@ -35,6 +36,7 @@ export interface SmartCubeTimerHooks {
   readonly onSmartInspect: (atMs: number) => void;
   readonly onSmartStart: (atMs: number) => void;
   readonly onSmartStop: (atMs: number) => void;
+  readonly onSmartPostSolvePlus2?: () => void;
   readonly onSmartInterrupt: (atMs: number) => void;
 }
 
@@ -53,6 +55,8 @@ export class SmartCubeController {
   lastCfopSkipped = $state(false);
   private cfopFrames: CfopFrame[] = [];
   private cfopStartMs = 0;
+  private lastSolveFinishedAtMs: number | null = null;
+  private postSolvePlus2Applied = false;
   private readonly tracker = new SmartScrambleTracker();
   private handle: GanSmartCubeHandle | null = null;
   private macResolver: ((mac: string | null) => void) | null = null;
@@ -413,6 +417,8 @@ export class SmartCubeController {
             this.solveMoves = 1;
             this.lastSolveMoves = null;
             this.lastSolveDurationMs = null;
+            this.lastSolveFinishedAtMs = null;
+            this.postSolvePlus2Applied = false;
             this.hooks.onSmartStart(event.receivedAtMs);
             if (
               outcome.isSolved &&
@@ -424,6 +430,20 @@ export class SmartCubeController {
           }
 
           if (
+            timerSnap.state === 'STOPPED' &&
+            !timerSnap.needsReview &&
+            !outcome.isSolved &&
+            this.lastSolveFinishedAtMs !== null &&
+            !this.postSolvePlus2Applied &&
+            event.receivedAtMs - this.lastSolveFinishedAtMs >= 0 &&
+            event.receivedAtMs - this.lastSolveFinishedAtMs <=
+              POST_SOLVE_PLUS2_WINDOW_MS
+          ) {
+            this.postSolvePlus2Applied = true;
+            this.hooks.onSmartPostSolvePlus2?.();
+          }
+
+          if (
             (timerSnap.state === 'IDLE' || timerSnap.state === 'STOPPED') &&
             !timerSnap.needsReview &&
             this.hooks.isTimerReady()
@@ -432,6 +452,8 @@ export class SmartCubeController {
               this.solveMoves = 1;
               this.lastSolveMoves = null;
               this.lastSolveDurationMs = null;
+              this.lastSolveFinishedAtMs = null;
+              this.postSolvePlus2Applied = false;
               this.hooks.onSmartStart(event.receivedAtMs);
               return;
             }
@@ -498,6 +520,8 @@ export class SmartCubeController {
     if (after.state === 'STOPPED') {
       this.lastSolveMoves = moves;
       this.lastSolveDurationMs = after.durationMs;
+      this.lastSolveFinishedAtMs = atMs;
+      this.postSolvePlus2Applied = false;
       this.lastCfop =
         source === 'MOVE'
           ? analyzeCfop(this.cfopFrames, this.cfopStartMs, atMs)
@@ -541,6 +565,8 @@ export class SmartCubeController {
     this.packetCount = 0;
     this.lastCfop = null;
     this.lastCfopSkipped = false;
+    this.lastSolveFinishedAtMs = null;
+    this.postSolvePlus2Applied = false;
     this.scrambleState = this.tracker.resetDisconnected();
   }
 }

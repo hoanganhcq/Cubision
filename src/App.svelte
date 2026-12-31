@@ -299,6 +299,33 @@
       !store.error,
   );
   let armed = '';
+  let pendingSmartPlus2Id = $state('');
+  function applySmartPostSolvePlus2() {
+    if (result && result.source === 'SMART_CUBE' && result.penalty === 'NONE') {
+      pendingSmartPlus2Id = '';
+      void store.save({ ...result, ...editPenalty(result, 'PLUS2') }, 'edit');
+    } else if (
+      snapshot.state === 'STOPPED' &&
+      snapshot.result?.source === 'SMART_CUBE' &&
+      snapshot.result.penalty === 'NONE'
+    ) {
+      pendingSmartPlus2Id = snapshot.result.id;
+    }
+  }
+  $effect(() => {
+    if (
+      pendingSmartPlus2Id &&
+      result &&
+      result.id === pendingSmartPlus2Id &&
+      !store.busy
+    ) {
+      const target = result;
+      pendingSmartPlus2Id = '';
+      if (target.source === 'SMART_CUBE' && target.penalty === 'NONE') {
+        void store.save({ ...target, ...editPenalty(target, 'PLUS2') }, 'edit');
+      }
+    }
+  });
   const smartCube: SmartCubeController = new SmartCubeController({
     getTimerSnapshot: () => snapshot,
     isTimerReady: () => timerReady,
@@ -307,6 +334,7 @@
     onSmartInspect: (atMs) => timer?.smartInspect(atMs),
     onSmartStart: (atMs) => timer?.smartStart(atMs),
     onSmartStop: (atMs) => timer?.smartStop(atMs),
+    onSmartPostSolvePlus2: applySmartPostSolvePlus2,
     onSmartInterrupt: (atMs) => timer?.interrupt(atMs),
   });
   const btTimer = new BluetoothTimerController({
