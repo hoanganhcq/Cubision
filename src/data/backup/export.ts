@@ -2,11 +2,14 @@ import { CSV_ENCODING, formula } from './csv';
 import { initial, type Database } from '../database';
 import { formatDuration } from '../../core/timer/format-duration';
 import { MAX_BYTES, validate, type Backup, type Snapshot } from './schema';
+import type { Reconstruction } from '../../core/cube/reconstruction';
 
 export interface Selection {
   ids?: string[];
   settings: boolean;
   archived: boolean;
+  /** JSON only: embed move reconstructions (never gyro) for exported solves. */
+  reconstructions?: boolean;
 }
 export const full: Selection = { settings: true, archived: true };
 export async function readSnapshot(db: Database): Promise<Snapshot> {
@@ -26,7 +29,11 @@ export function snapshot(db: Database) {
     readSnapshot(db),
   );
 }
-export function pack(data: Snapshot, options: Selection = full): Backup {
+export function pack(
+  data: Snapshot,
+  options: Selection = full,
+  reconstructions: readonly Reconstruction[] = [],
+): Backup {
   const selected = options.ids && new Set(options.ids);
   const sessions = data.sessions.filter(
     (s) =>
@@ -48,16 +55,31 @@ export function pack(data: Snapshot, options: Selection = full): Backup {
     if (!first) throw Error('selection');
     settings.activeSessionId = first.id;
   }
+  const exported = new Set(solves.map((s) => s.id));
+  const picked = options.reconstructions
+    ? reconstructions
+        .filter((r) => exported.has(r.solveId))
+        .map((r) => (r.gyro ? { ...r, gyro: null } : r))
+    : [];
+  // Omitted entirely when empty so the file stays readable by older v1 builds.
+  const linked = picked.length ? picked : null;
   return {
     format: 'cubision-backup',
     schemaVersion: 1,
     appVersion: import.meta.env.APP_VERSION,
     exportedAt: new Date().toISOString(),
     scope: !selected && options.archived ? 'all' : 'selected',
-    counts: { sessions: sessions.length, solves: solves.length },
+    counts: linked
+      ? {
+          sessions: sessions.length,
+          solves: solves.length,
+          reconstructions: linked.length,
+        }
+      : { sessions: sessions.length, solves: solves.length },
     sessions,
     solves,
     settings,
+    ...(linked ? { reconstructions: linked } : {}),
   };
 }
 export function jsonFile(b: Backup) {

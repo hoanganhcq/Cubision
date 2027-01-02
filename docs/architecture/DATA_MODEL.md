@@ -3,9 +3,9 @@
 | Metadata | Giá trị |
 |---|---|
 | Document Version | 0.1 |
-| Status | IndexedDB v1 và JSON Cubision v1 đã triển khai cho 3×3 |
-| Last Updated | 2026-12-23 |
-| Related Documents | [SRS](../requirements/SRS.md), [SDD](SDD.md), [Database ADR](adr/0003-local-database.md), [Vision Research](../research/VISION_RESEARCH.md) |
+| Status | IndexedDB v2 (thêm bảng `reconstructions`, 2027-01-02) và JSON Cubision v1 đã triển khai cho 3×3 |
+| Last Updated | 2027-01-02 |
+| Related Documents | [SRS](../requirements/SRS.md), [SDD](SDD.md), [Database ADR](adr/0003-local-database.md), [Reconstruction ADR](adr/0006-solve-reconstruction-storage.md), [Vision Research](../research/VISION_RESEARCH.md) |
 
 ## TASK 07 — GAN Smart Cube BLE (2026-12-26)
 
@@ -307,3 +307,29 @@ Giữ nguyên IndexedDB v1 và JSON backup v1 (`schemaVersion=1`). Mở rộng `
 ## Panel Transparency (2026-12-31)
 
 `Preferences` bổ sung `panelTransparency: number | null` (mặc định `null`, chỉ chấp nhận `null` hoặc số nguyên `0..100` biểu thị phần trăm độ trong suốt khung chứa). Không đổi IndexedDB version hay index; bản sao lưu JSON v1 thiếu trường được chuẩn hóa về `null`, giá trị ngoài khoảng hoặc số thực bị từ chối.
+
+## Solve Reconstruction — IndexedDB v2 (2027-01-02)
+
+Thay cho các ghi chú "giữ nguyên IndexedDB v1" ở trên: `Database` khai báo `version(2).stores({ reconstructions: 'solveId' })`, giữ nguyên định nghĩa v1 của `sessions`/`solves`/`settings`, không có hàm `upgrade` (không đổi dữ liệu cũ). Mở app trên DB v1 chỉ thêm bảng rỗng (unit test kiểm nâng cấp v1→v2 giữ nguyên hàng).
+
+`Reconstruction` (khóa chính `solveId`, FK logic tới `solves.id`):
+
+| Trường | Kiểu | Ràng buộc |
+|---|---|---|
+| `solveId` | UUID | bằng `Solve.id`, lượt `source = SMART_CUBE` |
+| `version` | `1` | |
+| `createdAt` | ISO ms | bằng `solvedAt` của lượt |
+| `startFacelets` | string 54 | URFDLB, trạng thái hợp lệ |
+| `moves` | string[] | ký hiệu `F`, `U'`, `R2`…; 1..10 000 |
+| `moveTimesMs` | int[] | cùng độ dài `moves`, không giảm, `0..endMs` |
+| `endMs` | int | `0..600000` |
+| `gyroStatus` | `RECORDED` \| `OFF` \| `UNSUPPORTED` | |
+| `gyro` | `{ timesMs: int[]; quats: int[] }` \| `null` | khác `null` ⇒ `RECORDED`; `quats` = x,y,z,w × 32767 (int16), dài `4 × timesMs`; ≤ 18 182 mẫu |
+
+`RECORDED` + `gyro = null` nghĩa là gyro đã bị tách khỏi file (backup chính). Phát lại từ `startFacelets` phải ra trạng thái đã giải; kiểm ở bộ ghi, repository và khi nhập.
+
+Backup JSON v1 (`schemaVersion` vẫn `1`) có hai trường tùy chọn: `counts.reconstructions` và `reconstructions[]` (mỗi phần tử theo bảng trên, `gyro = null`, `solveId` phải trỏ tới một `solves[]` trong cùng file, không trùng). Chỉ xuất khi có ít nhất một bản ghi; file không có hai trường này giữ tương thích với bản build cũ (envelope strict của bản cũ sẽ từ chối file có trường mới).
+
+File riêng `cubision-reconstructions` (gzip): `{ format: 'cubision-reconstructions', schemaVersion: 1, appVersion, exportedAt, count, items: Reconstruction[] }`, `count = items.length`, tối đa 100 000 mục, giải nén tối đa 128 MiB.
+
+Ước lượng dung lượng/lượt (chưa đo trên thiết bị thật): chỉ bước ~0,5–1 KB; gyro 30 Hz thêm khoảng 2–4 KB cho lượt 15 s (IndexedDB lưu mảng số nhỏ dạng varint). File gzip nén thêm nhiều lần.

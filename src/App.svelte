@@ -66,10 +66,19 @@
   import { onMount, untrack } from 'svelte';
   import CubePreview from './features/cube/CubePreview.svelte';
   import CubeOrbit from './features/cube/CubeOrbit.svelte';
+  import ReconstructionPlayer from './features/cube/ReconstructionPlayer.svelte';
   import SmartCubePanel from './features/cube/SmartCubePanel.svelte';
   import SmartScrambleTokens from './features/cube/SmartScrambleTokens.svelte';
   import { SmartCubeController } from './features/cube/smart-cube.svelte';
   import type { SmartScrambleSnapshot } from './core/cube/smart-cube';
+  import type { Reconstruction } from './core/cube/reconstruction';
+  import {
+    CubeGestureDetector,
+    GESTURE_PAIR_WINDOW_MS,
+    POST_SOLVE_GESTURES,
+    type ArmedGesture,
+    type PostSolveGestureAction,
+  } from './core/cube/cube-gestures';
   import {
     detectScrambleCue,
     scrambleProgress,
@@ -335,8 +344,26 @@
     onSmartStart: (atMs) => timer?.smartStart(atMs),
     onSmartStop: (atMs) => timer?.smartStop(atMs),
     onSmartPostSolvePlus2: applySmartPostSolvePlus2,
+    onPostSolveMove: (move, atMs) => handlePostSolveCubeMove(move, atMs),
     onSmartInterrupt: (atMs) => timer?.interrupt(atMs),
+    getReconstructionMode: () =>
+      !store.options.reconstruction
+        ? 'off'
+        : store.options.reconstructionGyro
+          ? 'gyro'
+          : 'moves',
   });
+  const rec = $derived(smartCube.lastReconstruction);
+  let postSolveRecord = $state.raw<Reconstruction | null>(null);
+  let postSolveOpen = $state(false);
+  let postSolveDialog = $state<HTMLDialogElement>();
+  let postSolvePlayer = $state<ReturnType<typeof ReconstructionPlayer>>();
+  const gestureDetector = new CubeGestureDetector();
+  let armedGesture = $state.raw<ArmedGesture | null>(null);
+  let triggeredGesture = $state<PostSolveGestureAction | null>(null);
+  let confirmDeleteReplay = $state(false);
+  let armedTimer: ReturnType<typeof setTimeout> | undefined;
+  let triggeredTimer: ReturnType<typeof setTimeout> | undefined;
   const btTimer = new BluetoothTimerController({
     getTimerSnapshot: () => snapshot,
     isTimerReady: () => timerReady,
@@ -412,6 +439,8 @@
       disconnect();
       window.removeEventListener('focus', refresh);
       queue.destroy();
+      if (armedTimer !== undefined) clearTimeout(armedTimer);
+      if (triggeredTimer !== undefined) clearTimeout(triggeredTimer);
     };
   });
   function focusTimer() {
@@ -471,7 +500,7 @@
           : smartCube.scrambleState.phase.toLowerCase(),
   );
   $effect(() => {
-    if (!smartCube.connected || snapshot.state === 'RUNNING') {
+    if (!smartCube.connected || snapshot.state === 'RUNNING' || postSolveOpen) {
       prevSmartScramble = null;
       return;
     }
@@ -701,6 +730,110 @@
     const index = store.stats.index.get(snapshot.result.id);
     return index === undefined ? undefined : solves[index];
   });
+  const postSolveReady = $derived(
+    postSolveOpen &&
+      postSolveRecord !== null &&
+      result !== undefined &&
+      result.id === postSolveRecord.solveId &&
+      snapshot.state === 'STOPPED' &&
+      !snapshot.needsReview &&
+      tab === 'timer',
+  );
+  $effect(() => {
+    const dlg = postSolveDialog;
+    if (!dlg) return;
+    if (postSolveReady) {
+      if (!dlg.open) {
+        dlg.showModal();
+        dialogEpoch++;
+      }
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  });
+  function closePostSolveReplay() {
+    postSolveOpen = false;
+    confirmDeleteReplay = false;
+    gestureDetector.reset();
+    armedGesture = null;
+    if (armedTimer !== undefined) clearTimeout(armedTimer);
+    if (postSolveDialog?.open) postSolveDialog.close();
+    focusTimer();
+  }
+  function executeDeletePostSolve() {
+    confirmDeleteReplay = false;
+    if (result && !active) {
+      const target = result;
+      closePostSolveReplay();
+      void store.save(target, 'delete').then(focusTimer);
+    }
+  }
+  function triggerPostSolveAction(action: PostSolveGestureAction) {
+    triggeredGesture = action;
+    if (triggeredTimer !== undefined) clearTimeout(triggeredTimer);
+    triggeredTimer = setTimeout(() => {
+      triggeredGesture = null;
+    }, 650);
+    if (confirmDeleteReplay) {
+      if (action === 'PLAY_PAUSE') {
+        executeDeletePostSolve();
+      } else {
+        confirmDeleteReplay = false;
+      }
+      return;
+    }
+    switch (action) {
+      case 'NEXT':
+        closePostSolveReplay();
+        break;
+      case 'PLAY_PAUSE':
+        postSolvePlayer?.togglePlay();
+        break;
+      case 'PLUS2':
+        changePenalty('PLUS2');
+        break;
+      case 'DNF':
+        changePenalty('DNF');
+        break;
+      case 'DELETE':
+        if (result && !active) {
+          confirmDeleteReplay = true;
+        }
+        break;
+    }
+  }
+  function handlePostSolveCubeMove(move: string, atMs: number): boolean {
+    if (!postSolveReady) return false;
+    const ev = gestureDetector.feed(move, atMs);
+    if (ev.kind === 'armed') {
+      armedGesture = ev.armed;
+      if (armedTimer !== undefined) clearTimeout(armedTimer);
+      armedTimer = setTimeout(() => {
+        armedGesture = null;
+      }, GESTURE_PAIR_WINDOW_MS);
+    } else if (ev.kind === 'triggered') {
+      armedGesture = null;
+      if (armedTimer !== undefined) clearTimeout(armedTimer);
+      triggerPostSolveAction(ev.action);
+    } else {
+      armedGesture = null;
+    }
+    return true;
+  }
+  function gestureActionLabel(action: PostSolveGestureAction): string {
+    switch (action) {
+      case 'NEXT':
+        return t('Next');
+      case 'PLAY_PAUSE':
+        return t('Play / Pause');
+      case 'PLUS2':
+        return '+2';
+      case 'DNF':
+        return 'DNF';
+      case 'DELETE':
+        return t('Delete');
+    }
+  }
   function changePenalty(p: 'DNF' | 'PLUS2') {
     if (!result || active) return;
     const value = result.penalty === p ? 'NONE' : p;
@@ -716,12 +849,30 @@
     const result = snapshot.result;
     if (!result || savedId === result.id) return;
     savedId = result.id;
+    // Claimed synchronously so it is written in the solve's own transaction.
+    const reconstruction =
+      result.source === 'SMART_CUBE'
+        ? smartCube.takeReconstruction(result.id, stoppedAt)
+        : undefined;
+    if (reconstruction) {
+      postSolveRecord = reconstruction;
+      postSolveOpen = true;
+      confirmDeleteReplay = false;
+      gestureDetector.reset();
+      armedGesture = null;
+      triggeredGesture = null;
+    } else if (result.source === 'SMART_CUBE') {
+      postSolveRecord = null;
+      postSolveOpen = false;
+      confirmDeleteReplay = false;
+    }
     void store.save(
       draft(recordSolve(result, armed, stoppedAt), sessionId),
       'create',
       () => {
         void queue.advanceAfterSolve();
       },
+      reconstruction,
     );
   }
   function receiveSnapshot(next: TimerSnapshot): void {
@@ -1701,6 +1852,42 @@
             {t('CFOP breakdown unavailable (Bluetooth resynced during solve)')}
           </p>
         {/if}
+        {#if smartCube.connected && snapshot.state === 'STOPPED' && !snapshot.needsReview && rec}
+          <p
+            class={[
+              'reconstruction-note',
+              { 'is-error': rec.kind === 'failed' },
+            ]}
+            role={rec.kind === 'failed' ? 'alert' : 'status'}
+            data-testid="reconstruction-status"
+          >
+            {#if rec.kind === 'failed'}
+              {t(
+                rec.reason === 'RESYNC'
+                  ? 'Reconstruction not saved: Bluetooth resynced during the solve'
+                  : rec.reason === 'TOO_LONG'
+                    ? 'Reconstruction not saved: solve exceeds 10 minutes'
+                    : 'Reconstruction not saved: move sequence does not reach solved',
+              )}
+            {:else if result?.id === rec.solveId}
+              {t('Reconstruction saved')} · {rec.moves}
+              {t('moves')}{#if rec.gyroStatus === 'RECORDED'}
+                · {t('with gyro')}{:else if rec.gyroStatus === 'UNSUPPORTED'}
+                · {t('without gyro (this cube does not support gyro)')}{/if}
+              {#if postSolveRecord?.solveId === result.id}
+                <button
+                  type="button"
+                  class="reconstruction-reopen"
+                  onclick={() => (postSolveOpen = true)}
+                >
+                  {t('Watch replay')}
+                </button>
+              {/if}
+            {:else}
+              {t('Saving reconstruction…')}
+            {/if}
+          </p>
+        {/if}
         <div class="quick-actions">
           {#if options.quick && result && snapshot.state === 'STOPPED' && !snapshot.needsReview}
             <button
@@ -1974,4 +2161,172 @@
         </div>
       </aside>{/if}
   </main>
+  <dialog
+    bind:this={postSolveDialog}
+    class="panel solve-dialog solve-detail-dialog has-replay post-solve-replay-dialog"
+    aria-label={t('Solve reconstruction')}
+    data-testid="post-solve-replay"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) closePostSolveReplay();
+    }}
+    onclose={() => {
+      postSolveOpen = false;
+      confirmDeleteReplay = false;
+      gestureDetector.reset();
+      armedGesture = null;
+      if (armedTimer !== undefined) clearTimeout(armedTimer);
+      focusTimer();
+    }}
+  >
+    {#if postSolveReady && postSolveRecord && result}
+      <div class="dialog-header">
+        <div class="dialog-title-group">
+          <h2>{t('Solve reconstruction')}</h2>
+          <span class="count-badge">
+            {postSolveRecord.moves.length}
+            {t('moves')}{postSolveRecord.gyro ? ' · ' + t('with gyro') : ''}
+          </span>
+        </div>
+        <div class="detail-header-actions">
+          <button
+            type="button"
+            class="primary post-solve-next-btn"
+            data-testid="post-solve-next"
+            onclick={closePostSolveReplay}
+          >
+            {t('Next')}
+          </button>
+          <button
+            type="button"
+            class="dialog-close"
+            aria-label={t('Close')}
+            onclick={closePostSolveReplay}
+          >
+            <X size={18} />
+          </button>
+        </div>
+      </div>
+
+      <ReconstructionPlayer
+        bind:this={postSolvePlayer}
+        record={postSolveRecord}
+        scramble={result.scramble}
+        solvedAt={result.solvedAt}
+        displayTime={single(result)}
+        penalty={result.penalty}
+        inspectionMs={result.inspectionMs}
+        reduced={options.reduced}
+      />
+
+      {#if smartCube.connected}
+        <div
+          class={['cube-gesture-bar', { 'is-confirming': confirmDeleteReplay }]}
+          role="group"
+          aria-label={t('Cube controls')}
+          data-testid="cube-gesture-bar"
+        >
+          {#if confirmDeleteReplay}
+            <div class="cube-gesture-heading">
+              <span class="cube-gesture-title is-danger">
+                {t('Delete this solve?')}
+              </span>
+              <span class="cube-gesture-hint">
+                <i class="cube-swatch is-U" aria-hidden="true"></i>{t(
+                  'White top',
+                )}
+                <span class="cube-hint-sep" aria-hidden="true">·</span>
+                <i class="cube-swatch is-F" aria-hidden="true"></i>{t(
+                  'Green front',
+                )}
+              </span>
+            </div>
+            <div class="cube-gesture-list">
+              <button
+                type="button"
+                class={[
+                  'cube-gesture-chip',
+                  'is-danger',
+                  { 'is-armed': armedGesture?.action === 'PLAY_PAUSE' },
+                ]}
+                data-gesture-action="CONFIRM_DELETE"
+                onclick={executeDeletePostSolve}
+              >
+                <i class="cube-swatch is-R" aria-hidden="true"></i>
+                <kbd>
+                  {#if armedGesture?.action === 'PLAY_PAUSE'}
+                    {armedGesture.firstMove} → {armedGesture.expectedMove}
+                  {:else}
+                    R R'
+                  {/if}
+                </kbd>
+                <span>{t('Confirm delete')}</span>
+              </button>
+              <button
+                type="button"
+                class={[
+                  'cube-gesture-chip',
+                  { 'is-armed': armedGesture?.action === 'PLUS2' },
+                ]}
+                data-gesture-action="CANCEL_DELETE"
+                onclick={() => (confirmDeleteReplay = false)}
+              >
+                <i class="cube-swatch is-L" aria-hidden="true"></i>
+                <kbd>
+                  {#if armedGesture?.action === 'PLUS2'}
+                    {armedGesture.firstMove} → {armedGesture.expectedMove}
+                  {:else}
+                    L L'
+                  {/if}
+                </kbd>
+                <span>{t('Cancel')}</span>
+              </button>
+            </div>
+          {:else}
+            <div class="cube-gesture-heading">
+              <span class="cube-gesture-title">{t('Cube controls')}</span>
+              <span class="cube-gesture-hint">
+                <i class="cube-swatch is-U" aria-hidden="true"></i>{t(
+                  'White top',
+                )}
+                <span class="cube-hint-sep" aria-hidden="true">·</span>
+                <i class="cube-swatch is-F" aria-hidden="true"></i>{t(
+                  'Green front',
+                )}
+              </span>
+            </div>
+            <div class="cube-gesture-list">
+              {#each POST_SOLVE_GESTURES as g (g.action)}
+                <button
+                  type="button"
+                  class={[
+                    'cube-gesture-chip',
+                    {
+                      'is-armed': armedGesture?.action === g.action,
+                      'is-triggered': triggeredGesture === g.action,
+                      'is-on':
+                        (g.action === 'PLUS2' && result.penalty === 'PLUS2') ||
+                        (g.action === 'DNF' && result.penalty === 'DNF'),
+                      'is-danger': g.action === 'DELETE',
+                    },
+                  ]}
+                  data-gesture-action={g.action}
+                  onclick={() => triggerPostSolveAction(g.action)}
+                >
+                  <i class={'cube-swatch is-' + g.face} aria-hidden="true"></i>
+                  <kbd>
+                    {#if armedGesture?.action === g.action}
+                      {armedGesture.firstMove} → {armedGesture.expectedMove}
+                    {:else}
+                      {g.pairLabel}
+                    {/if}
+                  </kbd>
+                  <span>{gestureActionLabel(g.action)}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+    {/if}
+  </dialog>
 </div>

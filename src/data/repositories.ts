@@ -9,6 +9,10 @@ import {
   type Settings,
 } from './database';
 import type { Solve } from '../features/solves/practice-solve';
+import {
+  checkReconstruction,
+  type Reconstruction,
+} from '../core/cube/reconstruction';
 const now = () => new Date().toISOString();
 export class UnavailableSession extends Error {}
 function check(ok: unknown): asserts ok {
@@ -88,6 +92,8 @@ export class SettingsRepository {
                 next.panelTransparency >= 0 &&
                 next.panelTransparency <= 100)) &&
             typeof next.scrambleSound === 'boolean' &&
+            typeof next.reconstruction === 'boolean' &&
+            typeof next.reconstructionGyro === 'boolean' &&
             new Set(next.metrics).size === next.metrics.length &&
             next.metrics.every((n) => [3, 5, 12, 50, 100].includes(n)),
         );
@@ -164,15 +170,18 @@ export class SessionRepository {
     const db = this.db;
     return db.transaction(
       'rw',
-      db.sessions,
-      db.solves,
-      db.settings,
+      [db.sessions, db.solves, db.settings, db.reconstructions],
       async () => {
         const s = await this.getById(target.id);
         check(s && s.revision === target.revision);
         const prefs = await db.settings.get('global');
         check(prefs);
         if (action === 'delete') {
+          const solveIds = await db.solves
+            .where('sessionId')
+            .equals(s.id)
+            .primaryKeys();
+          await db.reconstructions.bulkDelete(solveIds);
           await db.solves.where('sessionId').equals(s.id).delete();
           await db.sessions.delete(s.id);
         } else {
@@ -242,75 +251,104 @@ export class SolveRepository {
       .filter((s) => !s.deletedAt)
       .first();
   }
-  create(s: Solve) {
-    return this.write(s, 'create');
+  getReconstruction(id: string) {
+    return this.db.reconstructions.get(id);
   }
-  write(input: Solve, action: 'create' | 'edit' | 'delete' | 'undo') {
+  create(s: Solve, reconstruction?: Reconstruction) {
+    return this.write(s, 'create', reconstruction);
+  }
+  /** A reconstruction is only written with `create`, in the solve's transaction. */
+  write(
+    input: Solve,
+    action: 'create' | 'edit' | 'delete' | 'undo',
+    reconstruction?: Reconstruction,
+  ) {
     const db = this.db;
-    return db.transaction('rw', db.sessions, db.solves, async () => {
-      const parent = await db.sessions.get(input.sessionId);
-      if (action === 'create' && (!parent || parent.archivedAt))
-        throw new UnavailableSession('Session no longer available');
-      check(
-        parent &&
-          parent.archivedAt === null &&
-          input.puzzleType === parent.puzzleType,
-      );
-      const old = await this.getById(input.id);
-      let row = input;
-      if (action === 'create') {
+    // An unusable reconstruction never blocks saving the solve itself.
+    const linked =
+      reconstruction &&
+      action === 'create' &&
+      reconstruction.solveId === input.id &&
+      input.source === 'SMART_CUBE' &&
+      checkReconstruction(reconstruction) === null
+        ? reconstruction
+        : undefined;
+    const attach = async () => {
+      if (linked && !(await db.reconstructions.get(input.id)))
+        await db.reconstructions.add(linked);
+    };
+    return db.transaction(
+      'rw',
+      db.sessions,
+      db.solves,
+      db.reconstructions,
+      async () => {
+        const parent = await db.sessions.get(input.sessionId);
+        if (action === 'create' && (!parent || parent.archivedAt))
+          throw new UnavailableSession('Session no longer available');
         check(
-          input.id &&
-            input.revision === 1 &&
-            !input.deletedAt &&
-            Number.isFinite(input.durationMs) &&
-            input.durationMs >= 0 &&
-            input.durationMs <= 86400000 &&
-            Number.isFinite(Date.parse(input.solvedAt)),
+          parent &&
+            parent.archivedAt === null &&
+            input.puzzleType === parent.puzzleType,
         );
-        check(
-          input.inspectionMs === null ||
-            (Number.isInteger(input.inspectionMs) &&
-              input.inspectionMs >= 0 &&
-              input.inspectionMs <= 86400000),
-        );
-        if (old) {
-          check(JSON.stringify(old) === JSON.stringify(input));
-          return old;
-        }
-      } else {
-        check(
-          old &&
-            old.sessionId === input.sessionId &&
-            old.revision === input.revision &&
-            Boolean(old.deletedAt) === (action === 'undo'),
-        );
-        row = {
-          ...old,
-          revision: old.revision + 1,
-          updatedAt: now(),
-          deletedAt: action === 'delete' ? now() : null,
-        };
-        if (action === 'edit')
+        const old = await this.getById(input.id);
+        let row = input;
+        if (action === 'create') {
+          check(
+            input.id &&
+              input.revision === 1 &&
+              !input.deletedAt &&
+              Number.isFinite(input.durationMs) &&
+              input.durationMs >= 0 &&
+              input.durationMs <= 86400000 &&
+              Number.isFinite(Date.parse(input.solvedAt)),
+          );
+          check(
+            input.inspectionMs === null ||
+              (Number.isInteger(input.inspectionMs) &&
+                input.inspectionMs >= 0 &&
+                input.inspectionMs <= 86400000),
+          );
+          if (old) {
+            check(JSON.stringify(old) === JSON.stringify(input));
+            await attach();
+            return old;
+          }
+        } else {
+          check(
+            old &&
+              old.sessionId === input.sessionId &&
+              old.revision === input.revision &&
+              Boolean(old.deletedAt) === (action === 'undo'),
+          );
           row = {
-            ...row,
-            comment: input.comment,
-            penalty: input.penalty,
-            penaltyReason: input.penaltyReason,
+            ...old,
+            revision: old.revision + 1,
+            updatedAt: now(),
+            deletedAt: action === 'delete' ? now() : null,
           };
-      }
-      check(
-        typeof row.comment === 'string' &&
-          row.comment.length <= 2000 &&
-          ['NONE', 'PLUS2', 'DNF'].includes(row.penalty),
-      );
-      await db.solves.put(row);
-      await db.sessions.update(parent.id, {
-        revision: parent.revision + 1,
-        updatedAt: now(),
-      });
-      return row;
-    });
+          if (action === 'edit')
+            row = {
+              ...row,
+              comment: input.comment,
+              penalty: input.penalty,
+              penaltyReason: input.penaltyReason,
+            };
+        }
+        check(
+          typeof row.comment === 'string' &&
+            row.comment.length <= 2000 &&
+            ['NONE', 'PLUS2', 'DNF'].includes(row.penalty),
+        );
+        await db.solves.put(row);
+        if (action === 'create') await attach();
+        await db.sessions.update(parent.id, {
+          revision: parent.revision + 1,
+          updatedAt: now(),
+        });
+        return row;
+      },
+    );
   }
 }
 export function repositories(db = new Database()) {

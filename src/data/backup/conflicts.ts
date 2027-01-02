@@ -83,11 +83,15 @@ export function clone(data: Snapshot) {
   });
   const ordered = [...data.solves].sort(compareSolves);
   const fresh = ordered.map(() => crypto.randomUUID()).sort();
-  const solves = ordered.map((s, i) => ({
-    ...s,
-    sessionId: ids.get(s.sessionId)!,
-    id: fresh[i]!,
-    revision: 1,
-  }));
-  return { sessions, solves };
+  const solveIds = new Map<string, string>();
+  const solves = ordered.map((s, i) => {
+    solveIds.set(s.id, fresh[i]!);
+    return {
+      ...s,
+      sessionId: ids.get(s.sessionId)!,
+      id: fresh[i]!,
+      revision: 1,
+    };
+  });
+  return { sessions, solves, solveIds };
 }

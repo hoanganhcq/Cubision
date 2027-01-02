@@ -2,6 +2,7 @@ import type { Database } from '../database';
 import { validate, replaceable, type Backup } from './schema';
 import { compare, clone, unchanged } from './conflicts';
 import { snapshot, readSnapshot } from './export';
+import { mergeReconstructions } from './reconstructions';
 export type Mode = 'merge' | 'clone' | 'replace';
 export interface Decision {
   mode: Mode;
@@ -38,6 +39,7 @@ export async function prepare(db: Database, b: Backup, portable = false) {
       addedSessions: sessions.length,
       addedSolves: solves.length,
       replaceable: replaceable(b),
+      reconstructions: b.reconstructions?.length ?? 0,
       hasSettings: !!b.settings,
       oldSessions: local.sessions.length,
       oldSolves: local.solves.length,
@@ -59,7 +61,8 @@ export async function commit(
   )
     throw Error('confirm');
   const copies = mode === 'clone' ? clone(b) : null;
-  return db.transaction('rw', db.sessions, db.solves, db.settings, async () => {
+  const tables = [db.sessions, db.solves, db.settings, db.reconstructions];
+  return db.transaction('rw', tables, async () => {
     const local = await readSnapshot(db);
     if (!unchanged(preview.local, local)) throw Error('stale');
     const diff = compare(local, b, preview.portable);
@@ -67,9 +70,19 @@ export async function commit(
     if (mode === 'replace') {
       await db.solves.clear();
       await db.sessions.clear();
+      // Keep reconstructions (and their gyro) only for solve IDs that survive.
+      const kept = new Set(b.solves.map((s) => s.id));
+      await db.reconstructions.filter((r) => !kept.has(r.solveId)).delete();
     }
     await db.sessions.bulkAdd(rows.sessions);
     await db.solves.bulkAdd(rows.solves);
+    const incoming = copies
+      ? (b.reconstructions ?? []).flatMap((r) => {
+          const solveId = copies.solveIds.get(r.solveId);
+          return solveId ? [{ ...r, solveId }] : [];
+        })
+      : (b.reconstructions ?? []);
+    const linked = await mergeReconstructions(db, incoming);
     if (mode === 'merge') {
       const changed = new Set(rows.solves.map((s) => s.sessionId));
       const parents = local.sessions
@@ -93,6 +106,7 @@ export async function commit(
     return {
       sessions: rows.sessions.length,
       solves: rows.solves.length,
+      reconstructions: linked.added + linked.upgraded,
       skipped: mode === 'merge' ? diff.duplicates + diff.conflicts : 0,
       duplicates: mode === 'merge' ? diff.duplicateSolves : 0,
       conflicts: mode === 'merge' ? diff.conflictSolves : 0,

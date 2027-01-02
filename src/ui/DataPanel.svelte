@@ -6,6 +6,7 @@
     HardDrive,
     FileJson,
     FileSpreadsheet,
+    Film,
   } from '@lucide/svelte';
   import { t, locale, type Message } from './i18n.svelte';
   import {
@@ -39,7 +40,8 @@
   } = $props();
   const tabs = ['Overview', 'Export', 'Import'] as const;
   let tab = $state<(typeof tabs)[number]>('Overview');
-  let format = $state<'json' | 'csv'>('json'),
+  let format = $state<'json' | 'csv' | 'reconstructions'>('json'),
+    withReconstructions = $state(true),
     scope = $state('all'),
     archived = $state(true),
     settings = $state(true),
@@ -52,6 +54,10 @@
     [],
   );
   let success = $state.raw<Extract<Reply, { kind: 'done' }>>();
+  let reconstructionReport =
+    $state.raw<Extract<Reply, { kind: 'reconstruction-preview' }>>();
+  let reconstructionDone =
+    $state.raw<Extract<Reply, { kind: 'reconstruction-done' }>>();
   let error = $state(''),
     message = $state(''),
     estimate = $state(''),
@@ -116,6 +122,8 @@
     'no-sessions': 'No sessions found.',
     'csv-encoding': 'Unsupported CSV text encoding',
     confirm: 'Please preview and confirm again.',
+    gzip: 'Could not read the compressed file.',
+    'no-reconstructions': 'No reconstructions in the selected sessions.',
   };
   function explain(reason: string) {
     const [code, ...parts] = reason.split(':');
@@ -163,6 +171,8 @@
     error = message = '';
     report = undefined;
     success = undefined;
+    reconstructionReport = undefined;
+    reconstructionDone = undefined;
     choices = [];
     fileInfo = undefined;
     detected = 'UNKNOWN';
@@ -183,9 +193,11 @@
           link.download = result.filename;
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 60000);
-          markExport(result.format, result.date);
-          if (result.full) markExport('full', result.date);
-          latest = result.date;
+          if (result.format !== 'reconstructions') {
+            markExport(result.format, result.date);
+            if (result.full) markExport('full', result.date);
+            latest = result.date;
+          }
           message = t('File created. Check your downloads.');
           break;
         }
@@ -214,6 +226,14 @@
           else if (mode === 'replace' || applySettings) syncDraft();
           break;
         }
+        case 'reconstruction-preview':
+          reconstructionReport = result;
+          break;
+        case 'reconstruction-done':
+          store.notifyCommit();
+          reconstructionReport = undefined;
+          reconstructionDone = result;
+          break;
         case 'error':
           error = explain(result.reason);
           break;
@@ -252,6 +272,7 @@
       : {
           archived: scope === 'current' || archived,
           settings: format === 'json' && settings,
+          reconstructions: format === 'json' && withReconstructions,
           ...(scope === 'all'
             ? {}
             : {
@@ -294,10 +315,12 @@
   {#if tab === 'Import' && fileInfo}<div class="file-info">
       <b>{fileInfo.name}</b>
       <p>
-        {(fileInfo.size / 1024).toFixed(1)} KiB · {t('Detected format')}: {detected ===
-        'UNKNOWN'
-          ? '—'
-          : sourceName}
+        {(fileInfo.size / 1024).toFixed(1)} KiB · {t('Detected format')}: {reconstructionReport ||
+        reconstructionDone
+          ? t('Reconstructions + gyro')
+          : detected === 'UNKNOWN'
+            ? '—'
+            : sourceName}
       </p>
       {#if detected === 'CUBISION_CSV'}<p>
           {t(
@@ -395,6 +418,14 @@
             >
               <FileSpreadsheet size={17} /> CSV
             </button>
+            <button
+              aria-pressed={format === 'reconstructions'}
+              data-testid="export-reconstructions"
+              onclick={() => (format = 'reconstructions')}
+            >
+              <Film size={17} />
+              {t('Reconstructions + gyro')}
+            </button>
           </div>
           <label>
             {t('Scope')}<select bind:value={scope}>
@@ -428,12 +459,27 @@
                 type="checkbox"
                 bind:checked={settings}
               />
+            </label>
+            <label>
+              {t('Include reconstruction data (without gyro)')}<input
+                type="checkbox"
+                data-testid="include-reconstructions"
+                bind:checked={withReconstructions}
+              />
             </label>{/if}
-          <p>
-            {t(
-              'JSON includes deleted records. CSV only includes visible solves.',
-            )}
-          </p>
+          {#if format === 'reconstructions'}
+            <p>
+              {t(
+                'Separate gzip-compressed file with moves and gyro for the selected solves. Keep it next to the JSON backup; import it after the backup.',
+              )}
+            </p>
+          {:else}
+            <p>
+              {t(
+                'JSON includes deleted records. CSV only includes visible solves.',
+              )}
+            </p>
+          {/if}
           <button
             class="primary"
             disabled={scope === 'selected' &&
@@ -442,6 +488,54 @@
           >
             <Download size={15} />{t('Create file')}
           </button>
+        {:else if reconstructionDone}
+          <h3 role="status">{t('Import complete')}</h3>
+          <p data-testid="reconstruction-import-result">
+            {t('Added')}: {reconstructionDone.merge.added} · {t('Gyro added')}:
+            {reconstructionDone.merge.upgraded} · {t('Skipped')}:
+            {reconstructionDone.merge.skipped} · {t('No matching solve')}:
+            {reconstructionDone.merge.orphans}
+          </p>
+          <button onclick={clear}>{t('Choose another file')}</button>
+        {:else if reconstructionReport}
+          <h3>
+            {t('Preview')} · {t('Reconstructions + gyro')} · {reconstructionReport.appVersion}
+          </h3>
+          <p>{t('Exported')}: {date(reconstructionReport.exportedAt)}</p>
+          <div class="totals">
+            <span>
+              {t('Reconstructions')}<b>{reconstructionReport.total}</b>
+            </span>
+            <span>{t('With gyro')}<b>{reconstructionReport.withGyro}</b></span>
+            <span>{t('New')}<b>{reconstructionReport.merge.added}</b></span>
+            <span>
+              {t('Gyro added')}<b>{reconstructionReport.merge.upgraded}</b>
+            </span>
+            <span>
+              {t('Skipped')}<b>{reconstructionReport.merge.skipped}</b>
+            </span>
+            <span>
+              {t('No matching solve')}<b>
+                {reconstructionReport.merge.orphans}
+              </b>
+            </span>
+          </div>
+          <p>
+            {t(
+              'Local reconstructions are kept. Reconstructions without a matching solve are skipped; import the JSON backup first.',
+            )}
+          </p>
+          <div class="actions">
+            <button onclick={clear}>{t('Cancel')}</button>
+            <button
+              class="primary"
+              disabled={!reconstructionReport.merge.added &&
+                !reconstructionReport.merge.upgraded}
+              onclick={() => send({ action: 'commit-reconstructions' })}
+            >
+              {t('Confirm import')}
+            </button>
+          </div>
         {:else if success}
           <h3 role="status">{t('Import complete')}</h3>
           <p>
@@ -483,6 +577,9 @@
             <span>{t('Sessions')}<b>{report.summary.sessions}</b></span><span>
               {t('Solves')}<b>{report.summary.solves}</b>
             </span><span>{t('Archived')}<b>{report.summary.archived}</b></span>
+            {#if report.summary.reconstructions}<span>
+                {t('Reconstructions')}<b>{report.summary.reconstructions}</b>
+              </span>{/if}
             <span>
               {t('Valid')}<b>{report.summary.solves}</b>
             </span><span>
@@ -712,7 +809,11 @@
           </div>
         {:else}
           <h3>{t('Import data')}</h3>
-          <p>{t('Supported formats: JSON, CSV, TXT (csTimer)')} · 128 MiB</p>
+          <p>
+            {t('Supported formats: JSON, CSV, TXT (csTimer)')}, {t(
+              'reconstructions (.json.gz)',
+            )} · 128 MiB
+          </p>
           <label
             class={['picker', { dragging }]}
             ondragover={(e) => {
@@ -731,7 +832,7 @@
           >
             <Upload size={24} />{t('Drop a file or click to choose')}<input
               type="file"
-              accept=".json,.txt,.csv,.JSON,.TXT,.CSV,application/json,text/plain,text/csv,application/octet-stream"
+              accept=".json,.txt,.csv,.gz,.JSON,.TXT,.CSV,.GZ,application/json,text/plain,text/csv,application/gzip,application/octet-stream"
               onchange={(e) => {
                 const f = e.currentTarget.files?.[0];
                 e.currentTarget.value = '';

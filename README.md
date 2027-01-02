@@ -148,3 +148,8 @@ Cài đặt → Giới thiệu → Giấy phép bên thứ ba hiển thị toàn
 Cat Pet: 12 ngoại hình có sẵn trong renderer gốc, chọn và xem trước tĩnh tại Cài đặt → Mèo cưng; mặc định mèo đen, lưu riêng trên thiết bị.
 
 Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.
+
+## Tái hiện lượt giải (smart cube) — 2027-01-02
+
+Mỗi lượt giải bằng smart cube ở Timer tự lưu tái hiện (các bước xoay + mốc thời gian) cùng lượt giải; bật thêm "Lưu kèm gyro" ở Cài đặt → Timer để lưu hướng cầm khối (~30 Hz). Khối không có gyro được lưu không kèm gyro và có thông báo; Bluetooth đồng bộ lại giữa lượt thì không lưu và báo lỗi. Xem lại trong Chi tiết lượt giải → "Xem tái hiện" (tua, từng bước, tốc độ, nhảy Cross/F2L/OLL/PLL, gyro). Sao lưu JSON có ô "Kèm dữ liệu tái hiện (không gồm gyro)"; gyro xuất riêng bằng định dạng "Tái hiện + gyro" (`.json.gz`, nhập sau bản sao lưu). IndexedDB nâng lên v2 (chỉ thêm bảng). Xem [SRS](docs/requirements/SRS.md#solve-reconstruction-2027-01-02) và [ADR-0006](docs/architecture/adr/0006-solve-reconstruction-storage.md).
+Với khối có gyro, trình phát mặc định hiện ký hiệu **theo góc nhìn** (ví dụ cầm vàng trên thì lớp trên là `U`) và chèn các lần xoay cả khối (`x`, `y'`, `z2`…); nút "Màu cố định" trả về ký hiệu trắng trên, xanh lá trước. Hãy Đặt lại gyro (phím G) khi đang cầm trắng trên, xanh lá trước để hướng được suy đúng.

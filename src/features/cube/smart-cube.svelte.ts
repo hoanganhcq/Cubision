@@ -25,6 +25,12 @@ import {
   type CfopFrame,
   type CfopResult,
 } from '../../core/cube/cfop';
+import {
+  ReconstructionRecorder,
+  type GyroStatus,
+  type Reconstruction,
+  type RecordingFailure,
+} from '../../core/cube/reconstruction';
 
 const FACELETS_SYNC_TIMEOUT_MS = 4500;
 const POST_SOLVE_PLUS2_WINDOW_MS = 450;
@@ -37,8 +43,25 @@ export interface SmartCubeTimerHooks {
   readonly onSmartStart: (atMs: number) => void;
   readonly onSmartStop: (atMs: number) => void;
   readonly onSmartPostSolvePlus2?: () => void;
+  /**
+   * Optional hook for cube navigation gestures while STOPPED (after the
+   * post-solve +2 overshoot window). Returning true suppresses scramble
+   * ready/inspection transitions for that move.
+   */
+  readonly onPostSolveMove?: (move: string, atMs: number) => boolean;
   readonly onSmartInterrupt: (atMs: number) => void;
+  /** Reconstruction recording: off, moves only, or moves + gyro. */
+  readonly getReconstructionMode?: () => 'off' | 'moves' | 'gyro';
 }
+
+export type ReconstructionNotice =
+  | {
+      readonly kind: 'ready';
+      readonly solveId: string;
+      readonly gyroStatus: GyroStatus;
+      readonly moves: number;
+    }
+  | { readonly kind: 'failed'; readonly reason: RecordingFailure };
 
 export interface MacPromptRequest {
   readonly deviceId?: string | undefined;
@@ -55,6 +78,11 @@ export class SmartCubeController {
   lastCfopSkipped = $state(false);
   private cfopFrames: CfopFrame[] = [];
   private cfopStartMs = 0;
+  private readonly recorder = new ReconstructionRecorder();
+  private stopAtMs: number | null = null;
+  private stopSource: 'MOVE' | 'FACELETS' = 'MOVE';
+  /** Outcome of the last recording; `ready` only means captured, not saved. */
+  lastReconstruction = $state.raw<ReconstructionNotice | null>(null);
   private lastSolveFinishedAtMs: number | null = null;
   private postSolvePlus2Applied = false;
   private readonly tracker = new SmartScrambleTracker();
@@ -359,6 +387,8 @@ export class SmartCubeController {
         ) {
           this.anchorOrbit(event.facelets);
         }
+        if (timerSnap.state === 'RUNNING')
+          this.recorder.checkSync(event.facelets);
         if (timerSnap.state === 'RUNNING' && isSolvedFacelets(event.facelets)) {
           if (previousFacelets !== event.facelets) {
             this.anchorOrbit(event.facelets);
@@ -388,6 +418,13 @@ export class SmartCubeController {
           this.cfopFrames = beforeFacelets
             ? [{ facelets: beforeFacelets, atMs: event.receivedAtMs }]
             : [];
+          this.startRecording(beforeFacelets, event.receivedAtMs);
+        }
+        if (starting || timerSnap.state === 'RUNNING') {
+          this.recorder.addMove(event.move, event.receivedAtMs);
+          if (outcome.snapshot.currentFacelets)
+            this.recorder.checkSync(outcome.snapshot.currentFacelets);
+          else this.recorder.fail('RESYNC');
         }
         if (
           (starting || timerSnap.state === 'RUNNING') &&
@@ -420,6 +457,7 @@ export class SmartCubeController {
             this.lastSolveFinishedAtMs = null;
             this.postSolvePlus2Applied = false;
             this.hooks.onSmartStart(event.receivedAtMs);
+            this.cancelRecordingUnlessRunning();
             if (
               outcome.isSolved &&
               this.hooks.getTimerSnapshot().state === 'RUNNING'
@@ -441,6 +479,16 @@ export class SmartCubeController {
           ) {
             this.postSolvePlus2Applied = true;
             this.hooks.onSmartPostSolvePlus2?.();
+          } else if (
+            (timerSnap.state === 'STOPPED' || timerSnap.state === 'IDLE') &&
+            !timerSnap.needsReview &&
+            (timerSnap.state === 'IDLE' ||
+              this.lastSolveFinishedAtMs === null ||
+              event.receivedAtMs - this.lastSolveFinishedAtMs >
+                POST_SOLVE_PLUS2_WINDOW_MS) &&
+            this.hooks.onPostSolveMove?.(event.move, event.receivedAtMs)
+          ) {
+            return;
           }
 
           if (
@@ -455,6 +503,7 @@ export class SmartCubeController {
               this.lastSolveFinishedAtMs = null;
               this.postSolvePlus2Applied = false;
               this.hooks.onSmartStart(event.receivedAtMs);
+              this.cancelRecordingUnlessRunning();
               return;
             }
             if (
@@ -486,6 +535,14 @@ export class SmartCubeController {
           this.gyroSupported = true;
         }
         this.gyroHomeScene ??= scene;
+        if (this.recorder.recording) {
+          if (this.hooks.getTimerSnapshot().state === 'RUNNING')
+            this.recorder.addGyro(
+              relativeGyroQuaternion(this.gyroHomeScene, scene),
+              event.receivedAtMs,
+            );
+          else this.recorder.cancel();
+        }
         if (!this.gyroEnabled) return;
         this.emitGyroTarget(relativeGyroQuaternion(this.gyroHomeScene, scene));
         return;
@@ -499,6 +556,7 @@ export class SmartCubeController {
           timerSnap.state === 'INSPECTING' ||
           timerSnap.state === 'HOLDING' ||
           timerSnap.state === 'READY';
+        this.recorder.cancel();
         this.resetConnectionState();
         if (midAttempt) {
           this.disconnectedDuringAttempt = true;
@@ -515,7 +573,15 @@ export class SmartCubeController {
   ): void {
     const handledAtMs = performance.now();
     const moves = this.solveMoves;
+    this.stopAtMs = atMs;
+    this.stopSource = source;
     this.hooks.onSmartStop(atMs);
+    // Not claimed by takeReconstruction (e.g. needs review): drop it.
+    if (this.recorder.recording) {
+      this.recorder.cancel();
+      this.lastReconstruction = null;
+    }
+    this.stopAtMs = null;
     const after = this.hooks.getTimerSnapshot();
     if (after.state === 'STOPPED') {
       this.lastSolveMoves = moves;
@@ -543,6 +609,55 @@ export class SmartCubeController {
     }
   }
 
+  /**
+   * Called synchronously while the stopped result is being saved, so the
+   * record can join the solve's own transaction. Returns nothing on failure.
+   */
+  takeReconstruction(
+    solveId: string,
+    createdAt: string,
+  ): Reconstruction | undefined {
+    if (!this.recorder.recording || this.stopAtMs === null) return undefined;
+    if (this.stopSource === 'FACELETS') this.recorder.fail('RESYNC');
+    const outcome = this.recorder.finish(this.stopAtMs, solveId, createdAt);
+    if (!outcome.ok) {
+      this.lastReconstruction = { kind: 'failed', reason: outcome.reason };
+      return undefined;
+    }
+    this.lastReconstruction = {
+      kind: 'ready',
+      solveId,
+      gyroStatus: outcome.record.gyroStatus,
+      moves: outcome.record.moves.length,
+    };
+    return outcome.record;
+  }
+
+  private startRecording(beforeFacelets: string | null, atMs: number): void {
+    this.lastReconstruction = null;
+    const mode = this.hooks.getReconstructionMode?.() ?? 'off';
+    if (mode === 'off') {
+      this.recorder.cancel();
+      return;
+    }
+    const canGyro = this.gyroSupported || this.gyroActive;
+    const initial =
+      this.gyroHomeScene && this.lastRawSceneQuat
+        ? relativeGyroQuaternion(this.gyroHomeScene, this.lastRawSceneQuat)
+        : null;
+    this.recorder.start(
+      beforeFacelets ?? '',
+      atMs,
+      mode === 'gyro' ? (canGyro ? 'record' : 'unsupported') : 'off',
+      initial,
+    );
+  }
+
+  private cancelRecordingUnlessRunning(): void {
+    if (this.hooks.getTimerSnapshot().state !== 'RUNNING')
+      this.recorder.cancel();
+  }
+
   private resetConnectionState(): void {
     this.status = 'disconnected';
     this.connectStage = 'idle';
@@ -565,6 +680,8 @@ export class SmartCubeController {
     this.packetCount = 0;
     this.lastCfop = null;
     this.lastCfopSkipped = false;
+    this.lastReconstruction = null;
+    this.recorder.cancel();
     this.lastSolveFinishedAtMs = null;
     this.postSolvePlus2Applied = false;
     this.scrambleState = this.tracker.resetDisconnected();
