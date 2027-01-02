@@ -1526,6 +1526,22 @@
     .recon-dashboard {
       grid-template-columns: minmax(0, 1fr);
     }
+    .recon-summary-col {
+      order: 1;
+    }
+    .recon-player-card {
+      order: 2;
+    }
+    .recon-chart-card {
+      order: 3;
+    }
+    .recon-cfop-card {
+      order: 4;
+    }
+    .recon-angle-btn,
+    .recon-notation-toggle button {
+      white-space: nowrap;
+    }
     .recon-phase-group {
       grid-template-columns: 64px minmax(0, 1fr);
     }
