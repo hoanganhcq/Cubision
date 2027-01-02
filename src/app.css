@@ -4809,8 +4809,14 @@ kbd {
   .history table {
     min-width: 700px;
   }
+  /* Filters and pager wrap to an unknown height here: let the panel grow and
+     the page scroll instead of squeezing the rows out of a fixed height. */
   .page .history-panel {
-    height: calc(100dvh - 230px);
+    height: auto;
+    min-height: calc(100dvh - 230px);
+  }
+  .page .history-table-wrap {
+    flex: 1 0 clamp(260px, 50dvh, 560px);
   }
   .notice {
     bottom: calc(78px + env(safe-area-inset-bottom));
@@ -5209,12 +5215,16 @@ kbd {
     flex: 1 1 36%;
     font-size: 13px;
   }
-  .history .filters input {
+  .history .filters > :is(.history-search, .history-range-group) {
     flex-basis: 100%;
   }
-  .history .history-panel {
-    height: calc(100dvh - 235px);
-    max-height: none;
+  .history .history-range-group {
+    flex-wrap: nowrap;
+  }
+  .history .filters input.history-bound-input {
+    flex: 1 1 0;
+    width: 0;
+    font-size: 16px;
   }
   .settings {
     width: 100%;
@@ -5259,6 +5269,14 @@ kbd {
   textarea,
   select:not(.session-select select) {
     font-size: 16px;
+  }
+}
+@media (max-width: 359px) {
+  .history .history-range-group {
+    flex-wrap: wrap;
+  }
+  .history .history-range-metric {
+    flex-basis: 100%;
   }
 }
 @media (orientation: landscape) and (max-height: 520px) {

@@ -822,3 +822,69 @@ test('history page 2 and search keep original Ao5; chart range keeps PB', async 
   await expect(page.locator('.dashboard table')).toContainText('42.00');
   await expect(page.locator('.plot canvas')).toHaveCount(3);
 });
+test('history keeps result rows visible on small screens', async ({
+  page,
+}, testInfo) => {
+  const modal = page.getByRole('dialog');
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('m');
+    await modal.getByLabel('Thời gian').fill(10 + i + '.00');
+    await modal.getByText('Lưu lượt giải').click();
+    await expect(modal).toBeHidden();
+  }
+  await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
+  const rows = page.getByTestId('solve-row');
+  await expect(rows).toHaveCount(8);
+  const min = page.getByLabel('Từ (giây)');
+  const max = page.getByLabel('Đến (giây)');
+  const wrap = page.locator('.history-table-wrap');
+  const footer = page.locator('.history-footer');
+  for (const [width, height] of [
+    [495, 645],
+    [390, 844],
+    [360, 640],
+    [320, 568],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // Active filters add the summary bar and the clear button: the tallest case.
+    for (const filtered of [false, true]) {
+      await min.fill(filtered ? '10' : '');
+      await expect(rows).toHaveCount(8);
+      const at = `${width}x${height}${filtered ? ' filtered' : ''}`;
+      const box = (await wrap.boundingBox())!;
+      expect(box.height, at).toBeGreaterThanOrEqual(240);
+      const [a, b] = [(await min.boundingBox())!, (await max.boundingBox())!];
+      expect(Math.abs(a.y - b.y), at).toBeLessThan(2);
+      const group = (await page.locator('.history-range-group').boundingBox())!;
+      expect(b.x + b.width, at).toBeLessThanOrEqual(group.x + group.width);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+        at,
+      ).toBeLessThanOrEqual(0);
+      // The panel grows with its content, so the pager stays reachable above the nav.
+      await footer.scrollIntoViewIfNeeded();
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const end = (await footer.boundingBox())!;
+      // Landscape phones move the nav into the header instead of the bottom edge.
+      const bottom = await page
+        .locator('.main-nav')
+        .evaluate((el) =>
+          getComputedStyle(el).position === 'fixed'
+            ? el.getBoundingClientRect().top
+            : innerHeight,
+        );
+      expect(end.y + end.height, at).toBeLessThanOrEqual(bottom + 1);
+      await page.evaluate(() => scrollTo(0, 0));
+      await testInfo.attach(at, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+  }
+});

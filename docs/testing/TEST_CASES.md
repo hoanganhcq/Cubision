@@ -1214,6 +1214,8 @@ Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../.
 
 E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts)): kiểm tra phân trang chân bảng (`1–30 / 35`, chuyển trang `Cũ hơn`, đổi số dòng `50`), lọc theo khoảng thời gian cho `Time`, `Ao5`, `Ao12` (`12`–`15`), dải tóm tắt nhanh kết quả lọc (`Best: 12.00`), nút `Xóa bộ lọc` và giữ nguyên giá trị `Ao5` gốc khi tìm kiếm.
 
+E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts), "history keeps result rows visible on small screens", 2027-01-02): ở 495×645, 390×844, 360×640, 320×568 và 844×390, có và không có bộ lọc, vùng bảng cao ≥ 240px, hai ô khoảng nằm cùng hàng trong khung, trang không tràn ngang và cuộn tới được thanh phân trang mà không bị thanh điều hướng che.
+
 ## Solve Reconstruction (2027-01-02)
 
 - **TC-RECON-001 (unit, [reconstruction.test.ts](../../tests/unit/reconstruction.test.ts))** — bộ ghi: mốc thời gian tương đối, trạng thái cuối đã giải, lọc gyro ~30 Hz, lượng tử hóa sai số < 1e-4, `UNSUPPORTED` khi không có mẫu, lỗi `RESYNC`/`INCOMPLETE`/`TOO_LONG`, tua theo thời gian và nội suy gyro; schema từ chối bước không về trạng thái giải, thời gian giảm, quaternion ngoài int16, `gyroStatus` lệch, trường lạ.
