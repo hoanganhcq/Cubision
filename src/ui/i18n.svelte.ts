@@ -732,6 +732,13 @@ const vi = {
   'As seen': 'Góc nhìn',
   'Fixed colours': 'Màu cố định',
   'cube rotations': 'lần xoay khối',
+  Next: 'Tiếp tục',
+  'Play / Pause': 'Phát / Dừng',
+  'Cube controls': 'Điều khiển bằng cube',
+  'White top': 'Trắng trên',
+  'Green front': 'Xanh lá trước',
+  'Delete this solve?': 'Xóa lượt giải này?',
+  'Confirm delete': 'Xác nhận xóa',
 } as const;
 export type Message = keyof typeof vi;
 export const locale = $state<{ language: 'vi' | 'en' }>({ language: 'vi' });

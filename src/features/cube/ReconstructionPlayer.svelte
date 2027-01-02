@@ -189,6 +189,9 @@
     if (playing) pause();
     else play();
   }
+  export function togglePlay(): void {
+    toggle();
+  }
   function cycleSpeed() {
     const next = (SPEEDS.indexOf(speed) + 1) % SPEEDS.length;
     speed = SPEEDS[next]!;

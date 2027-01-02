@@ -201,4 +201,42 @@ describe('SmartCubeController reconstruction', () => {
       cube.takeReconstruction('solve-aborted', '2026-12-30T10:00:00.000Z'),
     ).toBeUndefined();
   });
+
+  it('forwards fixed-colour post-solve cube control moves regardless of gyro', async () => {
+    let snapshot: TimerSnapshot = IDLE;
+    const received: string[] = [];
+    const cube = new SmartCubeController({
+      getTimerSnapshot: () => snapshot,
+      isTimerReady: () => true,
+      isInspectionEnabled: () => false,
+      onSmartInspect: () => {},
+      onSmartStart: () => {
+        snapshot = { ...IDLE, state: 'RUNNING' };
+      },
+      onSmartStop: () => {
+        snapshot = { ...IDLE, state: 'STOPPED' };
+      },
+      onPostSolveMove: (m) => {
+        received.push(m);
+        return true;
+      },
+      onSmartInterrupt: () => {},
+      getReconstructionMode: () => 'off',
+    });
+    await connect(cube);
+    emit({
+      type: 'GYRO',
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      receivedAtMs: 10,
+    });
+    emit({
+      type: 'GYRO',
+      quaternion: { x: 0, y: 1, z: 0, w: 0 },
+      receivedAtMs: 20,
+    });
+    snapshot = { ...IDLE, state: 'STOPPED' };
+    move('U', 1000);
+    move("U'", 1150);
+    expect(received).toEqual(['U', "U'"]);
+  });
 });

@@ -437,6 +437,22 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
     'STOPPED',
   );
   await expect(page.getByTestId('solve-count')).toHaveText('1');
+
+  // Auto post-solve replay opens immediately and can be dismissed with U U' on the cube.
+  const postReplay = page.getByTestId('post-solve-replay');
+  await expect(postReplay).toBeVisible();
+  await expect(postReplay.getByTestId('cube-gesture-bar')).toContainText(
+    "U U'",
+  );
+  await page.waitForTimeout(500);
+  serial = (serial + 1) & 0xffff;
+  cubeClock += 500;
+  await sendPacket(buildGen4Move('U', serial, cubeClock));
+  serial = (serial + 1) & 0xffff;
+  cubeClock += 120;
+  await sendPacket(buildGen4Move("U'", serial, cubeClock));
+  await expect(postReplay).not.toBeVisible();
+
   await expect(page.getByTestId('smart-solve-stats')).toContainText('TPS');
   const timeline = page.locator('.cfop-timeline');
   await expect(timeline.locator('.cfop-hit')).toHaveCount(7);

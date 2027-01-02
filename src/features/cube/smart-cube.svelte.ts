@@ -43,6 +43,12 @@ export interface SmartCubeTimerHooks {
   readonly onSmartStart: (atMs: number) => void;
   readonly onSmartStop: (atMs: number) => void;
   readonly onSmartPostSolvePlus2?: () => void;
+  /**
+   * Optional hook for cube navigation gestures while STOPPED (after the
+   * post-solve +2 overshoot window). Returning true suppresses scramble
+   * ready/inspection transitions for that move.
+   */
+  readonly onPostSolveMove?: (move: string, atMs: number) => boolean;
   readonly onSmartInterrupt: (atMs: number) => void;
   /** Reconstruction recording: off, moves only, or moves + gyro. */
   readonly getReconstructionMode?: () => 'off' | 'moves' | 'gyro';
@@ -473,6 +479,16 @@ export class SmartCubeController {
           ) {
             this.postSolvePlus2Applied = true;
             this.hooks.onSmartPostSolvePlus2?.();
+          } else if (
+            (timerSnap.state === 'STOPPED' || timerSnap.state === 'IDLE') &&
+            !timerSnap.needsReview &&
+            (timerSnap.state === 'IDLE' ||
+              this.lastSolveFinishedAtMs === null ||
+              event.receivedAtMs - this.lastSolveFinishedAtMs >
+                POST_SOLVE_PLUS2_WINDOW_MS) &&
+            this.hooks.onPostSolveMove?.(event.move, event.receivedAtMs)
+          ) {
+            return;
           }
 
           if (
