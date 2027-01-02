@@ -108,7 +108,7 @@ const settings = z.strictObject({
   scrambleColor: hexColor,
   scrambleSound: flag.default(true),
   reconstruction: flag.default(true),
-  reconstructionGyro: flag.default(false),
+  reconstructionGyro: flag.default(true),
   preview: flag,
   focusScramble: flag,
   metrics: z

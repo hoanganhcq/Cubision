@@ -745,6 +745,7 @@
     if (postSolveReady) {
       if (!dlg.open) {
         dlg.showModal();
+        dlg.focus({ preventScroll: true });
         dialogEpoch++;
       }
     } else if (dlg.open) {
@@ -2163,6 +2164,7 @@
   </main>
   <dialog
     bind:this={postSolveDialog}
+    tabindex="-1"
     class="panel solve-dialog solve-detail-dialog has-replay post-solve-replay-dialog"
     aria-label={t('Solve reconstruction')}
     data-testid="post-solve-replay"
@@ -2182,10 +2184,6 @@
       <div class="dialog-header">
         <div class="dialog-title-group">
           <h2>{t('Solve reconstruction')}</h2>
-          <span class="count-badge">
-            {postSolveRecord.moves.length}
-            {t('moves')}{postSolveRecord.gyro ? ' · ' + t('with gyro') : ''}
-          </span>
         </div>
         <div class="detail-header-actions">
           <button

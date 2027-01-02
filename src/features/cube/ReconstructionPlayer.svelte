@@ -16,8 +16,10 @@
   import {
     analyzeReconstructionTimeline,
     gyroAt,
+    mergeDisplayMoves,
     movesDoneAt,
     replayStates,
+    type DisplayMoveToken,
     type Reconstruction,
     type ReconstructionPhaseKey,
     type ReconstructionPhaseRow,
@@ -82,6 +84,14 @@
     (viewing ? notation?.moves[i] : undefined) ?? record.moves[i] ?? '';
   const rotationsAt = (i: number): readonly string[] =>
     (viewing ? notation?.rotationsBefore[i] : undefined) ?? [];
+  const rowTokens = (row: ReconstructionPhaseRow): DisplayMoveToken[] =>
+    mergeDisplayMoves(
+      row.startIndex,
+      row.endIndex,
+      moveLabel,
+      (i) => record.moves[i] ?? '',
+      rotationsAt,
+    );
   const totalDuration = $derived(Math.max(1, record.endMs));
 
   let positionMs = $state(0);
@@ -652,6 +662,37 @@
 
   <!-- Bottom-left: CFOP Phase Breakdown & Moves -->
   <div class="recon-card recon-cfop-card">
+    {#if hasGyro && notation}
+      <div class="recon-cfop-head">
+        <div
+          class="recon-notation-toggle"
+          role="radiogroup"
+          aria-label={t('Notation')}
+          title={t(
+            'View notation follows your grip from the gyro. Reset gyro while holding white on top and green in front.',
+          )}
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={notationMode === 'view'}
+            data-testid="notation-view"
+            onclick={() => (notationMode = 'view')}
+          >
+            {t('As seen')}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={notationMode === 'color'}
+            data-testid="notation-color"
+            onclick={() => (notationMode = 'color')}
+          >
+            {t('Fixed colours')}
+          </button>
+        </div>
+      </div>
+    {/if}
     {#each timeline.groups as g (g.key)}
       <div
         class={[
@@ -699,33 +740,31 @@
                   {#if row.moves.length === 0}
                     <span class="recon-skip">—</span>
                   {:else}
-                    {#each row.moves as move, mi (row.startIndex + mi)}
-                      {#each rotationsAt(row.startIndex + mi) as rot, ri (ri)}
+                    {#each rowTokens(row) as tok (tok.startIndex)}
+                      {#each tok.rotationsBefore as rot, ri (ri)}
                         <span class="recon-rot-chip" title={t('Cube rotation')}>
                           {rot}
                         </span>
                       {/each}
                       <button
                         type="button"
-                        data-move={move}
+                        data-move={tok.rawMove}
                         class={[
                           'recon-move-chip',
                           {
-                            'is-done': row.startIndex + mi < index,
+                            'is-done': index >= tok.endIndex,
                             'is-current':
-                              row.startIndex + mi === index - 1 ||
-                              (index === 0 && row.startIndex + mi === 0),
+                              (index === 0 && tok.startIndex === 0) ||
+                              (index > tok.startIndex && index <= tok.endIndex),
                           },
                         ]}
-                        title={seconds(
-                          record.moveTimesMs[row.startIndex + mi]!,
-                        )}
+                        title={seconds(record.moveTimesMs[tok.endIndex - 1]!)}
                         onclick={() => {
                           pause();
-                          setIndex(row.startIndex + mi + 1, false);
+                          setIndex(tok.endIndex, false);
                         }}
                       >
-                        {moveLabel(row.startIndex + mi)}
+                        {tok.label}
                       </button>
                     {/each}
                   {/if}
@@ -762,35 +801,6 @@
             />
             <span>{t('Gyro')}</span>
           </label>
-          {#if notation}
-            <div
-              class="recon-notation-toggle"
-              role="radiogroup"
-              aria-label={t('Notation')}
-              title={t(
-                'View notation follows your grip from the gyro. Reset gyro while holding white on top and green in front.',
-              )}
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={notationMode === 'view'}
-                data-testid="notation-view"
-                onclick={() => (notationMode = 'view')}
-              >
-                {t('As seen')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={notationMode === 'color'}
-                data-testid="notation-color"
-                onclick={() => (notationMode = 'color')}
-              >
-                {t('Fixed colours')}
-              </button>
-            </div>
-          {/if}
         {:else if gyroNote}
           <span class="recon-gyro-note" title={gyroNote}>{t('No gyro')}</span>
         {/if}
@@ -823,20 +833,20 @@
     <div class="recon-active-bar">
       {#if activeRow && activeRow.moves.length > 0}
         <div class="recon-active-moves" aria-hidden="true">
-          {#each activeRow.moves as move, mi (activeRow.startIndex + mi)}
-            {#each rotationsAt(activeRow.startIndex + mi) as rot, ri (ri)}
+          {#each rowTokens(activeRow) as tok (tok.startIndex)}
+            {#each tok.rotationsBefore as rot, ri (ri)}
               <span class="recon-rot-chip">{rot}</span>
             {/each}
             <span
-              data-move={move}
+              data-move={tok.rawMove}
               class={{
                 'is-current':
-                  activeRow.startIndex + mi === index - 1 ||
-                  (index === 0 && activeRow.startIndex + mi === 0),
-                'is-done': activeRow.startIndex + mi < index,
+                  (index === 0 && tok.startIndex === 0) ||
+                  (index > tok.startIndex && index <= tok.endIndex),
+                'is-done': index >= tok.endIndex,
               }}
             >
-              {moveLabel(activeRow.startIndex + mi)}
+              {tok.label}
             </span>
           {/each}
         </div>
@@ -1137,15 +1147,20 @@
     stroke-width: 1.5;
   }
   .recon-range {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
     width: 100%;
-    height: 6px;
-    margin-top: 2px;
+    height: 8px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
     accent-color: var(--accent);
-    opacity: 0.45;
   }
-  .recon-range:focus-visible,
-  .recon-range:hover {
-    opacity: 0.95;
+  .recon-range:focus-visible {
+    opacity: 0.9;
+    pointer-events: auto;
   }
 
   /* Bottom-left: CFOP breakdown */
@@ -1154,6 +1169,11 @@
     gap: 6px;
     align-content: start;
     min-width: 0;
+  }
+  .recon-cfop-head {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -2px;
   }
   .recon-phase-group {
     display: grid;

@@ -7,6 +7,7 @@ import {
   decodeQuaternion,
   encodeQuaternion,
   gyroAt,
+  mergeDisplayMoves,
   movesDoneAt,
   ReconstructionRecorder,
   replayStates,
@@ -189,6 +190,29 @@ describe('recorder', () => {
     expect(ptl.pauses).toEqual([{ startMs: 100, endMs: 750 }]);
     expect(ptl.pauseMs).toBe(650);
     expect(ptl.solvingMs).toBe(250);
+  });
+
+  it('merges consecutive identical quarter-turns into half-turns without crossing rotations', () => {
+    const moves = ['R', 'R', "U'", "U'", 'F', 'F', 'L', "L'"];
+    const rots: Record<number, string[]> = { 5: ['y'] };
+    const tokens = mergeDisplayMoves(
+      0,
+      moves.length,
+      (i) => moves[i]!,
+      (i) => moves[i]!,
+      (i) => rots[i] ?? [],
+    );
+    expect(tokens.map((t) => t.label)).toEqual([
+      'R2',
+      'U2',
+      'F',
+      'F',
+      'L',
+      "L'",
+    ]);
+    expect(tokens[0]).toMatchObject({ startIndex: 0, endIndex: 2 });
+    expect(tokens[1]).toMatchObject({ startIndex: 2, endIndex: 4 });
+    expect(tokens[3]?.rotationsBefore).toEqual(['y']);
   });
 });
 

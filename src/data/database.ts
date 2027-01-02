@@ -75,7 +75,7 @@ export const initial: Preferences = {
   scrambleColor: null,
   scrambleSound: true,
   reconstruction: true,
-  reconstructionGyro: false,
+  reconstructionGyro: true,
   preview: true,
   focusScramble: true,
   metrics: [5, 12, 100],

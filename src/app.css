@@ -3380,6 +3380,9 @@ dialog h2 {
   gap: 8px;
   margin-bottom: 8px;
 }
+.post-solve-replay-dialog:focus {
+  outline: none;
+}
 .post-solve-next-btn {
   padding: 5px 12px;
   min-height: 30px;

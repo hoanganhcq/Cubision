@@ -553,9 +553,13 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
   await expect(replay).toContainText(`Bước 0/${solutionQuarters.length}`);
   await replay.getByRole('button', { name: 'Bước sau' }).click();
   await expect(replay).toContainText(`Bước 1/${solutionQuarters.length}`);
+  const expectedFirst =
+    solutionQuarters[0] === solutionQuarters[1]
+      ? `${solutionQuarters[0]![0]}2`
+      : solutionQuarters[0]!;
   await expect(
     replay.locator('.recon-cfop-card .recon-move-chip.is-current'),
-  ).toHaveText(solutionQuarters[0]!);
+  ).toHaveText(expectedFirst);
   // Seek to the end with the timeline slider (no dedicated End button).
   const position = replay.getByRole('slider', { name: 'Vị trí phát lại' });
   await position.fill((await position.getAttribute('max')) ?? '0');

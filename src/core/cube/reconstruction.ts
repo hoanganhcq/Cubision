@@ -367,6 +367,61 @@ export interface TpsSample {
   readonly phaseKey: ReconstructionPhaseKey;
 }
 
+export interface DisplayMoveToken {
+  readonly label: string;
+  readonly rawMove: string;
+  readonly startIndex: number;
+  readonly endIndex: number;
+  readonly rotationsBefore: readonly string[];
+}
+
+const QUARTER_TURN_RE = /^[URFDLB]'?$/;
+
+/**
+ * Merges consecutive identical quarter-turns within a row into half-turns
+ * (e.g. `R` + `R` or `U'` + `U'` -> `R2`, `U2`) for readability without
+ * modifying the stored quarter-turn stream. Does not merge across rotations.
+ */
+export function mergeDisplayMoves(
+  startIndex: number,
+  endIndex: number,
+  labelAt: (i: number) => string,
+  rawAt: (i: number) => string,
+  rotationsAt: (i: number) => readonly string[],
+): DisplayMoveToken[] {
+  const tokens: DisplayMoveToken[] = [];
+  let i = startIndex;
+  while (i < endIndex) {
+    const label = labelAt(i);
+    const rotationsBefore = rotationsAt(i);
+    if (
+      i + 1 < endIndex &&
+      rotationsAt(i + 1).length === 0 &&
+      QUARTER_TURN_RE.test(label) &&
+      labelAt(i + 1) === label
+    ) {
+      tokens.push({
+        label: label[0]! + '2',
+        rawMove: rawAt(i),
+        startIndex: i,
+        endIndex: i + 2,
+        rotationsBefore,
+      });
+      i += 2;
+      continue;
+    }
+    tokens.push({
+      label,
+      rawMove: rawAt(i),
+      startIndex: i,
+      endIndex: i + 1,
+      rotationsBefore,
+    });
+    i += 1;
+  }
+  return tokens;
+}
+
 export interface ReconstructionTimeline {
   readonly groups: readonly ReconstructionPhaseGroup[];
   readonly pauses: readonly ReconstructionPause[];
