@@ -1,5 +1,15 @@
 import { it, expect } from 'vitest';
-import { advance, round, packet, dnf, cue } from '../../src/core/timer/battle';
+import {
+  advance,
+  round,
+  packet,
+  dnf,
+  cue,
+  elapsedMs,
+  timerStart,
+  timerStop,
+} from '../../src/core/timer/battle';
+import { score } from '../../src/core/timer/scoring';
 it.each([14999, 15000, 16999, 17000])('Classic inspection %i', (ms) => {
   const r = round(200, true, false),
     a = r.lanes[0]!,
@@ -57,4 +67,58 @@ it('marks post-solve overshoot move within 450ms as +2 in Battle', () => {
   packet(r, b, 1000, true, true);
   packet(r, b, 1600, true, false);
   expect(b.plus).toBe(false);
+});
+
+it('Bluetooth timer Classic keeps the exact hardware time and inspection penalty', () => {
+  const r = round(1000.3, true, false, 0),
+    a = r.lanes[0]!,
+    b = r.lanes[1]!;
+  timerStart(r, a, 16500.7);
+  expect(a.plus).toBe(true);
+  expect(elapsedMs(a, 17500.7)).toBeCloseTo(1000);
+  // Our clock says 10.05 s; the hardware time wins and is not rounded down.
+  timerStop(a, 9870, 26550.7);
+  timerStop(a, 1, 26600);
+  expect(elapsedMs(a, 99999)).toBe(9870);
+  b.readyMs = 30000;
+  timerStart(r, b, 47001);
+  expect(b.dnf).toBe(true);
+  expect(b.runMs).toBeNull();
+  expect(score(r, ['timer', 'smart'])?.results[0]).toMatchObject({
+    cs: 1187,
+    method: 'timer',
+    moves: null,
+    tps: null,
+  });
+});
+it('Bluetooth timer ignores stray stops and falls back to arrival time', () => {
+  const r = round(0, false, false),
+    a = r.lanes[0]!;
+  timerStop(a, 5000, 100);
+  expect(a.stopMs).toBeNull();
+  timerStart(r, a, 200);
+  timerStop(a, null, 8200);
+  expect(elapsedMs(a, 0)).toBe(8000);
+});
+it('Bluetooth timer restarted mid-solve still counts from the first start', () => {
+  const r = round(0, false, false),
+    a = r.lanes[0]!;
+  timerStart(r, a, 100);
+  timerStart(r, a, 9100);
+  timerStop(a, 500, 9700);
+  expect(elapsedMs(a, 0)).toBe(9500);
+});
+it('Bluetooth timer Race counts from GO and catches early lifts in the countdown', () => {
+  const r = round(0, true, true),
+    a = r.lanes[0]!,
+    b = r.lanes[1]!;
+  // Inspection phase: an accidental start neither counts nor disqualifies.
+  timerStart(r, a, 5000);
+  timerStop(a, 700, 5800);
+  expect([a.stopMs, a.dnf]).toEqual([null, false]);
+  timerStart(r, b, 17999);
+  expect([b.early, b.dnf]).toEqual([true, true]);
+  timerStart(r, a, 18250);
+  timerStop(a, 10000, 28400);
+  expect(elapsedMs(a, 0)).toBe(10250);
 });

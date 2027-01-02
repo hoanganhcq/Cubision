@@ -140,6 +140,8 @@ Tại /battle chọn Bàn phím hoặc Smart Cube từng bên. Phím mặc đị
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
 
+BATTLE-09: Chọn Bluetooth Timer để dùng QiYi/GAN Timer cho từng bên. Classic: nếu bật inspection, chạm 2 tay một lần trước; giữ đến khi xanh, nhấc tay để chạy, đập tay để dừng. Race: chạm 2 tay khi đã xáo xong, đặt tay lại và nhấc khi GO; nhấc sớm là DNF. Chưa kiểm trên timer thật.
+
 ## Cat Pet
 
 Cài đặt → Mèo cưng bật mèo procedural 3D (mặc định tắt). Trên điện thoại và tablet, mặc định Tự động (Auto), 56 px: chạm vùng trống để gọi mèo, kéo ngang trên dãy xáo để mèo đuổi theo, giữ để mèo vẫy chân. Khi không tương tác, mèo có thể đi dạo rồi nghỉ. Desktop mặc định Follow, 82 px. Có thể chọn Free Roam để mèo tự đi hoặc Idle để nghỉ tại chỗ. Tùy chọn con trỏ chỉ hiện khi có thiết bị trỏ chính xác. Cài đặt lưu trong trình duyệt, không nằm trong backup. Xem [SRS](docs/requirements/SRS.md#cat-pet) và [thông báo giấy phép](THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine).

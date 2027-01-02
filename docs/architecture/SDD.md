@@ -394,6 +394,10 @@ Battle xử lý phím theo từng người bằng đồng hồ performance.now v
 
 BATTLE-06: Trong Cài đặt trận đấu, SPACE có thể gán cho một người, không trùng với đối thủ. Giữ 300 ms như A/L; không đổi Timer thường.
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09: Battle sở hữu hai `BluetoothTimerController`, chung tập ID đã giữ với CubeSlot; `connectBluetoothTimer` nhận `claimDevice` và trả `IN_USE` trước khi mở GATT. Luật nằm ở `timerStart`/`timerStop`/`elapsedMs` trong `core/timer/battle.ts`; lane thêm `runMs` và `hardwareMs` để phép trừ số thực không làm mất 1 centisecond. `BluetoothTimerPanel` dùng lại nguyên cho nhập MAC, chẩn đoán và ngắt kết nối.
+
 ## Cat Pet
 
 Mục Giới thiệu đọc bản MIT tĩnh từ cùng origin, độc lập với engine và dữ liệu. Production giữ legal comments và đưa cả hai đường dẫn giấy phép Cat Pet vào Workbox precache.

@@ -24,7 +24,7 @@ it('scores displayed centiseconds only after both finishes, including +2 and DNF
     format: '3',
     scramble: 'U',
   };
-  const manual = { ...row, ...score(r, [true, false])! };
+  const manual = { ...row, ...score(r, ['keyboard', 'smart'])! };
   expect(manual.results[0]).toMatchObject({
     method: 'keyboard',
     moves: null,

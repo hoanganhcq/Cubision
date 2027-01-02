@@ -62,7 +62,14 @@
   let settings: HTMLDialogElement;
   const sides = $derived(swapped ? [...players].reverse() : players);
 
-  import { goal, score, stats, time, type Row } from '../../core/timer/scoring';
+  import {
+    goal,
+    score,
+    stats,
+    time,
+    type BattleInput,
+    type Row,
+  } from '../../core/timer/scoring';
   import { formatDuration } from '../../core/timer/format-duration';
   import { rounds } from '../../data/battle-history';
   let names = $state(['', '']);
@@ -116,15 +123,22 @@
     dnf,
     packet,
     cue,
+    timerStart,
+    timerStop,
     type Round,
   } from '../../core/timer/battle';
+  import { BluetoothTimerController } from '../timer/bt-timer.svelte';
   import { isSolvedFacelets } from '../../core/cube/smart-cube';
   let race = $state(false);
   let active = $state<Round | null>(null);
   let now = $state(0);
   const finished = $derived(active?.lanes.every((l) => l.stopMs !== null));
   $effect(() => {
-    holding = holds.size > 0;
+    holding =
+      holds.size > 0 ||
+      timers.some(
+        ({ padState }) => padState === 'hands_on' || padState === 'ready',
+      );
     const lanes = active?.lanes.filter((l) => l.stopMs === null) ?? [];
     activity = lanes.some((l) => l.startMs !== null)
       ? 'solving'
@@ -135,7 +149,7 @@
 
   $effect(() => {
     if (!finished || !active) return;
-    const result = score(active, keyboard);
+    const result = score(active, inputs);
     if (!result) return;
     untrack(() => {
       if (last) {
@@ -184,7 +198,7 @@
   });
   import { DEFAULT_HOLD_MS } from '../../core/timer/timer-engine';
   import { inspectionPenalty } from '../../core/timer/inspection';
-  const keyboard = $state([false, false]);
+  const inputs = $state<BattleInput[]>(['smart', 'smart']);
   const keys = $state(['A', 'L']);
   const choices = ['SPACE', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].filter(
     (k) => !'SFMGN'.includes(k),
@@ -209,11 +223,12 @@
     cancel(1);
     touches.fill(null);
   }
-  function changeMode(i: number, value: boolean) {
+  function changeMode(i: number, value: BattleInput) {
     if (locked) return;
     cancelAll();
-    keyboard[i] = value;
-    if (value) void players[i]!.cube.disconnect();
+    inputs[i] = value;
+    if (value !== 'smart') void players[i]!.cube.disconnect();
+    if (value !== 'timer') void timers[i]!.disconnect();
   }
   function ready(i: number, ms: number) {
     if (active) {
@@ -222,7 +237,9 @@
     }
     if (
       race &&
-      !players.every((p, j) => (keyboard[j] ? confirmed[j] : p.cube.ready))
+      !players.every((p, j) =>
+        inputs[j] === 'smart' ? p.cube.ready : confirmed[j],
+      )
     )
       return;
     now = ms;
@@ -240,7 +257,7 @@
           ? e.code.slice(-1)
           : e.key.toUpperCase();
     const i = keys.indexOf(key);
-    if (i < 0 || !keyboard[i]) return;
+    if (i < 0 || inputs[i] !== 'keyboard') return;
     const hold = holds.get(i);
     if (e.type === 'keyup') cancel(i);
     if (
@@ -268,7 +285,7 @@
   const touches: (number | null)[] = [null, null];
   function handlePointer(i: number, e: PointerEvent) {
     const ms = performance.now();
-    if (!keyboard[i]) return;
+    if (inputs[i] !== 'keyboard') return;
     if (e.type === 'pointerdown') {
       if (
         touches[i] !== null ||
@@ -332,9 +349,60 @@
     lane.startMs = ms;
     lane.plus = inspection && inspectionPenalty(ms - lane.readyMs!) === 'PLUS2';
   }
+  const unfinished = (i: number) => {
+    const lane = active?.lanes[i];
+    return !!lane && lane.readyMs !== null && lane.stopMs === null;
+  };
+  /** First touch: confirms the scramble in Race, starts inspection in Classic. */
+  function timerTouch(i: number, ms: number) {
+    if (inputs[i] !== 'timer' || !view.current) return;
+    if (race) {
+      if (active) return;
+      confirmed[i] = true;
+      ready(i, ms);
+    } else if (inspection && (active?.lanes[i]?.readyMs ?? null) === null)
+      ready(i, ms);
+  }
+  function timerRun(i: number, ms: number) {
+    if (inputs[i] !== 'timer' || !view.current) return;
+    if (race && !active) {
+      // Lifted from green before the round exists: touch again to be ready.
+      confirmed[i] = false;
+      return;
+    }
+    if (!race) ready(i, ms);
+    if (active) timerStart(active, active.lanes[i]!, ms);
+  }
+  const timers = [0, 1].map(
+    (i) =>
+      new BluetoothTimerController(
+        {
+          // The controller only needs to know whether a drop interrupts a player.
+          getTimerSnapshot: () => ({
+            state: unfinished(i) || confirmed[i] ? 'RUNNING' : 'IDLE',
+          }),
+          isTimerReady: () => true,
+          onHandsOn: (ms) => timerTouch(i, ms),
+          onReady: () => {},
+          onHandsOff: () => {},
+          onStart: (ms) => timerRun(i, ms),
+          onStop: (durationMs, ms) => {
+            const lane = active?.lanes[i];
+            if (lane) timerStop(lane, durationMs, ms);
+          },
+          onReset: () => {},
+          onDisconnect: (ms) => {
+            if (unfinished(i)) dnf(active!.lanes[i]!, ms);
+            else if (!active) confirmed[i] = false;
+          },
+        },
+        undefined,
+        reserved,
+      ),
+  );
   for (const [index, { cube }] of players.entries()) {
     cube.onBattleEvent = (kind, ms) => {
-      if (keyboard[index] || !view.current) return;
+      if (inputs[index] !== 'smart' || !view.current) return;
       if (!active) {
         if (cube.ready) ready(index, ms);
         return;
@@ -414,6 +482,7 @@
   }
   function disconnectAll() {
     for (const player of players) void player.cube.disconnect();
+    for (const timer of timers) void timer.disconnect();
   }
   onMount(() => {
     void load();
@@ -496,14 +565,18 @@
   {:else if bothReady}<div class="both-ready" role="status">
       {t('Both Players Ready')}
     </div>{/if}
-  {#if race && keyboard.some(Boolean)}<p style="text-align:center">
+  {#if race && inputs.some((input) => input !== 'smart')}<p
+      style="text-align:center"
+    >
       {t('Early turns cannot be detected on a regular cube.')}
     </p>{/if}
   <!-- Reattaching cubing.js scene elements creates an extra camera. Swap visually only. -->
   <div class={['arena', { swapped }]}>
     {#each players as player (player.id)}
       <BattlePlayer
-        keyboard={keyboard[player.id - 1]!}
+        input={inputs[player.id - 1]!}
+        timer={timers[player.id - 1]!}
+        {race}
         keyLabel={keys[player.id - 1]!}
         {locked}
         changeMode={(v) => changeMode(player.id - 1, v)}
@@ -558,7 +631,9 @@
           <p>
             {row.names[i]} · {time(v)} · {v.method === 'keyboard'
               ? t('Keyboard')
-              : t('Smart Cube')}
+              : v.method === 'timer'
+                ? t('Bluetooth Timer')
+                : t('Smart Cube')}
             {#if v.moves != null && v.tps != null}
               · {t('Moves')} {v.moves} · TPS {v.tps.toFixed(2)}{/if}
             {v.early ? t('Early start') : ''}

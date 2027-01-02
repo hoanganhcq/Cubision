@@ -7,6 +7,7 @@
     Compass,
     RefreshCw,
     Hand,
+    Info,
   } from '@lucide/svelte';
   import { tick, untrack } from 'svelte';
   import { t } from '../../ui/i18n.svelte';
@@ -15,9 +16,21 @@
   import SmartScrambleTokens from '../cube/SmartScrambleTokens.svelte';
   import type { CubeSlot } from '../cube/cube-slot.svelte';
   import { normalizeMacAddress } from '../../adapters/bluetooth/gan-cube';
-  import { dnf, type Lane } from '../../core/timer/battle';
+  import { dnf, elapsedMs, type Lane } from '../../core/timer/battle';
+  import type { BattleInput } from '../../core/timer/scoring';
+  import BluetoothTimerPanel from '../timer/BluetoothTimerPanel.svelte';
+  import {
+    btTimerErrorMessage,
+    type BluetoothTimerController,
+  } from '../timer/bt-timer.svelte';
   import { formatDuration } from '../../core/timer/format-duration';
   import { inspectionCue } from '../../core/timer/battle';
+  import {
+    inspectionLeft,
+    inspectionPhase,
+    warningAt,
+  } from '../../core/timer/inspection';
+  import ScrambleTrace from '../cube/ScrambleTrace.svelte';
   import type { SmartScrambleSnapshot } from '../../core/cube/smart-cube';
   import {
     detectScrambleCue,
@@ -27,7 +40,9 @@
 
   let {
     id,
-    keyboard,
+    input,
+    timer,
+    race,
     keyLabel,
     locked,
     changeMode,
@@ -48,10 +63,12 @@
     inspecting: boolean;
     now: number;
     id: number;
-    keyboard: boolean;
+    input: BattleInput;
+    timer: BluetoothTimerController;
+    race: boolean;
     keyLabel: string;
     locked: boolean;
-    changeMode: (value: boolean) => void;
+    changeMode: (value: BattleInput) => void;
     onpointer: (event: PointerEvent) => void;
     armed: boolean;
     confirmed: boolean;
@@ -62,16 +79,45 @@
     loading: boolean;
     onScrambleCue?: (cue: ScrambleCue, ratio: number) => void;
   } = $props();
-  const elapsed = $derived(
-    lane && lane.startMs !== null
-      ? Math.max(0, (lane.stopMs ?? now) - lane.startMs)
-      : 0,
-  );
+  const elapsed = $derived(lane ? elapsedMs(lane, now) : 0);
+  const smart = $derived(input === 'smart');
+  const keyboard = $derived(input === 'keyboard');
+  const external = $derived(input === 'timer');
   const progress = $derived(cube.progress);
-  const online = $derived(!keyboard && cube.status === 'Connected');
+  const online = $derived(smart && cube.status === 'Connected');
   const connecting = $derived(
-    !keyboard && cube.status !== 'Connected' && cube.status !== 'Disconnected',
+    smart && cube.status !== 'Connected' && cube.status !== 'Disconnected',
   );
+  let timerPanel = $state<BluetoothTimerPanel>();
+  const timerError = $derived(btTimerErrorMessage(timer.errorCode));
+  const timerSilent = $derived(
+    timer.connected && timer.protocol === 'qiyi' && timer.packetCount === 0,
+  );
+  const green = $derived(
+    external
+      ? timer.padState === 'ready' &&
+          (!lane || (lane.startMs === null && lane.stopMs === null))
+      : armed,
+  );
+  /** What to do next on a Bluetooth timer before this round starts for the player. */
+  const timerHint = $derived.by(() => {
+    if (!timer.connected) return '';
+    if (confirmed) return t('Ready');
+    switch (timer.padState) {
+      case 'running':
+        return t('Press Reset on timer');
+      case 'hands_on':
+        return t('Hold hands on timer until green');
+      case 'ready':
+        return t('Lift hands to start');
+      default:
+        return race
+          ? t('Touch both hands on timer when scrambled')
+          : manualInspection
+            ? t('Tap both hands on timer to inspect')
+            : t('Place hands on Bluetooth timer');
+    }
+  });
   const batteryTone = $derived(
     cube.battery === null
       ? ''
@@ -98,14 +144,29 @@
       !!progress &&
       (progress.phase === 'UNSOLVED' || progress.correctionMoves.length > 12),
   );
+  /** Time into this player's own inspection, null outside it. */
+  const inspectMs = $derived(
+    inspecting &&
+      lane &&
+      lane.readyMs !== null &&
+      lane.startMs === null &&
+      lane.stopMs === null
+      ? Math.max(0, now - lane.readyMs)
+      : null,
+  );
+  const tracing = $derived(tracking && !lane && !!progress?.moves.length);
+  let boxWidth = $state(0);
+  let boxHeight = $state(0);
   const smartPhase = $derived(
-    !tracking || !progress || !progress.moves.length
-      ? undefined
-      : overLimit || hasWrong
-        ? 'wrong'
-        : progress.phase === 'SCRAMBLING' && progress.halfTurnPending
-          ? 'half'
-          : progress.phase.toLowerCase(),
+    inspectMs !== null
+      ? inspectionPhase(inspectMs)
+      : !tracking || !progress || !progress.moves.length
+        ? undefined
+        : overLimit || hasWrong
+          ? 'wrong'
+          : progress.phase === 'SCRAMBLING' && progress.halfTurnPending
+            ? 'half'
+            : progress.phase.toLowerCase(),
   );
   $effect(() => {
     if (!tracking || lane) {
@@ -186,22 +247,62 @@
     <select
       aria-label={displayName + ' · ' + t('Keyboard')}
       disabled={locked ||
-        (!keyboard &&
-          cube.status !== 'Connected' &&
-          cube.status !== 'Disconnected')}
-      value={keyboard ? 'key' : 'smart'}
+        connecting ||
+        (external && timer.status === 'connecting')}
+      value={input}
       onchange={(e) => {
-        changeMode(e.currentTarget.value === 'key');
+        const value = e.currentTarget.value;
+        if (value === 'smart' || value === 'keyboard' || value === 'timer')
+          changeMode(value);
         e.currentTarget.blur();
       }}
     >
-      <option value="smart">{t('Smart Cube')}</option><option value="key">
-        {t('Keyboard / Touch')}
-      </option>
+      <option value="smart">{t('Smart Cube')}</option>
+      <option value="timer">{t('Bluetooth Timer')}</option>
+      <option value="keyboard">{t('Keyboard / Touch')}</option>
     </select>
     {#if keyboard}<kbd title={t('Hold key or touch this side')}>
         {keyLabel}<Hand size={12} class="touch-hint" />
-      </kbd>{:else}
+      </kbd>{:else if external}
+      <div
+        class={[
+          'connection',
+          {
+            'is-connected': timer.connected,
+            'is-connecting': timer.status === 'connecting',
+            'is-disconnected': timer.status === 'disconnected',
+            'is-error': !!timerError,
+          },
+        ]}
+        title={timer.deviceName || undefined}
+      >
+        <span class="conn-dot" aria-hidden="true"></span>
+        <Bluetooth size={14} class="conn-bt" />
+        <span class="conn-name">
+          {timer.connected
+            ? timer.deviceName
+            : timer.status === 'connecting'
+              ? t('Connecting…')
+              : t('Disconnected')}
+        </span>
+        <button
+          class="conn-action"
+          aria-label={t('Timer details')}
+          title={t('Timer details')}
+          onclick={() => timerPanel?.open()}
+        >
+          <Info size={15} />
+        </button>
+        {#if timer.connected}<button
+            class="conn-action conn-disconnect"
+            aria-label={t('Disconnect')}
+            title={t('Disconnect')}
+            onclick={() => void timer.disconnect()}
+          >
+            <Unplug size={15} />
+          </button>{/if}
+      </div>
+    {:else}
       <div
         class={[
           'connection',
@@ -225,7 +326,7 @@
             : cube.battery + '%'}
         </span>
         {#if online}<button
-            class="conn-disconnect"
+            class="conn-action conn-disconnect"
             aria-label={t('Disconnect')}
             title={t('Disconnect')}
             onclick={() => void cube.disconnect()}
@@ -236,7 +337,12 @@
     {/if}
   </div>
   <div
-    class={['shared', { 'is-tracking': tracking && !!progress?.moves.length }]}
+    class={[
+      'shared',
+      { 'is-tracking': tracing, 'is-inspecting': inspectMs !== null },
+    ]}
+    bind:clientWidth={boxWidth}
+    bind:clientHeight={boxHeight}
     data-testid="battle-scramble"
     data-smart-phase={smartPhase}
     data-smart-shake={wrongSeq ? (wrongSeq % 2 ? 'a' : 'b') : undefined}
@@ -246,23 +352,46 @@
       if (e.animationName.startsWith('scramble-ready')) readySeq = 0;
     }}
   >
-    <div>
-      {#if loading}{t(
-          'Generating scramble…',
-        )}{:else if progress?.moves.length}<SmartScrambleTokens
-          snapshot={progress}
-          {tracking}
-          variant="battle"
-          dimmed={hasWrong}
-        />{:else}—{/if}
-    </div>
-    {#if tracking && progress?.moves.length}
-      <div class="battle-progress-bar" aria-hidden="true">
-        <span
-          class="battle-progress-fill"
-          style:transform={`scaleX(${progressInfo.ratio})`}
-        ></span>
+    {#if inspectMs !== null}
+      <!-- The status line below announces the same countdown. -->
+      <div
+        class="scramble-inspect-stage"
+        data-testid="battle-inspect-stage"
+        aria-hidden="true"
+      >
+        <span class="scramble-inspect-pill">
+          <span class="status-dot"></span>
+          <span>
+            Inspection{inspectMs < 15000 && warningAt(inspectMs)
+              ? ` · ${warningAt(inspectMs)}s`
+              : ''}
+          </span>
+        </span>
+        <strong class="scramble-inspect-value">
+          {inspectMs >= 15000 ? '+2' : Math.ceil((15000 - inspectMs) / 1000)}
+        </strong>
       </div>
+    {:else}<div>
+        {#if loading}{t(
+            'Generating scramble…',
+          )}{:else if progress?.moves.length}<SmartScrambleTokens
+            snapshot={progress}
+            {tracking}
+            variant="battle"
+            dimmed={hasWrong}
+          />{:else}—{/if}
+      </div>
+    {/if}
+    {#if tracing || inspectMs !== null}
+      <ScrambleTrace
+        width={boxWidth}
+        height={boxHeight}
+        ratio={inspectMs === null
+          ? progressInfo.ratio
+          : inspectionLeft(inspectMs)}
+        inspecting={inspectMs !== null}
+        radius={12}
+      />
     {/if}
   </div>
   <p role="status" class={{ ready: cube.ready }}>
@@ -273,8 +402,10 @@
           : lane.startMs !== null
             ? t('Solving')
             : inspecting && lane.readyMs !== null
-              ? inspectionCue(Math.max(0, now - lane.readyMs))
-              : t('Ready')}
+              ? ''
+              : t('Ready')}{#if inspectMs !== null}<span class="sr-only">
+            {inspectionCue(inspectMs)}
+          </span>{/if}
         {lane.plus ? '+2' : ''}
         <button
           class="manual"
@@ -287,7 +418,9 @@
         ? t('Ready')
         : manualInspection
           ? t('Press for inspection')
-          : t('Hold 300 ms')}{:else if cube.syncing}{t(
+          : t(
+              'Hold 300 ms',
+            )}{:else if external}{timerHint}{:else if cube.syncing}{t(
         'Waiting for cube state…',
       )}
     {:else if tracking && progress}
@@ -313,18 +446,35 @@
     {/if}
   </p>
   <div class="model">
-    <div class={['orbit-host', { dim: !online && !keyboard }]}>
+    <div
+      class={[
+        'orbit-host',
+        { dim: external ? !timer.connected : !online && !keyboard },
+      ]}
+    >
       <CubeOrbit
         stage
         live={online}
         gyroResetRevision={gyroRevision}
-        scramble={keyboard ? (progress?.scramble ?? '') : ''}
+        scramble={smart ? '' : (progress?.scramble ?? '')}
         subscribeLiveCube={cube.subscribeLiveCube}
         subscribeGyro={cube.subscribeGyro}
         onResetGyro={cube.resetGyro}
       />
     </div>
-    {#if keyboard}{:else if !online}
+    {#if external}
+      {#if !timer.connected}
+        <Button
+          class="connect"
+          disabled={timer.status === 'connecting'}
+          onclick={() => void timerPanel?.handleConnect()}
+        >
+          <Bluetooth />{timer.status === 'connecting'
+            ? t('Connecting…')
+            : t('Connect')}
+        </Button>
+      {/if}
+    {:else if keyboard}{:else if !online}
       <Button
         class="connect"
         disabled={cube.status !== 'Disconnected'}
@@ -361,10 +511,16 @@
       </div>
     {/if}
   </div>
-  {#if !keyboard && cube.error}<p role="alert">{t(cube.error)}</p>{/if}
+  {#if smart && cube.error}<p role="alert">{t(cube.error)}</p>{/if}
+  {#if external && (timerError || timerSilent)}<p role="alert">
+      {t(
+        timerError ??
+          'No response from the timer yet. Open Timer details to check its MAC address.',
+      )}
+    </p>{/if}
   <div
     class="clock"
-    style:color={armed || confirmed ? 'var(--green)' : undefined}
+    style:color={green || confirmed ? 'var(--green)' : undefined}
   >
     {lane?.dnf
       ? 'DNF'
@@ -380,6 +536,18 @@
             ? t('Hold 300 ms')
             : t('Ready')}
       </small>{/if}
+  {:else if external}
+    {#if lane && lane.stopMs === null}<small>
+        {lane.startMs !== null
+          ? t('Stop on Bluetooth timer')
+          : race
+            ? t('Hands on timer, lift at GO')
+            : timer.padState === 'ready'
+              ? t('Lift hands to start')
+              : timer.padState === 'hands_on'
+                ? t('Hold hands on timer until green')
+                : t('Place hands on timer when ready')}
+      </small>{/if}
   {:else}<div class="metrics">
       <span>{t('Moves')} <b>{lane?.moves ?? 0}</b></span><span>
         TPS <b>
@@ -389,6 +557,12 @@
     </div>
   {/if}
 </section>
+{#if external}<BluetoothTimerPanel
+    bind:this={timerPanel}
+    btTimer={timer}
+    active={!!lane && lane.stopMs === null}
+    focus={() => {}}
+  />{/if}
 <dialog
   bind:this={prompt}
   oncancel={() => cube.answerMac(null)}
@@ -457,8 +631,14 @@
       display: block;
     }
   }
-  .active .shared {
+  .active .shared:not(.is-inspecting) {
     display: none;
+  }
+  .shared :global(.scramble-inspect-stage) {
+    font-family: 'Geist Variable', sans-serif;
+    min-height: 0;
+    gap: 4px;
+    padding: 0;
   }
   .active .clock {
     color: var(--tone);
@@ -617,17 +797,24 @@
   .conn-battery.is-low {
     color: var(--red);
   }
-  .connection .conn-disconnect {
+  .connection .conn-action {
     width: 26px;
     height: 26px;
     margin-right: -4px;
     color: var(--muted-foreground);
+  }
+  .connection .conn-action + .conn-action {
+    margin-left: -4px;
+  }
+  .connection .conn-action:hover {
+    color: var(--foreground);
   }
   .connection .conn-disconnect:hover {
     color: var(--red);
     background: color-mix(in srgb, var(--red) 14%, transparent);
   }
   .shared {
+    --trace-base: var(--tone);
     font: 500 clamp(16px, 1.65vw, 30px)/1.55 var(--mono);
     color: var(--scramble-color, var(--foreground));
     text-wrap: balance;
@@ -642,17 +829,19 @@
       box-shadow var(--fast);
   }
   .shared.is-tracking {
-    padding: 6px 12px 12px;
+    padding: 10px 16px;
+  }
+  .shared.is-inspecting {
+    width: min(100%, 320px);
+    padding: 10px 16px;
   }
   .shared[data-smart-phase='ready'] {
     background: color-mix(in srgb, var(--green) 7%, transparent);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--green) 44%, transparent),
-      0 0 22px color-mix(in srgb, var(--green) 14%, transparent);
+    box-shadow: 0 0 22px color-mix(in srgb, var(--green) 14%, transparent);
   }
   .shared[data-smart-phase='wrong'] {
     background: color-mix(in srgb, var(--red) 8%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 52%, transparent);
+    box-shadow: 0 0 22px color-mix(in srgb, var(--red) 14%, transparent);
   }
   .shared[data-smart-shake='a'] {
     animation: scramble-shake-a 230ms ease-out;
@@ -665,41 +854,6 @@
   }
   .shared[data-smart-ready-flash='b'] {
     animation: scramble-ready-b 650ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .battle-progress-bar {
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 4px;
-    height: 3px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--foreground) 12%, transparent);
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .battle-progress-fill {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    transform-origin: left center;
-    background: var(--tone);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--tone) 45%, transparent);
-    transition:
-      transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 140ms ease;
-  }
-  .shared[data-smart-phase='half'] .battle-progress-fill {
-    background: var(--gold);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 50%, transparent);
-  }
-  .shared[data-smart-phase='wrong'] .battle-progress-fill {
-    background: var(--red);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--red) 45%, transparent);
-  }
-  .shared[data-smart-phase='ready'] .battle-progress-fill {
-    background: var(--green);
-    box-shadow: 0 0 12px color-mix(in srgb, var(--green) 55%, transparent);
   }
   .ready {
     color: var(--green);
@@ -881,8 +1035,17 @@
       line-height: 1.45;
       margin-block: 4px;
     }
-    .shared.is-tracking {
-      padding: 3px 8px 8px;
+    .shared:is(.is-tracking, .is-inspecting) {
+      padding: 5px 10px;
+    }
+    .shared :global(.scramble-inspect-stage) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .shared :global(.scramble-inspect-value) {
+      font-size: 28px;
     }
     p[role='status'] {
       grid-row: 4;

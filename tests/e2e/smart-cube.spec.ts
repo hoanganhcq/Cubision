@@ -823,7 +823,10 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
   }
   await send('first', "R'");
   await expect(right.locator('.alg-spotlight')).toHaveClass(/is-visible/);
-  await expect(right.locator('.battle-progress-bar')).toBeVisible();
+  await expect(right.getByTestId('scramble-progress-bar')).toBeVisible();
+  await page.screenshot({
+    path: 'visual-results/battle-trace-' + page.viewportSize()?.width + '.png',
+  });
   const wrong = quarters[0]![0] === 'U' ? 'F' : 'U';
   await send('first', wrong);
   await expect(right.getByTestId('battle-scramble')).toHaveAttribute(
@@ -841,6 +844,7 @@ test('Battle: shared scramble, independent GANs, settings and teardown without a
   await page.screenshot({
     path: 'visual-results/battle-ready-' + page.viewportSize()?.width + '.png',
   });
+  await expect(right.getByTestId('battle-inspect-stage')).toBeVisible();
   const solution = invertQuarterTurns(quarters);
   for (const token of solution) await send('first', token);
   await expect(right.getByRole('status')).toContainText('Đã giải');
@@ -938,7 +942,7 @@ for (const race of [false, true])
       for (const [i, m] of [...mode].entries()) {
         const side = sides.nth(i);
         if (m === 'K') {
-          await side.locator('select').selectOption('key');
+          await side.locator('select').selectOption('keyboard');
           await expect(side.locator('.metrics')).toHaveCount(0);
           keys.push(i ? 'l' : 'a');
         } else {
@@ -997,7 +1001,7 @@ for (const control of ['q', 'Space'])
         /^[URFDLB]/,
       );
       for (const i of [0, 1])
-        await sides.nth(i).locator('select').selectOption('key');
+        await sides.nth(i).locator('select').selectOption('keyboard');
       await page.getByTitle('Cài đặt trận đấu').click();
       const key = page.getByRole('dialog').locator('select').nth(1);
       await expect(key.locator('option[value="L"]')).toBeDisabled();
@@ -1062,6 +1066,24 @@ for (const size of [
       g = await geometry();
       expect(g.right.cube.x).toBeLessThan(g.right.clock.x);
       expect(g.left.cube.x).toBeGreaterThan(g.left.clock.x);
+      // The inspection countdown replaces the scramble without adding height.
+      const first = page.locator('.side').first();
+      await first.locator('select').selectOption('keyboard');
+      await page
+        .getByRole('button', { name: /Match settings|Cài đặt trận đấu/ })
+        .click();
+      await page.getByRole('dialog').getByRole('checkbox').first().check();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('a');
+      await expect(first.getByTestId('battle-inspect-stage')).toBeVisible();
+      await page.screenshot({
+        path: 'visual-results/battle-inspect-' + size.width + '.png',
+      });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight - innerHeight,
+        ),
+      ).toBeLessThanOrEqual(1);
     },
   );
 
@@ -1079,7 +1101,7 @@ test('Battle touch: hold per side, simultaneous players, extra finger ignored, t
     /^[URFDLB]/,
   );
   for (const i of [0, 1])
-    await sides.nth(i).locator('select').selectOption('key');
+    await sides.nth(i).locator('select').selectOption('keyboard');
   const touch = (side: number, part: string, type: string, pointerId: number) =>
     sides
       .nth(side)

@@ -1,5 +1,6 @@
-import type { Round } from './battle';
+import { elapsedMs, type Round } from './battle';
 import { formatDuration } from './format-duration';
+export type BattleInput = 'smart' | 'keyboard' | 'timer';
 export function goal(format: string, n: number) {
   return format === 'endless'
     ? Infinity
@@ -7,17 +8,19 @@ export function goal(format: string, n: number) {
       ? n
       : (Number(format) + 1) / 2;
 }
-export function score(r: Round, keyboard: readonly boolean[] = []) {
+export function score(r: Round, inputs: readonly BattleInput[] = []) {
   if (r.lanes.some((l) => l.stopMs === null)) return null;
   const results = r.lanes.map((l, i) => {
-    const raw = l.startMs === null ? 0 : l.stopMs! - l.startMs;
+    const raw = elapsedMs(l, l.stopMs!);
+    const method = inputs[i] ?? 'smart';
+    const smart = method === 'smart';
     const cs = l.dnf ? null : Math.floor((raw + (l.plus ? 2000 : 0)) / 10);
     return {
       rawMs: raw,
       cs,
-      method: keyboard[i] ? 'keyboard' : 'smart',
-      moves: keyboard[i] ? null : l.moves,
-      tps: keyboard[i] ? null : raw ? (1000 * l.moves) / raw : 0,
+      method,
+      moves: smart ? l.moves : null,
+      tps: !smart ? null : raw ? (1000 * l.moves) / raw : 0,
       plus: l.plus,
       early: l.early,
     };

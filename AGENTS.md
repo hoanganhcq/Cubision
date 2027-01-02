@@ -124,6 +124,14 @@ BATTLE-07: Landscape cao ≤ 520px chia mỗi bên thành cột khối 3D (mép 
 
 BATTLE-08: Chế độ "Bàn phím / Chạm" nhận phím hoặc chạm theo nửa màn hình, cùng hàm press() và giữ 300 ms. Mỗi bên một pointer để hai người giữ đồng thời (ngoại lệ có chủ đích với quy tắc secondary pointer của Timer thường). Không đổi Smart Cube, Timer thường hoặc dữ liệu.
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09: Phương thức `timer` trong Battle dùng lại `BluetoothTimerController`/`BluetoothTimerPanel`, mỗi bên một controller, chung tập ID đã giữ. Classic lấy thời gian phần cứng nguyên vẹn (`hardwareMs`), Race tính từ GO. Luật ở `timerStart`/`timerStop`, không đặt trong component. `cubision-battle` giữ v1, `method` thêm `timer`. Không đổi tab Timer. Timer thật chưa kiểm.
+
+## Battle — Viền sáng scramble và inspection (2027-01-02)
+
+BATTLE-10: Viền sáng là `ScrambleTrace.svelte` dùng chung Timer/Battle, màu do `data-smart-phase` của khung chứa quyết định (`app.css`); ngưỡng màu ở `inspectionPhase`. Chỉ hiển thị, không đổi luật hoặc clock. Race giữ đếm ngược chung.
+
 ## Cat Pet
 
 FR-CAT-005: Giới thiệu và credit Mèo cưng dẫn đến nguồn/giấy phép upstream; giữ nguyên hai bản sao toàn văn MIT và legal comments trong bản build. Workbox precache hai tệp. Không coi MIT do upstream công bố là xác nhận quyền từ Bitan.

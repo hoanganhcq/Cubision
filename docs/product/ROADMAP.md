@@ -816,6 +816,14 @@ BATTLE-07: Bố cục 2 cột cho điện thoại xoay ngang, đối xứng theo
 
 BATTLE-08: Chạm giữ/thả/nhấn dừng cho người chơi không dùng Smart Cube, dùng chung logic với phím. Chromium desktop + Pixel 7 emulation: E2E Battle/Hybrid/dual GAN/landscape/touch 26 PASS; pnpm check/lint/test (124) PASS. Sự kiện chạm trong E2E là PointerEvent tổng hợp; chưa kiểm điện thoại thật, Firefox/WebKit.
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09: Bluetooth Timer là phương thức thứ ba trong Battle, Classic và Race. Chromium desktop + Pixel 7 emulation: E2E Battle/Hybrid/dual GAN/timer 30 PASS; unit 199 PASS; pnpm check/lint PASS. Chưa kiểm timer thật, Firefox/WebKit.
+
+## Battle — Viền sáng scramble và inspection (2027-01-02)
+
+BATTLE-10: Viền sáng tiến độ scramble và đếm ngược inspection trong Battle, dùng chung component với Timer. Kiểm bằng Chromium desktop + Pixel 7 emulation; chưa kiểm thiết bị thật, Firefox/WebKit.
+
 ## Cat Pet (2026-12-28)
 
 FR-CAT-006: thêm cảm ứng, bốn chế độ hành vi và giới hạn vẽ mobile trong adapter, giữ nguyên engine. Kiểm thử bằng giả lập Playwright; chưa đo pin hoặc kiểm thiết bị thật.

@@ -11,12 +11,33 @@ import {
 } from '../../adapters/bluetooth/bt-timer';
 import { normalizeMacAddress } from '../../adapters/bluetooth/gan-cube';
 import type { TimerSnapshot } from '../../core/timer/timer-engine';
+import type { Message } from '../../ui/i18n.svelte';
 
 export type BtTimerPadState =
   'idle' | 'hands_on' | 'ready' | 'running' | 'stopped';
 
+export function btTimerErrorMessage(
+  code: BtTimerErrorCode | null,
+): Message | null {
+  switch (code) {
+    case 'UNSUPPORTED':
+      return 'Web Bluetooth is not available. Use Chrome or Edge over HTTPS or localhost (or Bluefy on iOS).';
+    case 'MAC_REQUIRED':
+      return 'Could not determine timer MAC address. Connection cancelled.';
+    case 'UNSUPPORTED_DEVICE':
+      return 'This device does not expose a supported Bluetooth timer service (QiYi FD50 or GAN FFF0).';
+    case 'IN_USE':
+      return 'This timer is already connected to the other player.';
+    case 'CONNECTION_FAILED':
+      return 'Could not connect to the Bluetooth timer. Make sure it is powered on, Bluetooth is enabled, and no other app is connected.';
+    case 'CANCELLED':
+    case null:
+      return null;
+  }
+}
+
 export interface BluetoothTimerHooks {
-  readonly getTimerSnapshot: () => TimerSnapshot;
+  readonly getTimerSnapshot: () => Pick<TimerSnapshot, 'state'>;
   readonly isTimerReady: () => boolean;
   readonly onHandsOn: (atMs: number) => void;
   readonly onReady: (atMs: number) => void;
@@ -31,6 +52,7 @@ export class BluetoothTimerController {
   private handle: BtTimerHandle | null = null;
   private connectAbort: AbortController | null = null;
   private macResolver: ((mac: string | null) => void) | null = null;
+  private reservedId: string | null = null;
 
   status = $state<'disconnected' | 'connecting' | 'connected'>('disconnected');
   padState = $state<BtTimerPadState>('idle');
@@ -59,7 +81,14 @@ export class BluetoothTimerController {
     ) => Promise<
       Awaited<ReturnType<typeof connectBluetoothTimer>>
     > = connectBluetoothTimer,
+    /** Device ids in use on this page, shared by sessions that run side by side. */
+    private readonly reservations?: Set<string>,
   ) {}
+
+  private release(): void {
+    if (this.reservedId !== null) this.reservations?.delete(this.reservedId);
+    this.reservedId = null;
+  }
 
   get connected(): boolean {
     return this.status === 'connected';
@@ -133,6 +162,13 @@ export class BluetoothTimerController {
     const result = await this.connectImpl({
       signal: abort.signal,
       onEvent: (event) => this.handleEvent(event),
+      claimDevice: (id) => {
+        if (!this.reservations) return true;
+        if (this.reservations.has(id)) return false;
+        this.reservations.add(id);
+        this.reservedId = id;
+        return true;
+      },
       requestMacAddress: (hint) =>
         new Promise<string | null>((resolve) => {
           this.macPrompt = hint;
@@ -148,6 +184,7 @@ export class BluetoothTimerController {
     }
 
     if (!result.ok) {
+      this.release();
       this.status = 'disconnected';
       this.padState = 'idle';
       this.protocol = null;
@@ -197,6 +234,7 @@ export class BluetoothTimerController {
     }
     if (active) {
       await active.disconnect().catch(() => {});
+      this.release();
     }
   }
 
@@ -295,6 +333,7 @@ export class BluetoothTimerController {
           snapshot.state === 'INSPECTING' ||
           snapshot.state === 'HOLDING' ||
           snapshot.state === 'READY';
+        this.release();
         this.handle = null;
         this.status = 'disconnected';
         this.padState = 'idle';

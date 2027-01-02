@@ -4,6 +4,10 @@ export function lane(readyMs: number | null) {
     readyMs,
     startMs: null as number | null,
     stopMs: null as number | null,
+    /** Last accepted start of an external hardware timer. */
+    runMs: null as number | null,
+    /** Hardware duration, kept apart so clock arithmetic cannot round it. */
+    hardwareMs: null as number | null,
     moves: 0,
     plus: false,
     dnf: false,
@@ -79,6 +83,39 @@ export function packet(
     l.moves++;
   }
   if (l.startMs !== null && solved) l.stopMs = now;
+}
+/** Lifting both hands off a Bluetooth timer. */
+export function timerStart(r: Round, l: Lane, now: number) {
+  advance(r, now);
+  if (l.readyMs === null || l.stopMs !== null) return;
+  if (r.go !== null && now < r.go) {
+    // During Race inspection a stray start is harmless; the countdown is not.
+    if (now >= r.go - 3000) {
+      l.early = true;
+      dnf(l, now);
+    }
+    return;
+  }
+  if (l.startMs === null) {
+    l.startMs = now;
+    l.plus = r.inspection && inspectionPenalty(now - l.readyMs) === 'PLUS2';
+  }
+  l.runMs = now;
+}
+/**
+ * Stopping a Bluetooth timer. Classic keeps the hardware time as is; Race still
+ * counts from GO, so the hardware time only places the finish on our clock.
+ * Without a valid hardware time the packet arrival is used.
+ */
+export function timerStop(l: Lane, durationMs: number | null, now: number) {
+  if (l.runMs === null || l.stopMs !== null) return;
+  l.stopMs = durationMs === null ? now : l.runMs + durationMs;
+  if (l.runMs === l.startMs) l.hardwareMs = durationMs;
+}
+/** Solve time so far, or the final time without penalty. */
+export function elapsedMs(l: Lane, now: number) {
+  if (l.startMs === null) return 0;
+  return l.hardwareMs ?? Math.max(0, (l.stopMs ?? now) - l.startMs);
 }
 export function cue(r: Round, now: number) {
   const ms = now - r.at;

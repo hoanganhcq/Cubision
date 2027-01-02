@@ -1092,6 +1092,19 @@ BATTLE-07: Khi xoay ngang trên màn hình thấp (landscape, cao ≤ 520px), m�
 
 BATTLE-08: Người chơi chọn "Bàn phím / Chạm" có thể dùng phím đã gán hoặc chạm vào nửa màn hình của mình với cùng luật: nhấn bắt đầu inspection nếu bật (Classic), giữ 300 ms rồi thả để chạy (Race: để READY), nhấn để dừng. Mỗi bên chỉ nhận một pointer tại một thời điểm, nên hai người có thể giữ cùng lúc; ngón thêm trên cùng bên bị bỏ qua. Thời điểm lấy bằng performance.now() ngay đầu handler. Chạm vào nút/select/input không kích hoạt; pointercancel, mất focus hoặc mở dialog hủy giữ. Ở chế độ này nửa màn hình chặn cuộn, chọn chữ, menu nhấn giữ và kéo xoay khối 3D. Smart Cube và Timer thường không đổi.
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09: Mỗi bên chọn được phương thức thứ ba "Bluetooth Timer" (QiYi/GAN, cùng adapter với tab Timer), kết hợp tùy ý với Smart Cube hoặc Bàn phím/Chạm; hai bên có thể dùng hai timer khác nhau, chọn trùng thiết bị bị từ chối mà không ảnh hưởng bên đang dùng.
+
+- Classic: nếu bật inspection, chạm 2 tay lần đầu bắt đầu inspection riêng của bên đó; nhấc tay khi đèn xanh để chạy, +2/DNF theo BATTLE-04. Kết quả là thời gian phần cứng nguyên vẹn; gói dừng không có thời gian hợp lệ thì dùng thời điểm nhận gói.
+- Race: chạm 2 tay để xác nhận đã xáo; tính giờ từ GO nên gồm cả phản xạ (thời điểm dừng = lúc nhận gói chạy + thời gian phần cứng). Nhấc tay trong 3 giây đếm ngược là xuất phát sớm (DNF); trong inspection của Race thì bỏ qua. Nhấc tay khi ván chưa bắt đầu sẽ hủy xác nhận.
+- Gói dừng lặp hoặc đến trễ từ ván trước bị bỏ qua. Reset timer giữa lượt rồi chạy lại vẫn tính từ lần bắt đầu đầu tiên. Mất kết nối khi đang inspection hoặc đang giải là DNF như Smart Cube.
+- Moves/TPS để trống và không vào trung bình. Không ghi lượt Timer.
+
+## Battle — Viền sáng scramble và inspection (2027-01-02)
+
+BATTLE-10: Khung scramble từng bên dùng cùng hiệu ứng với tab Timer. Smart Cube: viền sáng chạy quanh khung theo tiến độ xáo (luôn theo màu người chơi để phân biệt hai bên; vàng khi nửa bước, đỏ khi sai, xanh khi READY), thay thanh tiến độ ở đáy. Inspection Classic, mọi phương thức: khung đổi thành số đếm ngược lớn, viền rút dần trong 15s, vàng từ 8s, đỏ từ 12s và khi +2. Race giữ đếm ngược chung ở giữa. Không đổi luật, clock hoặc dữ liệu; Reduced motion tắt chuyển tiếp.
+
 ## Cat Pet
 
 **FR-CAT-005.** Cài đặt → Mèo cưng ghi nguồn và liên kết MIT của Cat Desktop Pet. Cài đặt → Giới thiệu → Giấy phép bên thứ ba hiển thị credit Việt/Anh, liên kết kho nguồn, giấy phép công bố và toàn văn MIT nguyên bản, đọc được ngoại tuyến sau khi PWA sẵn sàng. Không thay đổi phạm vi giấy phép Cubision hoặc xác nhận quyền từ Bitan.

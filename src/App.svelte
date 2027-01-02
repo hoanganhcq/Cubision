@@ -61,7 +61,12 @@
     scoreCs,
     single,
   } from './features/solves/practice-solve';
-  import { inspectionPenalty, warningAt } from './core/timer/inspection';
+  import {
+    inspectionLeft,
+    inspectionPenalty,
+    inspectionPhase,
+    warningAt,
+  } from './core/timer/inspection';
   import type { TimerSnapshot } from './core/timer/timer-engine';
   import { onMount, untrack } from 'svelte';
   import CubePreview from './features/cube/CubePreview.svelte';
@@ -69,6 +74,7 @@
   import ReconstructionPlayer from './features/cube/ReconstructionPlayer.svelte';
   import SmartCubePanel from './features/cube/SmartCubePanel.svelte';
   import SmartScrambleTokens from './features/cube/SmartScrambleTokens.svelte';
+  import ScrambleTrace from './features/cube/ScrambleTrace.svelte';
   import { SmartCubeController } from './features/cube/smart-cube.svelte';
   import type { SmartScrambleSnapshot } from './core/cube/smart-cube';
   import type { Reconstruction } from './core/cube/reconstruction';
@@ -395,16 +401,6 @@
   let smartReadySeq = $state(0);
   let scrambleW = $state(0);
   let scrambleH = $state(0);
-  const scrambleTracePath = $derived.by(() => {
-    const w = scrambleW;
-    const h = scrambleH;
-    if (w < 20 || h < 20) return '';
-    const p = 1.25;
-    const x1 = w - p;
-    const y1 = h - p;
-    const r = Math.min(16, (w - 2 * p) / 2, (h - 2 * p) / 2);
-    return `M${w / 2} ${p} H${x1 - r} A${r} ${r} 0 0 1 ${x1} ${p + r} V${y1 - r} A${r} ${r} 0 0 1 ${x1 - r} ${y1} H${p + r} A${r} ${r} 0 0 1 ${p} ${y1 - r} V${p + r} A${r} ${r} 0 0 1 ${p + r} ${p} Z`;
-  });
   let prevSmartScramble: SmartScrambleSnapshot | null = null;
   onMount(() => {
     store.watchChanges();
@@ -509,7 +505,7 @@
   const smartInspectRatio = $derived(
     !smartInspecting || snapshot.inspectingMs == null
       ? 0
-      : Math.max(0, Math.min(1, 1 - snapshot.inspectingMs / 15000)),
+      : inspectionLeft(snapshot.inspectingMs),
   );
   const smartInspectPenalty = $derived(
     !smartInspecting || snapshot.inspectingMs == null
@@ -534,14 +530,8 @@
     smartInspecting ? smartInspectRatio : smartProgress.ratio,
   );
   const smartScramblePhase = $derived(
-    smartInspecting
-      ? smartInspectPenalty === 'DNF' ||
-        smartInspectPenalty === 'PLUS2' ||
-        smartInspectWarning === 12
-        ? 'inspect-danger'
-        : smartInspectWarning === 8
-          ? 'inspect-warn'
-          : 'inspect'
+    smartInspecting && snapshot.inspectingMs != null
+      ? inspectionPhase(snapshot.inspectingMs, options.visual)
       : !smartScrambleActive
         ? undefined
         : smartOverLimit || smartWrong
@@ -1896,49 +1886,12 @@
             {#if feedback}<small role="status">{feedback}</small>{/if}
           {/if}
           {#if traceActive}
-            <svg
-              class={[
-                'scramble-progress-bar',
-                { 'is-inspecting': smartInspecting },
-              ]}
-              data-testid="scramble-progress-bar"
-              aria-hidden="true"
-              viewBox="0 0 {Math.max(1, scrambleW)} {Math.max(1, scrambleH)}"
-            >
-              {#if scrambleTracePath}
-                <path
-                  class="scramble-trace-track"
-                  d={scrambleTracePath}
-                  pathLength="100"
-                />
-                <path
-                  class={[
-                    'scramble-trace-glow',
-                    { 'is-empty': traceRatio <= 0 },
-                  ]}
-                  d={scrambleTracePath}
-                  pathLength="100"
-                  style:stroke-dashoffset={100 - traceRatio * 100}
-                />
-                <path
-                  class={[
-                    'scramble-trace-fill',
-                    { 'is-empty': traceRatio <= 0 },
-                  ]}
-                  d={scrambleTracePath}
-                  pathLength="100"
-                  style:stroke-dashoffset={100 - traceRatio * 100}
-                />
-                {#if traceRatio > 0 && traceRatio < 1}
-                  <path
-                    class="scramble-trace-tip"
-                    d={scrambleTracePath}
-                    pathLength="100"
-                    style:stroke-dashoffset={2.4 - traceRatio * 100}
-                  />
-                {/if}
-              {/if}
-            </svg>
+            <ScrambleTrace
+              width={scrambleW}
+              height={scrambleH}
+              ratio={traceRatio}
+              inspecting={smartInspecting}
+            />
           {/if}
         </section>
 

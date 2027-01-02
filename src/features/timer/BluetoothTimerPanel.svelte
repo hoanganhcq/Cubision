@@ -14,7 +14,10 @@
   import { formatDuration } from '../../core/timer/format-duration';
   import Button from '../../ui/button/Button.svelte';
   import { t } from '../../ui/i18n.svelte';
-  import type { BluetoothTimerController } from './bt-timer.svelte';
+  import {
+    btTimerErrorMessage,
+    type BluetoothTimerController,
+  } from './bt-timer.svelte';
 
   const BT_INTERNALS_URL = 'chrome://bluetooth-internals/#devices';
 
@@ -69,7 +72,8 @@
     }
   });
 
-  async function handleConnect(): Promise<void> {
+  /** Also callable without opening the dialog; a MAC prompt still opens it. */
+  export async function handleConnect(): Promise<void> {
     await onBeforeConnect?.();
     const ok = await btTimer.connect();
     if (ok && dialog.open) {
@@ -144,26 +148,8 @@
   });
 
   const errorMessage = $derived.by(() => {
-    switch (btTimer.errorCode) {
-      case 'UNSUPPORTED':
-        return t(
-          'Web Bluetooth is not available. Use Chrome or Edge over HTTPS or localhost (or Bluefy on iOS).',
-        );
-      case 'MAC_REQUIRED':
-        return t(
-          'Could not determine timer MAC address. Connection cancelled.',
-        );
-      case 'UNSUPPORTED_DEVICE':
-        return t(
-          'This device does not expose a supported Bluetooth timer service (QiYi FD50 or GAN FFF0).',
-        );
-      case 'CONNECTION_FAILED':
-        return t(
-          'Could not connect to the Bluetooth timer. Make sure it is powered on, Bluetooth is enabled, and no other app is connected.',
-        );
-      default:
-        return '';
-    }
+    const message = btTimerErrorMessage(btTimer.errorCode);
+    return message ? t(message) : '';
   });
 </script>
 

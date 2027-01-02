@@ -64,7 +64,15 @@ const vi = {
   'Disconnecting…': 'Đang ngắt kết nối…',
   'This cube is already connected to the other player.':
     'Khối này đã kết nối với người chơi còn lại.',
+  'This timer is already connected to the other player.':
+    'Timer này đã kết nối với người chơi còn lại.',
   'Bluetooth connection lost.': 'Đã mất kết nối Bluetooth.',
+  'Touch both hands on timer when scrambled':
+    'Xáo xong, chạm 2 tay lên timer để sẵn sàng',
+  'Press Reset on timer': 'Nhấn Reset trên timer',
+  'Hands on timer, lift at GO': 'Đặt tay lên timer, nhấc tay khi GO',
+  'No response from the timer yet. Open Timer details to check its MAC address.':
+    'Chưa nhận được phản hồi từ timer. Mở Chi tiết timer để kiểm tra địa chỉ MAC.',
   'Web Bluetooth requires HTTPS or localhost and a compatible browser.':
     'Web Bluetooth cần HTTPS hoặc localhost và trình duyệt tương thích.',
   'Could not connect. Try again.': 'Không thể kết nối. Hãy thử lại.',

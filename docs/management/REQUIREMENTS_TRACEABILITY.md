@@ -238,6 +238,14 @@ BATTLE-07 → [Battle](../../src/features/battle/Battle.svelte), [BattlePlayer](
 
 BATTLE-08 → [Battle](../../src/features/battle/Battle.svelte) (press/handlePointer), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte) → [E2E Battle touch](../../tests/e2e/smart-cube.spec.ts).
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09 → [battle.ts](../../src/core/timer/battle.ts), [Battle](../../src/features/battle/Battle.svelte), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte), [controller](../../src/features/timer/bt-timer.svelte.ts) → [unit luật](../../tests/unit/battle.test.ts), [unit giữ thiết bị](../../tests/unit/bt-timer.test.ts), [E2E](../../tests/e2e/battle-timer.spec.ts).
+
+## Battle — Viền sáng scramble và inspection (2027-01-02)
+
+BATTLE-10 → [ScrambleTrace](../../src/features/cube/ScrambleTrace.svelte), [BattlePlayer](../../src/features/battle/BattlePlayer.svelte), [inspection.ts](../../src/core/timer/inspection.ts) → [unit](../../tests/unit/inspection-phase.test.ts), [E2E timer](../../tests/e2e/battle-timer.spec.ts), [E2E smart cube](../../tests/e2e/smart-cube.spec.ts).
+
 ## Cat Pet
 
 FR-CAT-005 → [TC-CAT-LICENSE](../testing/TEST_CASES.md#cat-pet), [thông báo giấy phép](../../THIRD_PARTY_NOTICES.md#cat-cursor-pet-engine).

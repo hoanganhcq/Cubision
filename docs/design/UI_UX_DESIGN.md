@@ -313,6 +313,14 @@ BATTLE-07: Landscape cao ≤ 520px: mỗi người chơi gồm cột khối 3D (
 
 BATTLE-08: Tùy chọn phương thức đổi tên thành "Bàn phím / Chạm". Cả nửa màn hình của người chơi là vùng chạm, kể cả vùng khối 3D. Nhãn phím có thêm biểu tượng bàn tay trên thiết bị pointer: coarse. Đồng hồ chuyển xanh lá khi đã giữ đủ 300 ms, giống phím.
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09: Danh sách phương thức gồm Cube thông minh / Bluetooth Timer / Bàn phím–Chạm. Nhãn kết nối hiện tên timer, nút Chi tiết timer và Ngắt kết nối; nút Kết nối nằm trên khối 3D như Smart Cube. Dòng trạng thái hướng dẫn bước kế theo trạng thái tay, đồng hồ chuyển xanh khi timer sẵn sàng. Lỗi kết nối hiện ngay tại nửa màn hình của người chơi.
+
+## Battle — Viền sáng scramble và inspection (2027-01-02)
+
+BATTLE-10: `ScrambleTrace.svelte` dùng chung cho Timer và Battle; màu theo `data-smart-phase` của khung chứa, Battle đặt `--trace-base` bằng màu người chơi. Dòng trạng thái vẫn đọc đếm ngược cho trình đọc màn hình, phần nhìn nằm trong khung. Điện thoại xoay ngang xếp nhãn và số trên một hàng.
+
 ## Cat Pet
 
 Dòng credit nhỏ cuối tab Mèo cưng giữ hai liên kết nguồn và MIT. Tab Giới thiệu dùng cùng giao diện Cài đặt, với toàn văn giấy phép trong phần có thể mở rộng và tự xuống dòng trên màn hình hẹp.

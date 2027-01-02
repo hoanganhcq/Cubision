@@ -913,3 +913,65 @@ describe('Backup & CSV validation for BLUETOOTH_TIMER', () => {
     expect(backup.solves[0]?.clockSource).toBe('HARDWARE');
   });
 });
+
+describe('Two Bluetooth timers on one page', () => {
+  function setup(reserved: Set<string>, ids: string[]) {
+    let emit: ((event: BtTimerAdapterEvent) => void) | undefined;
+    const controller = new BluetoothTimerController(
+      {
+        getTimerSnapshot: () => ({ state: 'IDLE' }),
+        isTimerReady: () => true,
+        onHandsOn() {},
+        onReady() {},
+        onHandsOff() {},
+        onStart() {},
+        onStop() {},
+        onReset() {},
+        onDisconnect() {},
+      },
+      async (options) => {
+        const id = ids.shift()!;
+        if (options.claimDevice?.(id) === false)
+          return { ok: false, code: 'IN_USE' };
+        if (id === 'broken') return { ok: false, code: 'CONNECTION_FAILED' };
+        emit = options.onEvent;
+        return {
+          ok: true,
+          handle: {
+            deviceId: id,
+            deviceName: id,
+            protocol: 'gan',
+            getRecordedTimes: async () => null,
+            disconnect: async () => {},
+          },
+        };
+      },
+      reserved,
+    );
+    return {
+      controller,
+      drop: () => emit?.({ type: 'DISCONNECT', receivedAtMs: 1 }),
+    };
+  }
+
+  it('rejects a device held by the other player and frees it when released', async () => {
+    const reserved = new Set<string>();
+    const a = setup(reserved, ['one', 'broken', 'one']);
+    const b = setup(reserved, ['one', 'one', 'two']);
+    expect(await a.controller.connect()).toBe(true);
+    expect(await b.controller.connect()).toBe(false);
+    expect(b.controller.errorCode).toBe('IN_USE');
+    // The rejected attempt must not free the first player's reservation.
+    expect([...reserved]).toEqual(['one']);
+    await a.controller.disconnect();
+    expect(reserved.size).toBe(0);
+    expect(await b.controller.connect()).toBe(true);
+    b.drop();
+    expect(reserved.size).toBe(0);
+    expect(await a.controller.connect()).toBe(false);
+    expect(reserved.size).toBe(0);
+    expect(await a.controller.connect()).toBe(true);
+    expect(await b.controller.connect()).toBe(true);
+    expect([...reserved]).toEqual(['one', 'two']);
+  });
+});

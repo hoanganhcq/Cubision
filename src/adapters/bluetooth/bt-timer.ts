@@ -32,6 +32,7 @@ export type BtTimerErrorCode =
   | 'CANCELLED'
   | 'MAC_REQUIRED'
   | 'UNSUPPORTED_DEVICE'
+  | 'IN_USE'
   | 'CONNECTION_FAILED';
 
 export interface BtTimerMacHint {
@@ -166,6 +167,8 @@ export interface ConnectBtTimerOptions {
   readonly macOverride?: string | null;
   readonly handshakeFallbackMs?: number | undefined;
   readonly requestMacAddress?: (hint: BtTimerMacHint) => Promise<string | null>;
+  /** Return false when the chosen device already belongs to another session. */
+  readonly claimDevice?: (deviceId: string) => boolean;
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
   readonly requestDeviceImpl?: () => Promise<BtTimerDeviceLike>;
 }
@@ -835,6 +838,11 @@ export async function connectBluetoothTimer(
 
   if (options.signal?.aborted) {
     return { ok: false, code: 'CANCELLED' };
+  }
+
+  // Before opening GATT: both sessions would share the same link and events.
+  if (device.id && options.claimDevice?.(device.id) === false) {
+    return { ok: false, code: 'IN_USE' };
   }
 
   if (!device.gatt) {

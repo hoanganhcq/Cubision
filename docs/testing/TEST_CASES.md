@@ -1170,6 +1170,14 @@ BATTLE-07: Ở 844×390 và 740×360: khối 3D nằm mép ngoài hai bên, cao 
 
 BATTLE-08: Chạm nhanh < 300 ms không bắt đầu; hai bên cùng giữ rồi thả đều chạy; ngón thứ hai cùng bên không thả/khởi động thay; chạm vùng khối 3D có tác dụng; chạm để dừng. Trên điện thoại thật: hai người chạm đồng thời, vuốt không cuộn trang, nhấn giữ không mở menu, chạm select/tên/DNF không khởi động, Classic có inspection và Race.
 
+## Battle — Bluetooth Timer (2027-01-02)
+
+BATTLE-09 (unit + E2E timer GAN giả lập): hai timer, chọn trùng bị từ chối; inspection riêng từng bên, +2/DNF; giữ đúng 9.87 từ 9870 ms; gói dừng lặp/trễ không đụng ván mới; Race nhấc tay sớm, tính từ GO, hủy xác nhận; rớt kết nối là DNF; lịch sử ghi Bluetooth Timer, không có TPS. Cần kiểm trên thiết bị thật: GAN và QiYi, hai timer cùng lúc, timer + Smart Cube, QiYi cần nhập MAC.
+
+## Battle — Viền sáng scramble và inspection (2027-01-02)
+
+BATTLE-10: unit mốc 0/8/12/15/17s và tỷ lệ còn lại; E2E: viền hiện khi smart cube theo dõi scramble, khung đổi thành đếm ngược chỉ ở bên đang inspection, biến mất khi bắt đầu giải, không tràn ở 844×390 và 740×360.
+
 ## Cat Pet
 
 **TC-CAT-LICENSE.** Production Chromium desktop/mobile: đối chiếu hai URL nội bộ với toàn văn gốc, xác nhận liên kết nguồn/MIT và credit trong Cài đặt; ngắt mạng trước lần mở đầu tiên và mở toàn văn Việt/Anh ở giao diện tối/sáng.
