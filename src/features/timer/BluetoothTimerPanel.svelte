@@ -396,10 +396,12 @@
         </Button>
       </div>
     {:else}
+      <div class="bt-models" aria-label={t('Supported devices')}>
+        <span>QiYi QY-Timer / V2</span>
+        <span>GAN Smart Timer</span>
+      </div>
       <p class="bt-desc">
-        {t(
-          'Connect a QiYi Smart Timer (QY-Timer / V2) or GAN Smart Timer via Web Bluetooth to record hardware-accurate times directly into Cubision.',
-        )}
+        {t('Turn on the timer and disconnect it from other apps.')}
       </p>
 
       {#if !btTimer.supported}
@@ -434,21 +436,7 @@
         </div>
       {/if}
 
-      <ul class="bt-steps">
-        <li>
-          {t('Turn on your QiYi or GAN timer and enable Bluetooth on it.')}
-        </li>
-        <li>
-          {t(
-            'Disconnect the timer from other apps (such as QiYi Smart or CubeStation).',
-          )}
-        </li>
-        <li>
-          {t('Click Connect and choose your timer in the browser dialog.')}
-        </li>
-      </ul>
-
-      <div class="bt-actions">
+      <div class="bt-actions bt-actions-connect">
         <Button
           disabled={!btTimer.supported ||
             btTimer.status === 'connecting' ||
@@ -470,7 +458,7 @@
 
 <style>
   .bt-timer-dialog {
-    width: min(460px, calc(100vw - 24px));
+    width: min(390px, calc(100vw - 24px));
     padding: 0;
     border: 1px solid var(--border);
     border-radius: 16px;
@@ -528,15 +516,22 @@
     line-height: 1.5;
     color: var(--muted-foreground);
   }
-  .bt-steps {
-    margin: 0;
-    padding-left: 18px;
+  .bt-models {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: 6px;
-    font-size: 0.85rem;
-    line-height: 1.45;
+  }
+  .bt-models span {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font: 550 11.5px/1.4 var(--mono);
     color: var(--foreground);
+    background: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .bt-actions-connect :global(button) {
+    width: 100%;
+    justify-content: center;
   }
   .bt-card {
     display: flex;

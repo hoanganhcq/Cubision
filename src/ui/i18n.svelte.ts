@@ -739,6 +739,12 @@ const vi = {
   'Green front': 'Xanh lá trước',
   'Delete this solve?': 'Xóa lượt giải này?',
   'Confirm delete': 'Xác nhận xóa',
+  'Connect device': 'Kết nối thiết bị',
+  'Supported devices': 'Thiết bị hỗ trợ',
+  'Turn on the timer and disconnect it from other apps.':
+    'Bật timer và ngắt kết nối khỏi ứng dụng khác.',
+  'Web Bluetooth unavailable on this browser':
+    'Trình duyệt này không hỗ trợ Web Bluetooth',
 } as const;
 export type Message = keyof typeof vi;
 export const locale = $state<{ language: 'vi' | 'en' }>({ language: 'vi' });

@@ -393,6 +393,18 @@
   const scrambleAudio = createScrambleSound();
   let smartWrongSeq = $state(0);
   let smartReadySeq = $state(0);
+  let scrambleW = $state(0);
+  let scrambleH = $state(0);
+  const scrambleTracePath = $derived.by(() => {
+    const w = scrambleW;
+    const h = scrambleH;
+    if (w < 20 || h < 20) return '';
+    const p = 1.25;
+    const x1 = w - p;
+    const y1 = h - p;
+    const r = Math.min(16, (w - 2 * p) / 2, (h - 2 * p) / 2);
+    return `M${w / 2} ${p} H${x1 - r} A${r} ${r} 0 0 1 ${x1} ${p + r} V${y1 - r} A${r} ${r} 0 0 1 ${x1 - r} ${y1} H${p + r} A${r} ${r} 0 0 1 ${p} ${y1 - r} V${p + r} A${r} ${r} 0 0 1 ${p + r} ${p} Z`;
+  });
   let prevSmartScramble: SmartScrambleSnapshot | null = null;
   onMount(() => {
     store.watchChanges();
@@ -489,15 +501,55 @@
   const smartScrambleReady = $derived(
     smartScrambleActive && smartCube.scrambleState.phase === 'READY',
   );
+  const smartInspecting = $derived(
+    smartCube.connected &&
+      snapshot.state === 'INSPECTING' &&
+      snapshot.inspectingMs != null,
+  );
+  const smartInspectRatio = $derived(
+    !smartInspecting || snapshot.inspectingMs == null
+      ? 0
+      : Math.max(0, Math.min(1, 1 - snapshot.inspectingMs / 15000)),
+  );
+  const smartInspectPenalty = $derived(
+    !smartInspecting || snapshot.inspectingMs == null
+      ? 'NONE'
+      : inspectionPenalty(snapshot.inspectingMs),
+  );
+  const smartInspectWarning = $derived(
+    !smartInspecting || snapshot.inspectingMs == null || !options.visual
+      ? 0
+      : warningAt(snapshot.inspectingMs),
+  );
+  const smartInspectDisplay = $derived.by(() => {
+    if (!smartInspecting || snapshot.inspectingMs == null) return '';
+    if (smartInspectPenalty === 'DNF') return 'DNF';
+    if (smartInspectPenalty === 'PLUS2') return '+2';
+    return options.countdown
+      ? String(Math.ceil((15000 - snapshot.inspectingMs) / 1000))
+      : '—';
+  });
+  const traceActive = $derived(smartScrambleActive || smartInspecting);
+  const traceRatio = $derived(
+    smartInspecting ? smartInspectRatio : smartProgress.ratio,
+  );
   const smartScramblePhase = $derived(
-    !smartScrambleActive
-      ? undefined
-      : smartOverLimit || smartWrong
-        ? 'wrong'
-        : smartCube.scrambleState.phase === 'SCRAMBLING' &&
-            smartCube.scrambleState.halfTurnPending
-          ? 'half'
-          : smartCube.scrambleState.phase.toLowerCase(),
+    smartInspecting
+      ? smartInspectPenalty === 'DNF' ||
+        smartInspectPenalty === 'PLUS2' ||
+        smartInspectWarning === 12
+        ? 'inspect-danger'
+        : smartInspectWarning === 8
+          ? 'inspect-warn'
+          : 'inspect'
+      : !smartScrambleActive
+        ? undefined
+        : smartOverLimit || smartWrong
+          ? 'wrong'
+          : smartCube.scrambleState.phase === 'SCRAMBLING' &&
+              smartCube.scrambleState.halfTurnPending
+            ? 'half'
+            : smartCube.scrambleState.phase.toLowerCase(),
   );
   $effect(() => {
     if (!smartCube.connected || snapshot.state === 'RUNNING' || postSolveOpen) {
@@ -915,6 +967,7 @@
       focused: manualFocus,
       auto,
       inspecting: snapshot.inspectingMs != null,
+      'smart-inspecting': smartInspecting,
       'smart-connected': smartCube.connected,
       'ambient-calm': !ambientIdle,
       'no-history': !options.left,
@@ -1221,6 +1274,17 @@
               aria-label={t('Bluetooth devices')}
             >
               {#if smartCube.connected}
+                <div class="smart-menu-status">
+                  <span class="smart-live-dot" aria-hidden="true"></span>
+                  <span class="smart-menu-device">
+                    {smartCube.deviceName || t('Smart cube')}
+                  </span>
+                  <span class="smart-menu-pill">
+                    {smartCube.batteryLevel !== null
+                      ? `${smartCube.batteryLevel}%`
+                      : t('Connected')}
+                  </span>
+                </div>
                 <button
                   type="button"
                   role="menuitem"
@@ -1272,6 +1336,13 @@
                   <span>{t('Disconnect')}</span>
                 </button>
               {:else if btTimer.connected}
+                <div class="smart-menu-status">
+                  <span class="smart-live-dot" aria-hidden="true"></span>
+                  <span class="smart-menu-device">
+                    {btTimer.deviceName || t('Bluetooth Timer')}
+                  </span>
+                  <span class="smart-menu-pill">{t('Connected')}</span>
+                </div>
                 <button
                   type="button"
                   role="menuitem"
@@ -1312,6 +1383,9 @@
                   <span>{t('Disconnect')}</span>
                 </button>
               {:else}
+                <div class="smart-menu-header">
+                  <span>{t('Connect device')}</span>
+                </div>
                 <button
                   type="button"
                   role="menuitem"
@@ -1323,11 +1397,18 @@
                     smartPanel?.open();
                   }}
                 >
-                  <Box size={15} />
+                  <span class="bt-device-icon is-cube" aria-hidden="true">
+                    <Box size={16} />
+                  </span>
                   <span class="bt-device-text">
                     <span>{t('Smart cube')}</span>
                     <span class="bt-device-sub">GAN Gen2 / Gen3 / Gen4</span>
                   </span>
+                  <ChevronRight
+                    size={15}
+                    class="bt-device-arrow"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
@@ -1340,12 +1421,24 @@
                     btTimerPanel?.open();
                   }}
                 >
-                  <Timer size={15} />
+                  <span class="bt-device-icon is-timer" aria-hidden="true">
+                    <Timer size={16} />
+                  </span>
                   <span class="bt-device-text">
                     <span>{t('Bluetooth Timer')}</span>
                     <span class="bt-device-sub">QiYi / GAN Timer</span>
                   </span>
+                  <ChevronRight
+                    size={15}
+                    class="bt-device-arrow"
+                    aria-hidden="true"
+                  />
                 </button>
+                {#if !smartCube.supported}
+                  <p class="smart-menu-unsupported">
+                    {t('Web Bluetooth unavailable on this browser')}
+                  </p>
+                {/if}
               {/if}
             </div>
           {/if}
@@ -1569,6 +1662,8 @@
     {:else if tab === 'timer'}<div class="center-column">
         <section
           class="scramble-panel panel"
+          bind:clientWidth={scrambleW}
+          bind:clientHeight={scrambleH}
           aria-labelledby="scramble-title"
           data-smart-phase={smartScramblePhase}
           data-smart-shake={smartWrongSeq
@@ -1586,210 +1681,265 @@
             if (e.animationName.startsWith('scramble-ready')) smartReadySeq = 0;
           }}
         >
-          <div class="scramble-top">
-            <div class="section-title">
-              <Shuffle size={16} />
-              <h2 id="scramble-title">Scramble</h2>
-              {#if smartScrambleActive && !smartOverLimit}
-                <span
-                  class={[
-                    'scramble-progress-badge',
-                    {
-                      'is-ready': smartScrambleReady,
-                      'is-wrong': smartWrong,
-                      'is-half':
-                        !smartWrong &&
-                        smartCube.scrambleState.phase === 'SCRAMBLING' &&
-                        smartCube.scrambleState.halfTurnPending,
-                    },
-                  ]}
-                  data-testid="scramble-progress-count"
-                >
-                  {smartProgress.completed}/{smartProgress.total}
+          {#if smartInspecting}
+            <div
+              class="scramble-inspect-stage"
+              data-testid="scramble-inspect-stage"
+            >
+              <span class="scramble-inspect-pill">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>
+                  Inspection{smartInspectPenalty === 'NONE' &&
+                  smartInspectWarning
+                    ? ` · ${smartInspectWarning}s`
+                    : ''}
                 </span>
-              {/if}
+              </span>
+              <strong class="scramble-inspect-value" aria-live="off">
+                {smartInspectDisplay}
+              </strong>
             </div>
-            <div class="scramble-actions">
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t('Previous scramble')}
-                aria-label={t('Previous scramble')}
-                disabled={active || !view.canBack}
-                onclick={() => {
-                  queue.previous();
-                  focusTimer();
-                }}
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t('Copy scramble')}
-                aria-label={t('Copy scramble')}
-                disabled={active || !view.current}
-                onclick={() => {
-                  void copy();
-                  focusTimer();
-                }}
-              >
-                <Copy />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={t('Next scramble')}
-                aria-label={t('Next scramble')}
-                disabled={active || !view.current}
-                onclick={() => {
-                  void queue.next();
-                  focusTimer();
-                }}
-              >
-                <ChevronRight />
-              </Button>
-              {#if options.preview}
-                <button
-                  type="button"
-                  class="mobile-cube-btn"
-                  title={t('Cube preview')}
-                  aria-label={t('Cube preview')}
-                  disabled={active || !view.current}
+          {:else}
+            <div class="scramble-top">
+              <div class="section-title">
+                <Shuffle size={16} />
+                <h2 id="scramble-title">Scramble</h2>
+                {#if smartScrambleActive && !smartOverLimit}
+                  <span
+                    class={[
+                      'scramble-progress-badge',
+                      {
+                        'is-ready': smartScrambleReady,
+                        'is-wrong': smartWrong,
+                        'is-half':
+                          !smartWrong &&
+                          smartCube.scrambleState.phase === 'SCRAMBLING' &&
+                          smartCube.scrambleState.halfTurnPending,
+                      },
+                    ]}
+                    data-testid="scramble-progress-count"
+                  >
+                    {smartProgress.completed}/{smartProgress.total}
+                  </span>
+                {/if}
+              </div>
+              <div class="scramble-actions">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={t('Previous scramble')}
+                  aria-label={t('Previous scramble')}
+                  disabled={active || !view.canBack}
                   onclick={() => {
-                    previewOpen = true;
-                    previewDialog?.showModal();
+                    queue.previous();
+                    focusTimer();
                   }}
                 >
-                  <Box size={15} aria-hidden="true" />
-                  <span aria-hidden="true">Cube</span>
-                </button>
-              {/if}
-            </div>
-          </div>
-          {#if view.current}{#key view.current}<p
-                class="algorithm scramble-enter"
-                data-testid="scramble"
-              >
-                {#if smartOverLimit}
-                  <span class="scramble-correction">
-                    {t('Solve cube again to continue')}
-                  </span>
-                {:else if smartWrong}
-                  {#if smartScrambleActive}
-                    <span class="scramble-context-dim" aria-hidden="true">
-                      <SmartScrambleTokens
-                        snapshot={smartCube.scrambleState}
-                        tracking={true}
-                        variant="timer"
-                        dimmed={true}
-                      />
-                    </span>
-                  {/if}
-                  <span
-                    class="scramble-correction scramble-undo-strip"
-                    aria-label={t('Wrong turn · Undo')}
-                  >
-                    {#each smartCube.scrambleState.correctionMoves as move, idx (idx)}{idx >
-                      0
-                        ? ' '
-                        : ''}<span
-                        class={['undo-chip', { 'is-first': idx === 0 }]}
-                      >
-                        {move}
-                      </span>{/each}
-                  </span>
-                {:else if smartScrambleActive}
-                  <SmartScrambleTokens
-                    snapshot={smartCube.scrambleState}
-                    tracking={true}
-                    variant="timer"
-                  />
-                {:else}{view.current}{/if}
-              </p>{/key}
-            {#if smartCube.connected && snapshot.state !== 'RUNNING'}
-              <div class="smart-scramble-bar" role="status">
-                {#if smartCube.syncTimedOut && smartCube.scrambleState.phase === 'SYNCING'}
-                  <span class="smart-pill is-warn">
-                    {t('No data from cube yet — turn a face or re-enter MAC.')}
-                  </span>
+                  <ChevronLeft />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={t('Copy scramble')}
+                  aria-label={t('Copy scramble')}
+                  disabled={active || !view.current}
+                  onclick={() => {
+                    void copy();
+                    focusTimer();
+                  }}
+                >
+                  <Copy />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={t('Next scramble')}
+                  aria-label={t('Next scramble')}
+                  disabled={active || !view.current}
+                  onclick={() => {
+                    void queue.next();
+                    focusTimer();
+                  }}
+                >
+                  <ChevronRight />
+                </Button>
+                {#if options.preview}
                   <button
                     type="button"
-                    class="smart-inline-btn"
-                    disabled={active}
-                    onclick={() => void smartCube.refreshState()}
-                  >
-                    {t('Sync state')}
-                  </button>
-                  <button
-                    type="button"
-                    class="smart-inline-btn"
-                    disabled={active}
-                    onclick={async () => {
-                      await smartCube.forgetMacAndDisconnect();
-                      smartPanel?.open();
+                    class="mobile-cube-btn"
+                    title={t('Cube preview')}
+                    aria-label={t('Cube preview')}
+                    disabled={active || !view.current}
+                    onclick={() => {
+                      previewOpen = true;
+                      previewDialog?.showModal();
                     }}
                   >
-                    {t('Re-enter MAC')}
-                  </button>
-                {:else if smartCube.scrambleState.phase === 'SYNCING'}
-                  <span class="smart-pill">{t('Syncing cube…')}</span>
-                {:else if smartOverLimit}
-                  <span class="smart-pill is-warn">
-                    {t('Solve cube again to continue')}
-                  </span>
-                {:else if smartWrong}
-                  <span class="smart-pill is-warn">
-                    {t('Wrong turn · Undo')}:
-                    <strong>
-                      {smartCube.scrambleState.correctionMoves.join(' ')}
-                    </strong>
-                  </span>
-                {:else if smartCube.scrambleState.phase === 'READY'}
-                  <span class="smart-pill is-ready">
-                    {t('Scrambled · Turn cube to start')}
-                  </span>
-                {:else if smartCube.scrambleState.phase === 'UNSOLVED'}
-                  <span class="smart-pill is-warn">
-                    {t('Solve or reset cube to follow scramble')}
-                  </span>
-                  <button
-                    type="button"
-                    class="smart-inline-btn"
-                    disabled={active}
-                    onclick={() => void smartCube.resetSolved()}
-                  >
-                    {t('Reset cube')}
+                    <Box size={15} aria-hidden="true" />
+                    <span aria-hidden="true">Cube</span>
                   </button>
                 {/if}
               </div>
-            {/if}
-            {#if smartScrambleActive}
-              <div
-                class="scramble-progress-bar"
-                data-testid="scramble-progress-bar"
-                aria-hidden="true"
-              >
-                <span
-                  class="scramble-progress-fill"
-                  style:transform={`scaleX(${smartProgress.ratio})`}
-                ></span>
-              </div>
-            {/if}
-          {:else if view.status === 'error'}<p role="alert">
-              {t('Unable to generate scramble.')}
-              <Button
-                variant="outline"
-                onclick={() => {
-                  void queue.next();
-                  focusTimer();
-                }}
-              >
-                {t('Retry')}
-              </Button>
-            </p>
-          {:else}<p role="status">{t('Generating scramble…')}</p>{/if}
-          {#if feedback}<small role="status">{feedback}</small>{/if}
+            </div>
+            {#if view.current}{#key view.current}<p
+                  class="algorithm scramble-enter"
+                  data-testid="scramble"
+                >
+                  {#if smartOverLimit}
+                    <span class="scramble-correction">
+                      {t('Solve cube again to continue')}
+                    </span>
+                  {:else if smartWrong}
+                    {#if smartScrambleActive}
+                      <span class="scramble-context-dim" aria-hidden="true">
+                        <SmartScrambleTokens
+                          snapshot={smartCube.scrambleState}
+                          tracking={true}
+                          variant="timer"
+                          dimmed={true}
+                        />
+                      </span>
+                    {/if}
+                    <span
+                      class="scramble-correction scramble-undo-strip"
+                      aria-label={t('Wrong turn · Undo')}
+                    >
+                      {#each smartCube.scrambleState.correctionMoves as move, idx (idx)}{idx >
+                        0
+                          ? ' '
+                          : ''}<span
+                          class={['undo-chip', { 'is-first': idx === 0 }]}
+                        >
+                          {move}
+                        </span>{/each}
+                    </span>
+                  {:else if smartScrambleActive}
+                    <SmartScrambleTokens
+                      snapshot={smartCube.scrambleState}
+                      tracking={true}
+                      variant="timer"
+                    />
+                  {:else}{view.current}{/if}
+                </p>{/key}
+              {#if smartCube.connected && snapshot.state !== 'RUNNING'}
+                <div class="smart-scramble-bar" role="status">
+                  {#if smartCube.syncTimedOut && smartCube.scrambleState.phase === 'SYNCING'}
+                    <span class="smart-pill is-warn">
+                      {t(
+                        'No data from cube yet — turn a face or re-enter MAC.',
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      class="smart-inline-btn"
+                      disabled={active}
+                      onclick={() => void smartCube.refreshState()}
+                    >
+                      {t('Sync state')}
+                    </button>
+                    <button
+                      type="button"
+                      class="smart-inline-btn"
+                      disabled={active}
+                      onclick={async () => {
+                        await smartCube.forgetMacAndDisconnect();
+                        smartPanel?.open();
+                      }}
+                    >
+                      {t('Re-enter MAC')}
+                    </button>
+                  {:else if smartCube.scrambleState.phase === 'SYNCING'}
+                    <span class="smart-pill">{t('Syncing cube…')}</span>
+                  {:else if smartOverLimit}
+                    <span class="smart-pill is-warn">
+                      {t('Solve cube again to continue')}
+                    </span>
+                  {:else if smartWrong}
+                    <span class="smart-pill is-warn">
+                      {t('Wrong turn · Undo')}:
+                      <strong>
+                        {smartCube.scrambleState.correctionMoves.join(' ')}
+                      </strong>
+                    </span>
+                  {:else if smartCube.scrambleState.phase === 'READY'}
+                    <span class="smart-pill is-ready">
+                      {t('Scrambled · Turn cube to start')}
+                    </span>
+                  {:else if smartCube.scrambleState.phase === 'UNSOLVED'}
+                    <span class="smart-pill is-warn">
+                      {t('Solve or reset cube to follow scramble')}
+                    </span>
+                    <button
+                      type="button"
+                      class="smart-inline-btn"
+                      disabled={active}
+                      onclick={() => void smartCube.resetSolved()}
+                    >
+                      {t('Reset cube')}
+                    </button>
+                  {/if}
+                </div>
+              {/if}
+            {:else if view.status === 'error'}<p role="alert">
+                {t('Unable to generate scramble.')}
+                <Button
+                  variant="outline"
+                  onclick={() => {
+                    void queue.next();
+                    focusTimer();
+                  }}
+                >
+                  {t('Retry')}
+                </Button>
+              </p>
+            {:else}<p role="status">{t('Generating scramble…')}</p>{/if}
+            {#if feedback}<small role="status">{feedback}</small>{/if}
+          {/if}
+          {#if traceActive}
+            <svg
+              class={[
+                'scramble-progress-bar',
+                { 'is-inspecting': smartInspecting },
+              ]}
+              data-testid="scramble-progress-bar"
+              aria-hidden="true"
+              viewBox="0 0 {Math.max(1, scrambleW)} {Math.max(1, scrambleH)}"
+            >
+              {#if scrambleTracePath}
+                <path
+                  class="scramble-trace-track"
+                  d={scrambleTracePath}
+                  pathLength="100"
+                />
+                <path
+                  class={[
+                    'scramble-trace-glow',
+                    { 'is-empty': traceRatio <= 0 },
+                  ]}
+                  d={scrambleTracePath}
+                  pathLength="100"
+                  style:stroke-dashoffset={100 - traceRatio * 100}
+                />
+                <path
+                  class={[
+                    'scramble-trace-fill',
+                    { 'is-empty': traceRatio <= 0 },
+                  ]}
+                  d={scrambleTracePath}
+                  pathLength="100"
+                  style:stroke-dashoffset={100 - traceRatio * 100}
+                />
+                {#if traceRatio > 0 && traceRatio < 1}
+                  <path
+                    class="scramble-trace-tip"
+                    d={scrambleTracePath}
+                    pathLength="100"
+                    style:stroke-dashoffset={2.4 - traceRatio * 100}
+                  />
+                {/if}
+              {/if}
+            </svg>
+          {/if}
         </section>
 
         {#if smartCube.connected}
