@@ -9,6 +9,7 @@ import {
   type Settings,
 } from '../data/database';
 import type { Solve } from './solves/practice-solve';
+import type { Reconstruction } from '../core/cube/reconstruction';
 export class Practice {
   stats = $state.raw(new Statistics());
   notice = $state('');
@@ -18,6 +19,9 @@ export class Practice {
   private freshTimer?: ReturnType<typeof setTimeout>;
   readSolve(id: string) {
     return this.repo.solves.getById(id);
+  }
+  readReconstruction(id: string) {
+    return this.repo.solves.getReconstruction(id);
   }
   async otherRecords() {
     const results: RecordPB[] = [];
@@ -127,11 +131,12 @@ export class Practice {
     input: Solve,
     action: 'create' | 'edit' | 'delete' | 'undo',
     after?: () => void,
+    reconstruction?: Reconstruction,
   ) {
     return this.run(async () => {
       let row: Solve;
       try {
-        row = await this.repo.solves.write(input, action);
+        row = await this.repo.solves.write(input, action, reconstruction);
       } catch (error) {
         if (error instanceof UnavailableSession) {
           this.recover = () => {
@@ -139,7 +144,13 @@ export class Practice {
             return this.run(async () => {
               const prefs = await this.repo.sessions.initialize();
               replacement ??= { ...input, sessionId: prefs.activeSessionId };
-              await this.repo.solves.create(replacement);
+              await this.repo.solves.create(
+                replacement,
+                reconstruction && {
+                  ...reconstruction,
+                  solveId: replacement.id,
+                },
+              );
               this.notifyCommit();
               await this.load();
               this.recover = undefined;

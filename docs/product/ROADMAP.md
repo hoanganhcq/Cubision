@@ -93,7 +93,7 @@ Không áp deadline từ ước lượng8/2/2 tuần trong nguồn gốc: chưa 
 | v0.5.0 | Video Recording & Replay local-first | Browser/codec/disk/privacy và capture-clock offsets có test | NOT STARTED |
 | v0.6.0 | Manual Solve Analysis, split/move annotation trên video | Versioned annotations, uncertainty và editing workflow | NOT STARTED |
 | v0.7.0 | Camera Move Recognition R&D | Dataset ground truth độc lập, held-out users/cubes/lighting | NOT STARTED |
-| v0.8.0 | Solve Reconstruction | Exact-sequence/complete-solve coverage/abstention, không chỉ solved-state check | NOT STARTED |
+| v0.8.0 | Solve Reconstruction | Exact-sequence/complete-solve coverage/abstention, không chỉ solved-state check | PARTIAL — smart cube (2027-01-02, xem mục Solve Reconstruction); camera NOT STARTED |
 | v0.9.0 | CFOP & TPS Analysis | Chốt metric HTM/QTM, boundaries/pause/rotation; report confidence | NOT STARTED |
 | v1.0.0 | AI Training Assistant | Advice dựa evidence, sửa sai được, privacy/quality/reliability gates | NOT STARTED |
 
@@ -830,3 +830,11 @@ FR-CAT-007: mở 12 COATS đã có trong rig từ upstream revision đã ghi tro
 Fixed View Transition overlay ordering: mobile navigation has an independent stationary named snapshot above tab-content; content snapshots are clipped to the measured navigation boundary. Existing slide/opacity timing, backdrop, safe area and document scrolling remain unchanged; desktop CSS is unchanged. Regression: tests/e2e/tab-navigation.spec.ts (Timer/History/Statistics/Battle repeated navigation). Physical devices and Firefox/WebKit not run.
 
 Cat Pet overlay: manual popover trong top layer, đưa lên lại khi mở dialog; pointer-events none, không đổi engine hoặc tùy chọn ẩn khi giải/inspection.
+
+## Solve Reconstruction — smart cube (2027-01-02)
+
+Phạm vi: ghi/lưu/phát lại tái hiện lượt smart cube ở Timer (bước + gyro tùy chọn), IndexedDB v2 bảng `reconstructions`, backup JSON kèm bước (ô tick) và file `.json.gz` riêng cho gyro. Không áp dụng Battle, camera, Stackmat/Bluetooth Timer; không chỉnh sửa/annotate bước.
+
+Bằng chứng (Windows, Chromium Playwright): `pnpm check`, `pnpm lint`, `pnpm test` (16 files / 181 tests), `pnpm build`; E2E Chromium desktop + mobile toàn bộ (107 passed, 11 skipped có sẵn) kèm `smart-cube.spec.ts` (TC-RECON-005) và `reconstruction.spec.ts` (TC-RECON-006); `PREVIEW_BUILD=1` cho hai spec này (đạt; một lần chạy song song `smart-cube` desktop hỏng ở bước `toHaveAttribute` có từ trước, chạy lại 4/4 đạt). Chưa chạy: Firefox/WebKit, GAN thật (tần số gyro, resync thực tế), đo dung lượng trên thiết bị.
+
+FR-RECON-007 — ký hiệu góc nhìn (2027-01-02): `pnpm check`, `pnpm lint`, `pnpm test` (17 files / 190 tests, thêm 7 test `view-notation`), `pnpm build` đạt. E2E Chromium toàn bộ: 104 passed, 11 skipped, 3 failed → đã sửa 2 lỗi `smart-cube` (TC-RECON-005 dùng selector của trình phát cũ: `.recon-moves`, nút "Cuối"; nay dùng `.recon-move-chip` và thanh tua), chạy lại desktop + mobile đạt; lỗi `cat-pet` touch (mobile) chạy riêng 3/3 đạt, không liên quan thay đổi. `reconstruction.spec.ts` (TC-RECON-006/007) đạt desktop + mobile. Chưa chạy: GAN thật có gyro (ngưỡng chống rung, độ trễ gyro so với bước), Firefox/WebKit.

@@ -2,6 +2,8 @@
   import { t, locale, type Message } from '../../ui/i18n.svelte';
   import FilterSelect from '../../ui/FilterSelect.svelte';
   import CubePreview from '../cube/CubePreview.svelte';
+  import ReconstructionPlayer from '../cube/ReconstructionPlayer.svelte';
+  import type { Reconstruction } from '../../core/cube/reconstruction';
   import { spotlight } from '../../ui/spotlight';
   import {
     Award,
@@ -15,6 +17,7 @@
     Clock,
     Copy,
     Eye,
+    Film,
     FileSpreadsheet,
     Hand,
     Keyboard,
@@ -81,6 +84,9 @@
   } = $props();
   let dialog: HTMLDialogElement;
   let selected = $state.raw<Solve>();
+  let reconstruction = $state.raw<Reconstruction | null>(null);
+  let replayOpen = $state(false);
+  let reconstructionToken = 0;
   let comment = $state(''),
     time = $state(''),
     attach = $state(false),
@@ -359,6 +365,21 @@
   function loadSolve(solve: Solve, penalty = solve.penalty) {
     clearCopyTimer();
     selected = solve;
+    const token = ++reconstructionToken;
+    if (reconstruction?.solveId !== solve.id) {
+      reconstruction = null;
+      replayOpen = false;
+    }
+    if (solve.source === 'SMART_CUBE')
+      void store
+        .readReconstruction(solve.id)
+        .then((r) => {
+          if (token === reconstructionToken) reconstruction = r ?? null;
+        })
+        .catch(() => {
+          if (token === reconstructionToken) reconstruction = null;
+        });
+    else reconstruction = null;
     comment = solve.comment;
     feedback = '';
     copiedKey = '';
@@ -842,7 +863,17 @@
 {/if}
 <dialog
   bind:this={dialog}
-  class="panel solve-dialog solve-detail-dialog"
+  class={[
+    'panel',
+    'solve-dialog',
+    'solve-detail-dialog',
+    {
+      'has-replay':
+        replayOpen &&
+        !!reconstruction &&
+        reconstruction.solveId === selected?.id,
+    },
+  ]}
   aria-label={t('Solve details')}
   onkeydown={handleDetailKey}
   onclick={(e) => {
@@ -851,6 +882,9 @@
   onclose={() => {
     clearCopyTimer();
     selected = undefined;
+    reconstruction = null;
+    replayOpen = false;
+    reconstructionToken++;
   }}
 >
   {#if selected && previewSolve}
@@ -900,161 +934,203 @@
       </div>
     </div>
 
-    <div class="detail-hero">
-      <div class="detail-hero-main">
-        <strong
-          class={[
-            'detail-hero-time',
-            {
-              'is-plus2': choice === 'PLUS2',
-              'is-dnf': choice === 'DNF',
-              'is-pb': isSessionPb && choice === selected.penalty,
-            },
-          ]}
-        >
-          {single(previewSolve)}
-        </strong>
-        <div class="detail-pills">
-          <span class="detail-pill">3×3×3</span>
-          {#if isSessionPb && choice === selected.penalty}
-            <span class="detail-pill is-pb">
-              <Award size={12} />{t('Session PB')}
-            </span>
-          {/if}
-          {#if choice === 'PLUS2'}
-            <span class="detail-pill is-warn">+2</span>
-          {:else if choice === 'DNF'}
-            <span class="detail-pill is-danger">DNF</span>
-          {/if}
-          {#if selected.interrupted}
-            <span class="detail-pill is-warn">
-              <TriangleAlert size={12} />{t('Interrupted')}
-            </span>
-          {/if}
+    {#if !(replayOpen && reconstruction && reconstruction.solveId === selected.id)}
+      <div class="detail-hero">
+        <div class="detail-hero-main">
+          <strong
+            class={[
+              'detail-hero-time',
+              {
+                'is-plus2': choice === 'PLUS2',
+                'is-dnf': choice === 'DNF',
+                'is-pb': isSessionPb && choice === selected.penalty,
+              },
+            ]}
+          >
+            {single(previewSolve)}
+          </strong>
+          <div class="detail-pills">
+            <span class="detail-pill">3×3×3</span>
+            {#if isSessionPb && choice === selected.penalty}
+              <span class="detail-pill is-pb">
+                <Award size={12} />{t('Session PB')}
+              </span>
+            {/if}
+            {#if choice === 'PLUS2'}
+              <span class="detail-pill is-warn">+2</span>
+            {:else if choice === 'DNF'}
+              <span class="detail-pill is-danger">DNF</span>
+            {/if}
+            {#if selected.interrupted}
+              <span class="detail-pill is-warn">
+                <TriangleAlert size={12} />{t('Interrupted')}
+              </span>
+            {/if}
+          </div>
         </div>
-      </div>
-      {#if contextAverages.length}
-        <div class="detail-context-avgs">
-          {#each contextAverages as item (item.n)}
-            <button
-              type="button"
-              class="detail-avg-chip"
-              disabled={!item.detail}
-              onclick={() => {
-                if (item.detail) {
-                  dialog.close();
-                  show(item.detail);
-                }
-              }}
-            >
-              <span>{label(item.n)}</span>
-              <b>{display(item.value)}</b>
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-
-    <div class="detail-meta">
-      <div class="detail-meta-item">
-        <span><Clock size={12} />{t('Raw')}</span>
-        <b title={selected.durationMs + ' ms'}>
-          {formatPrecise(selected.durationMs)}
-          {#if choice === 'PLUS2'}
-            <small>+ 2.00s</small>
-          {/if}
-        </b>
-      </div>
-      <div class="detail-meta-item">
-        <span><Eye size={12} />Inspection</span>
-        <b
-          title={selected.inspectionMs === null
-            ? undefined
-            : selected.inspectionMs + ' ms'}
-        >
-          {selected.inspectionMs === null
-            ? t('Off')
-            : (selected.inspectionMs / 1000).toFixed(2) + 's'}
-          {#if selected.penaltyReason === 'INSPECTION'}
-            <small>· {selected.penalty === 'DNF' ? 'DNF' : '+2'}</small>
-          {/if}
-        </b>
-      </div>
-      <div class="detail-meta-item">
-        <span>
-          {#if selected.source === 'SMART_CUBE'}<Bluetooth
-              size={12}
-            />{:else if selected.source === 'BLUETOOTH_TIMER'}<Timer
-              size={12}
-            />{:else if selected.source === 'KEYBOARD'}<Keyboard
-              size={12}
-            />{:else if selected.source === 'TOUCH'}<Hand
-              size={12}
-            />{:else if selected.source === 'MOUSE'}<Mouse
-              size={12}
-            />{:else if selected.source === 'MANUAL'}<Pencil
-              size={12}
-            />{:else}<FileSpreadsheet size={12} />{/if}{t('Source')}
-        </span>
-        <b>{sourceText(selected.source)}</b>
-      </div>
-      <div class="detail-meta-item">
-        <span><Calendar size={12} />{t('Date and time')}</span>
-        <b>{new Date(selected.solvedAt).toLocaleString(locale.language)}</b>
-      </div>
-    </div>
-
-    <div class="detail-scramble">
-      <div class={['detail-scramble-body', { 'has-net': !!selected.scramble }]}>
-        <p class="algorithm">{selected.scramble || t('No scramble')}</p>
-        {#if selected.scramble}
-          <div class="detail-cube-thumb">
-            <CubePreview scramble={selected.scramble} />
+        {#if contextAverages.length}
+          <div class="detail-context-avgs">
+            {#each contextAverages as item (item.n)}
+              <button
+                type="button"
+                class="detail-avg-chip"
+                disabled={!item.detail}
+                onclick={() => {
+                  if (item.detail) {
+                    dialog.close();
+                    show(item.detail);
+                  }
+                }}
+              >
+                <span>{label(item.n)}</span>
+                <b>{display(item.value)}</b>
+              </button>
+            {/each}
           </div>
         {/if}
       </div>
-      {#if selected.sessionId === store.current?.id}
-        <div class="detail-copy-row">
-          <button
-            type="button"
-            class={{ 'is-copied': copiedKey === 'scramble' }}
-            disabled={!selected.scramble}
-            onclick={() => selected && copy(selected.scramble, 'scramble')}
-          >
-            {#if copiedKey === 'scramble'}<Check size={13} />{:else}<Copy
-                size={13}
-              />{/if}{t('Copy scramble')}
-          </button>
-          <button
-            type="button"
-            class={{ 'is-copied': copiedKey === 'result' }}
-            onclick={() => previewSolve && copy(single(previewSolve), 'result')}
-          >
-            {#if copiedKey === 'result'}<Check size={13} />{:else}<Copy
-                size={13}
-              />{/if}{t('Copy result')}
-          </button>
-          <button
-            type="button"
-            class={{ 'is-copied': copiedKey === 'full' }}
-            onclick={() => {
-              if (!selected || !previewSolve) return;
-              const parts = [single(previewSolve)];
-              if (selected.scramble) parts.push(selected.scramble);
-              if (comment.trim()) parts.push('// ' + comment.trim());
-              void copy(parts.join('   '), 'full');
-            }}
-          >
-            {#if copiedKey === 'full'}<Check size={13} />{:else}<Copy
-                size={13}
-              />{/if}{t('Copy full')}
-          </button>
-          {#if feedback}<span class="detail-feedback" role="status">
-              {feedback}
-            </span>{/if}
+
+      <div class="detail-meta">
+        <div class="detail-meta-item">
+          <span><Clock size={12} />{t('Raw')}</span>
+          <b title={selected.durationMs + ' ms'}>
+            {formatPrecise(selected.durationMs)}
+            {#if choice === 'PLUS2'}
+              <small>+ 2.00s</small>
+            {/if}
+          </b>
         </div>
-      {/if}
-    </div>
+        <div class="detail-meta-item">
+          <span><Eye size={12} />Inspection</span>
+          <b
+            title={selected.inspectionMs === null
+              ? undefined
+              : selected.inspectionMs + ' ms'}
+          >
+            {selected.inspectionMs === null
+              ? t('Off')
+              : (selected.inspectionMs / 1000).toFixed(2) + 's'}
+            {#if selected.penaltyReason === 'INSPECTION'}
+              <small>· {selected.penalty === 'DNF' ? 'DNF' : '+2'}</small>
+            {/if}
+          </b>
+        </div>
+        <div class="detail-meta-item">
+          <span>
+            {#if selected.source === 'SMART_CUBE'}<Bluetooth
+                size={12}
+              />{:else if selected.source === 'BLUETOOTH_TIMER'}<Timer
+                size={12}
+              />{:else if selected.source === 'KEYBOARD'}<Keyboard
+                size={12}
+              />{:else if selected.source === 'TOUCH'}<Hand
+                size={12}
+              />{:else if selected.source === 'MOUSE'}<Mouse
+                size={12}
+              />{:else if selected.source === 'MANUAL'}<Pencil
+                size={12}
+              />{:else}<FileSpreadsheet size={12} />{/if}{t('Source')}
+          </span>
+          <b>{sourceText(selected.source)}</b>
+        </div>
+        <div class="detail-meta-item">
+          <span><Calendar size={12} />{t('Date and time')}</span>
+          <b>{new Date(selected.solvedAt).toLocaleString(locale.language)}</b>
+        </div>
+      </div>
+
+      <div class="detail-scramble">
+        <div
+          class={['detail-scramble-body', { 'has-net': !!selected.scramble }]}
+        >
+          <p class="algorithm">{selected.scramble || t('No scramble')}</p>
+          {#if selected.scramble}
+            <div class="detail-cube-thumb">
+              <CubePreview scramble={selected.scramble} />
+            </div>
+          {/if}
+        </div>
+        {#if selected.sessionId === store.current?.id}
+          <div class="detail-copy-row">
+            <button
+              type="button"
+              class={{ 'is-copied': copiedKey === 'scramble' }}
+              disabled={!selected.scramble}
+              onclick={() => selected && copy(selected.scramble, 'scramble')}
+            >
+              {#if copiedKey === 'scramble'}<Check size={13} />{:else}<Copy
+                  size={13}
+                />{/if}{t('Copy scramble')}
+            </button>
+            <button
+              type="button"
+              class={{ 'is-copied': copiedKey === 'result' }}
+              onclick={() =>
+                previewSolve && copy(single(previewSolve), 'result')}
+            >
+              {#if copiedKey === 'result'}<Check size={13} />{:else}<Copy
+                  size={13}
+                />{/if}{t('Copy result')}
+            </button>
+            <button
+              type="button"
+              class={{ 'is-copied': copiedKey === 'full' }}
+              onclick={() => {
+                if (!selected || !previewSolve) return;
+                const parts = [single(previewSolve)];
+                if (selected.scramble) parts.push(selected.scramble);
+                if (comment.trim()) parts.push('// ' + comment.trim());
+                void copy(parts.join('   '), 'full');
+              }}
+            >
+              {#if copiedKey === 'full'}<Check size={13} />{:else}<Copy
+                  size={13}
+                />{/if}{t('Copy full')}
+            </button>
+            {#if feedback}<span class="detail-feedback" role="status">
+                {feedback}
+              </span>{/if}
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    {#if reconstruction && reconstruction.solveId === selected.id}
+      <section
+        class="detail-reconstruction"
+        data-testid="detail-reconstruction"
+      >
+        <div class="detail-reconstruction-head">
+          <span><Film size={13} />{t('Solve reconstruction')}</span>
+          <small>
+            {reconstruction.moves.length}
+            {t('moves')}{reconstruction.gyro ? ' · ' + t('with gyro') : ''}
+          </small>
+          <button
+            type="button"
+            aria-expanded={replayOpen}
+            data-testid="reconstruction-toggle"
+            onclick={() => (replayOpen = !replayOpen)}
+          >
+            {replayOpen ? t('Hide replay') : t('Watch replay')}
+          </button>
+        </div>
+        {#if replayOpen}
+          <ReconstructionPlayer
+            record={reconstruction}
+            scramble={selected.scramble}
+            solvedAt={selected.solvedAt}
+            displayTime={single(previewSolve)}
+            penalty={choice}
+            inspectionMs={selected.inspectionMs}
+            reduced={store.options.reduced}
+            onCopyScramble={selected.scramble
+              ? () => selected && copy(selected.scramble, 'scramble')
+              : undefined}
+          />
+        {/if}
+      </section>
+    {/if}
 
     {#if selected.sessionId !== store.current?.id}
       <p class="detail-readonly">

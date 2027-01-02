@@ -289,3 +289,15 @@ Không câu hỏi nào chặn hoàn thành tài liệu Phase 0. “Blocking” d
 ### Bổ sung OQ-017 — backup lịch sử lớn
 
 128 MiB và100000 solves là guard đề xuất, không bảo đảm mọi dataset100k nằm dưới giới hạn hoặc mobile đủ RAM. Trước M13 cần xác nhận có chấp nhận báo lỗi rõ ràng khi full export vượt guard hay cần backup phân phần theo spec riêng. Hiện không tự thêm tính năng chunked backup, không giới hạn/xóa lịch sử đang có để né vấn đề.
+
+## OQ-021 — Tái hiện lượt giải: đo trên thiết bị thật và tương thích ngược
+
+| Trường | Nội dung |
+|---|---|
+| ID | OQ-021 |
+| Question | (1) Tần số gyro thật của GAN Gen2/Gen3/Gen4 và dung lượng mỗi lượt có khớp ước lượng (~0,5–1 KB bước, +2–4 KB gyro/15 s) không? (2) Có cần hạ mặc định ô "Kèm dữ liệu tái hiện" để file JSON mở được bằng bản build cũ không? (3) Có cần tái hiện cho Battle không? |
+| Context | Đã triển khai [FR-RECON](../requirements/SRS.md#solve-reconstruction-2027-01-02) theo quyết định 2027-01-02; chỉ kiểm bằng GAN Gen4 giả lập trên Chromium. Envelope JSON của bản cũ là strict nên từ chối file có `reconstructions`. |
+| Recommended Option | **PROP:** đo trên khối thật trước khi đổi giới hạn 30 Hz; giữ ô tick bật (bỏ trường khi không có dữ liệu); Battle để spec riêng. |
+| Priority | P2 |
+| Blocking/Non-blocking | Không chặn; cần trước khi báo nghiệm thu trên thiết bị thật |
+| Status | OPEN |

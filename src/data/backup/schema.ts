@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { HEX_COLOR_RE, type Session, type Settings } from '../database';
 import type { Solve } from '../../features/solves/practice-solve';
 import { inspectionPenalty } from '../../core/timer/inspection';
+import type { Reconstruction } from '../../core/cube/reconstruction';
+import { parseReconstruction } from './reconstruction-schema';
 export const MAX_BYTES = 128 * 1024 * 1024;
 export const MAX_SESSIONS = 1000,
   MAX_SOLVES = 100000;
@@ -105,6 +107,8 @@ const settings = z.strictObject({
   scrambleSize: z.int().min(16).max(32),
   scrambleColor: hexColor,
   scrambleSound: flag.default(true),
+  reconstruction: flag.default(true),
+  reconstructionGyro: flag.default(false),
   preview: flag,
   focusScramble: flag,
   metrics: z
@@ -131,10 +135,13 @@ const envelope = z.strictObject({
   counts: z.strictObject({
     sessions: z.int().nonnegative(),
     solves: z.int().nonnegative(),
+    reconstructions: z.int().nonnegative().optional(),
   }),
   sessions: z.array(z.unknown()).max(MAX_SESSIONS),
   solves: z.array(z.unknown()).max(MAX_SOLVES),
   settings: settings.nullable(),
+  // Optional so files without it stay byte-compatible with earlier v1 readers.
+  reconstructions: z.array(z.unknown()).max(MAX_SOLVES).optional(),
 });
 export interface Backup extends Snapshot {
   format: 'cubision-backup';
@@ -142,7 +149,12 @@ export interface Backup extends Snapshot {
   appVersion: string;
   exportedAt: string;
   scope: 'all' | 'selected';
-  counts: { sessions: number; solves: number };
+  counts: {
+    sessions: number;
+    solves: number;
+    reconstructions?: number | undefined;
+  };
+  reconstructions?: Reconstruction[] | undefined;
 }
 export function object(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -177,7 +189,8 @@ export function validate(data: unknown): Backup {
   const b = parsed.data;
   if (
     b.counts.sessions !== b.sessions.length ||
-    b.counts.solves !== b.solves.length
+    b.counts.solves !== b.solves.length ||
+    (b.counts.reconstructions ?? 0) !== (b.reconstructions?.length ?? 0)
   )
     throw Error('counts');
   let errors = 0,
@@ -216,6 +229,24 @@ export function validate(data: unknown): Backup {
     ids.add(r.data.id);
     solves.push(r.data);
   }
+  let reconstructions: Reconstruction[] | undefined;
+  if (b.reconstructions) {
+    reconstructions = [];
+    const linked = new Set<string>();
+    for (const [i, v] of b.reconstructions.entries()) {
+      const r = parseReconstruction(v);
+      if (!r.ok) {
+        invalid('reconstructions.' + i + '.' + r.path);
+        continue;
+      }
+      if (linked.has(r.value.solveId) || !ids.has(r.value.solveId)) {
+        invalid('reconstructions.' + i + '.solveId');
+        continue;
+      }
+      linked.add(r.value.solveId);
+      reconstructions.push(r.value);
+    }
+  }
   if (errors)
     throw Error(
       'records:' +
@@ -223,14 +254,26 @@ export function validate(data: unknown): Backup {
         ':' +
         errors +
         ':' +
-        (sessions.length + solves.length),
+        (sessions.length + solves.length + (reconstructions?.length ?? 0)),
     );
   if (
     b.settings &&
     !sessions.some((s) => s.id === b.settings?.activeSessionId && !s.archivedAt)
   )
     throw Error('schema:settings.activeSessionId');
-  return { ...b, sessions, solves };
+  const result: Backup = {
+    format: b.format,
+    schemaVersion: b.schemaVersion,
+    appVersion: b.appVersion,
+    exportedAt: b.exportedAt,
+    scope: b.scope,
+    counts: b.counts,
+    sessions,
+    solves,
+    settings: b.settings,
+  };
+  if (reconstructions) result.reconstructions = reconstructions;
+  return result;
 }
 export function replaceable(b: Backup) {
   return b.scope === 'all' && !!b.settings && b.sessions.length > 0;

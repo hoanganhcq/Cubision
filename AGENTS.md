@@ -146,3 +146,8 @@ Bước đối mặt liên tiếp cùng trục (vd `B2 F2`) được xoay theo t
 ## Panel Transparency — 2026-12-31
 
 Cài đặt → Hiển thị bổ sung `panelTransparency` (`null` mặc định theo theme/hình nền hoặc số nguyên `0..100`% độ trong suốt) kèm thanh kéo, nút `Mặc định` và xem trước trực tiếp. Áp dụng đồng nhất cho toàn bộ ô khung chứa ở 3 tab Timer (`.history-panel`, `.preview-panel`, `.pb-panel`, và `.scramble-panel` khi có hình nền tùy chỉnh), History (`.page .history-panel`) và Statistics (`.dashboard > .overview`, `.dashboard > .panel`); giữ nguyên nền đặc của hộp thoại modal (`dialog.panel`), menu Bluetooth và Battle. Không đổi IndexedDB version; backup JSON v1 thiếu trường mặc định `null`.
+
+## Solve Reconstruction — 2027-01-02
+
+Thay các ghi chú "giữ IndexedDB v1" phía trên: DB là **v2**, chỉ thêm bảng `reconstructions` (khóa `solveId`), v1 giữ nguyên, không có upgrade function. Bản tái hiện (FR-RECON-001..006) ghi trong cùng transaction tạo lượt smart cube qua `takeReconstruction` gọi đồng bộ trong `keepResult`; bản lỗi bị bỏ, không chặn lưu lượt. Resync/FACELETS lệch giữa lượt → không lưu, báo lỗi; không đoán bù. Gyro tùy chọn (`reconstructionGyro`, mặc định tắt), khối không hỗ trợ lưu `UNSUPPORTED`. Backup JSON v1 chỉ kèm bước (ô tick, bỏ trường khi rỗng); gyro xuất file `cubision-reconstructions` gzip riêng; nhập không ghi đè (chỉ bổ sung gyro). Thay thế tất cả giữ bản tái hiện của lượt còn tồn tại. Battle/dual-cube không ghi. GAN thật, Firefox/WebKit chưa kiểm.
+FR-RECON-007: bản tái hiện có gyro hiển thị mặc định ký hiệu góc nhìn + token xoay khối (`view-notation.ts`, chỉ đổi lúc hiển thị, giả định Reset gyro ở trắng trên/xanh lá trước); không có gyro giữ ký hiệu màu cố định. Không đổi dữ liệu lưu/backup.

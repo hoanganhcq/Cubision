@@ -413,6 +413,20 @@
                 'quick',
                 'Quick actions',
               )}
+              <h3>{t('Smart cube reconstruction')}</h3>
+              {@render toggle('reconstruction', 'Save solve reconstructions')}
+              <label class="setting">
+                {t('Include gyro')}<input
+                  type="checkbox"
+                  disabled={!draft.reconstruction}
+                  bind:checked={draft.reconstructionGyro}
+                />
+              </label>
+              <p class="setting-note">
+                {t(
+                  'Moves are saved with each smart cube solve. Gyro uses about 2–4 KB more per solve; cubes without gyro are saved without it. A Bluetooth resync during a solve cancels that reconstruction.',
+                )}
+              </p>
             {:else if section === 'Inspection'}
               {@render toggle(
                 'smartInspectionEnabled',

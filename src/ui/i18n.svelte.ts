@@ -667,6 +667,71 @@ const vi = {
   Send: 'Gửi',
   Continue: 'Tiếp tục',
   'Forget MAC': 'Quên MAC',
+  'Reconstruction not saved: Bluetooth resynced during the solve':
+    'Không lưu tái hiện: Bluetooth đồng bộ lại giữa lượt giải',
+  'Reconstruction not saved: solve exceeds 10 minutes':
+    'Không lưu tái hiện: lượt giải dài quá 10 phút',
+  'Reconstruction not saved: move sequence does not reach solved':
+    'Không lưu tái hiện: chuỗi bước không đưa khối về trạng thái đã giải',
+  'Reconstruction saved': 'Đã lưu tái hiện',
+  'with gyro': 'kèm gyro',
+  'without gyro (this cube does not support gyro)':
+    'không có gyro (khối này không hỗ trợ gyro)',
+  'Saving reconstruction…': 'Đang lưu tái hiện…',
+  'Gyro is stored in the separate reconstruction file':
+    'Gyro nằm trong file tái hiện riêng (.json.gz)',
+  'No gyro: this cube does not support gyro':
+    'Không có gyro: khối này không hỗ trợ gyro',
+  'Gyro was not recorded': 'Không ghi gyro cho lượt này',
+  'Solve reconstruction': 'Tái hiện lượt giải',
+  Move: 'Bước',
+  'Replay position': 'Vị trí phát lại',
+  Start: 'Đầu',
+  'Previous move': 'Bước trước',
+  Pause: 'Tạm dừng',
+  Play: 'Phát',
+  'Next move': 'Bước sau',
+  End: 'Cuối',
+  Speed: 'Tốc độ',
+  Gyro: 'Gyro',
+  'Jump to step': 'Nhảy đến giai đoạn',
+  'Hide replay': 'Ẩn tái hiện',
+  'Watch replay': 'Xem tái hiện',
+  'Smart cube reconstruction': 'Tái hiện lượt giải (smart cube)',
+  'Save solve reconstructions': 'Lưu tái hiện lượt giải',
+  'Include gyro': 'Lưu kèm gyro',
+  'Moves are saved with each smart cube solve. Gyro uses about 2–4 KB more per solve; cubes without gyro are saved without it. A Bluetooth resync during a solve cancels that reconstruction.':
+    'Các bước xoay được lưu cùng mỗi lượt giải bằng smart cube. Gyro tốn thêm khoảng 2–4 KB mỗi lượt; khối không hỗ trợ gyro sẽ được lưu không kèm gyro. Nếu Bluetooth đồng bộ lại giữa lượt, tái hiện của lượt đó bị hủy.',
+  'Could not read the compressed file.': 'Không đọc được file nén.',
+  'No reconstructions in the selected sessions.':
+    'Các phiên đã chọn không có dữ liệu tái hiện.',
+  'Reconstructions + gyro': 'Tái hiện + gyro',
+  'Include reconstruction data (without gyro)':
+    'Kèm dữ liệu tái hiện (không gồm gyro)',
+  'Separate gzip-compressed file with moves and gyro for the selected solves. Keep it next to the JSON backup; import it after the backup.':
+    'File riêng nén gzip gồm các bước xoay và gyro của các lượt đã chọn. Giữ file này cạnh bản sao lưu JSON; khi khôi phục, nhập sau bản sao lưu.',
+  Added: 'Đã thêm',
+  'Gyro added': 'Bổ sung gyro',
+  'No matching solve': 'Không có lượt tương ứng',
+  Reconstructions: 'Tái hiện',
+  'With gyro': 'Có gyro',
+  'Local reconstructions are kept. Reconstructions without a matching solve are skipped; import the JSON backup first.':
+    'Giữ nguyên tái hiện đang có trên máy. Tái hiện không có lượt giải tương ứng sẽ bị bỏ qua; hãy nhập bản sao lưu JSON trước.',
+  'reconstructions (.json.gz)': 'tái hiện (.json.gz)',
+  inspect: 'quan sát',
+  Pauses: 'Ngắt nhịp',
+  'TPS chart': 'Biểu đồ TPS',
+  'Replay step': 'Phát lại giai đoạn',
+  'No gyro': 'Không gyro',
+  'Previous step': 'Giai đoạn trước',
+  'Next step': 'Giai đoạn sau',
+  'Cube rotation': 'Xoay cả khối',
+  Notation: 'Ký hiệu',
+  'View notation follows your grip from the gyro. Reset gyro while holding white on top and green in front.':
+    'Ký hiệu góc nhìn theo hướng cầm từ gyro. Hãy Đặt lại gyro khi cầm trắng trên, xanh lá trước.',
+  'As seen': 'Góc nhìn',
+  'Fixed colours': 'Màu cố định',
+  'cube rotations': 'lần xoay khối',
 } as const;
 export type Message = keyof typeof vi;
 export const locale = $state<{ language: 'vi' | 'en' }>({ language: 'vi' });

@@ -3,12 +3,18 @@ import type { Choice, Mapping } from './cstimer';
 import type { ImportFormat } from './detect';
 import type { commit } from './import';
 import type { Decision, Prepared } from './import';
+import type { ReconstructionMerge } from './reconstructions';
 export type Job =
-  | { action: 'export'; format: 'json' | 'csv'; selection: Selection }
+  | {
+      action: 'export';
+      format: 'json' | 'csv' | 'reconstructions';
+      selection: Selection;
+    }
   | { action: 'open'; file: File }
   | { action: 'choose' }
   | { action: 'map'; selection: Mapping[]; targetId?: string }
-  | { action: 'commit'; decision: Decision };
+  | { action: 'commit'; decision: Decision }
+  | { action: 'commit-reconstructions' };
 export type Reply =
   | {
       kind: 'file';
@@ -16,7 +22,7 @@ export type Reply =
       filename: string;
       date: string;
       full: boolean;
-      format: 'json' | 'csv';
+      format: 'json' | 'csv' | 'reconstructions';
     }
   | {
       kind: 'catalog';
@@ -33,4 +39,13 @@ export type Reply =
       legacyEscapes: boolean;
     }
   | ({ kind: 'done'; unsupported: number } & Awaited<ReturnType<typeof commit>>)
+  | {
+      kind: 'reconstruction-preview';
+      appVersion: string;
+      exportedAt: string;
+      total: number;
+      withGyro: number;
+      merge: ReconstructionMerge;
+    }
+  | { kind: 'reconstruction-done'; merge: ReconstructionMerge }
   | { kind: 'error'; reason: string };

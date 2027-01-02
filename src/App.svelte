@@ -336,7 +336,14 @@
     onSmartStop: (atMs) => timer?.smartStop(atMs),
     onSmartPostSolvePlus2: applySmartPostSolvePlus2,
     onSmartInterrupt: (atMs) => timer?.interrupt(atMs),
+    getReconstructionMode: () =>
+      !store.options.reconstruction
+        ? 'off'
+        : store.options.reconstructionGyro
+          ? 'gyro'
+          : 'moves',
   });
+  const rec = $derived(smartCube.lastReconstruction);
   const btTimer = new BluetoothTimerController({
     getTimerSnapshot: () => snapshot,
     isTimerReady: () => timerReady,
@@ -716,12 +723,18 @@
     const result = snapshot.result;
     if (!result || savedId === result.id) return;
     savedId = result.id;
+    // Claimed synchronously so it is written in the solve's own transaction.
+    const reconstruction =
+      result.source === 'SMART_CUBE'
+        ? smartCube.takeReconstruction(result.id, stoppedAt)
+        : undefined;
     void store.save(
       draft(recordSolve(result, armed, stoppedAt), sessionId),
       'create',
       () => {
         void queue.advanceAfterSolve();
       },
+      reconstruction,
     );
   }
   function receiveSnapshot(next: TimerSnapshot): void {
@@ -1699,6 +1712,33 @@
         {:else if smartCube.connected && snapshot.state === 'STOPPED' && !snapshot.needsReview && smartCube.lastCfopSkipped}
           <p class="cfop-skipped-note" role="status" data-testid="cfop-skipped">
             {t('CFOP breakdown unavailable (Bluetooth resynced during solve)')}
+          </p>
+        {/if}
+        {#if smartCube.connected && snapshot.state === 'STOPPED' && !snapshot.needsReview && rec}
+          <p
+            class={[
+              'reconstruction-note',
+              { 'is-error': rec.kind === 'failed' },
+            ]}
+            role={rec.kind === 'failed' ? 'alert' : 'status'}
+            data-testid="reconstruction-status"
+          >
+            {#if rec.kind === 'failed'}
+              {t(
+                rec.reason === 'RESYNC'
+                  ? 'Reconstruction not saved: Bluetooth resynced during the solve'
+                  : rec.reason === 'TOO_LONG'
+                    ? 'Reconstruction not saved: solve exceeds 10 minutes'
+                    : 'Reconstruction not saved: move sequence does not reach solved',
+              )}
+            {:else if result?.id === rec.solveId}
+              {t('Reconstruction saved')} · {rec.moves}
+              {t('moves')}{#if rec.gyroStatus === 'RECORDED'}
+                · {t('with gyro')}{:else if rec.gyroStatus === 'UNSUPPORTED'}
+                · {t('without gyro (this cube does not support gyro)')}{/if}
+            {:else}
+              {t('Saving reconstruction…')}
+            {/if}
           </p>
         {/if}
         <div class="quick-actions">

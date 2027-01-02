@@ -143,6 +143,8 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
   page,
   isMobile,
 }) => {
+  // Long end-to-end flow: connect, scramble, solve, CFOP and reconstruction replay.
+  test.setTimeout(60_000);
   const encrypt = createGen4Encryptor(TEST_MAC);
   const initialSolvedPacket = encrypt(buildGen4SolvedFacelets(10));
   const initialBatteryPacket = encrypt(buildGen4Battery(85));
@@ -519,6 +521,59 @@ test('GAN i4 Gen4 BLE: live 3D face moves, gyro rotation + reset, and hands-free
       }),
     )
     .toBe(true);
+
+  // 4. The reconstruction (moves only by default) is saved with the solve and replays from details.
+  const reconStatus = page.getByTestId('reconstruction-status');
+  await expect(reconStatus).toContainText('Đã lưu tái hiện');
+  await expect(reconStatus).toContainText(`${solutionQuarters.length} bước`);
+  await page
+    .getByRole('button', { name: 'Chi tiết lượt giải', exact: true })
+    .click();
+  const details = page.locator('dialog.solve-detail-dialog');
+  await expect(details.getByTestId('detail-reconstruction')).toBeVisible();
+  await details.getByTestId('reconstruction-toggle').click();
+  const replay = details.getByTestId('reconstruction-player');
+  await expect(replay.locator('twisty-player')).toBeVisible();
+  await expect(replay).toContainText(`Bước 0/${solutionQuarters.length}`);
+  await replay.getByRole('button', { name: 'Bước sau' }).click();
+  await expect(replay).toContainText(`Bước 1/${solutionQuarters.length}`);
+  await expect(
+    replay.locator('.recon-cfop-card .recon-move-chip.is-current'),
+  ).toHaveText(solutionQuarters[0]!);
+  // Seek to the end with the timeline slider (no dedicated End button).
+  const position = replay.getByRole('slider', { name: 'Vị trí phát lại' });
+  await position.fill((await position.getAttribute('max')) ?? '0');
+  await expect(replay).toContainText(
+    `Bước ${solutionQuarters.length}/${solutionQuarters.length}`,
+  );
+  await expect
+    .poll(() =>
+      replay.locator('twisty-player').evaluate(async (p: TwistyPlayer) => {
+        const pat = await p.experimentalModel.currentPattern.get();
+        return pat.experimentalIsSolved({
+          ignorePuzzleOrientation: true,
+          ignoreCenterOrientation: true,
+        });
+      }),
+    )
+    .toBe(true);
+  await replay.getByRole('button', { name: 'Đầu' }).click();
+  await expect
+    .poll(() =>
+      replay.locator('twisty-player').evaluate(async (p: TwistyPlayer) => {
+        const pat = await p.experimentalModel.currentPattern.get();
+        return pat.experimentalIsSolved({
+          ignorePuzzleOrientation: true,
+          ignoreCenterOrientation: true,
+        });
+      }),
+    )
+    .toBe(false);
+  await replay.getByTestId('reconstruction-play').click();
+  await expect(replay).toContainText(
+    `Bước ${solutionQuarters.length}/${solutionQuarters.length}`,
+    { timeout: 15000 },
+  );
 });
 
 async function mockDualGan(page: Page) {

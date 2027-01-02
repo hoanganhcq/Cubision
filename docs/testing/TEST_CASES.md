@@ -1213,3 +1213,13 @@ Unit ([storage.test.ts](../../tests/unit/storage.test.ts), [backup.test.ts](../.
 ## History Tab Refresh & Metric Range Filter (2026-12-31)
 
 E2E ([timer.spec.ts](../../tests/e2e/timer.spec.ts)): kiểm tra phân trang chân bảng (`1–30 / 35`, chuyển trang `Cũ hơn`, đổi số dòng `50`), lọc theo khoảng thời gian cho `Time`, `Ao5`, `Ao12` (`12`–`15`), dải tóm tắt nhanh kết quả lọc (`Best: 12.00`), nút `Xóa bộ lọc` và giữ nguyên giá trị `Ao5` gốc khi tìm kiếm.
+
+## Solve Reconstruction (2027-01-02)
+
+- **TC-RECON-001 (unit, [reconstruction.test.ts](../../tests/unit/reconstruction.test.ts))** — bộ ghi: mốc thời gian tương đối, trạng thái cuối đã giải, lọc gyro ~30 Hz, lượng tử hóa sai số < 1e-4, `UNSUPPORTED` khi không có mẫu, lỗi `RESYNC`/`INCOMPLETE`/`TOO_LONG`, tua theo thời gian và nội suy gyro; schema từ chối bước không về trạng thái giải, thời gian giảm, quaternion ngoài int16, `gyroStatus` lệch, trường lạ.
+- **TC-RECON-002 (unit, cùng file)** — lưu trữ: nâng cấp DB v1→v2 giữ nguyên hàng; ghi cùng transaction và idempotent; bản ghi lỗi hoặc sai `solveId` không chặn lưu lượt; xóa mềm giữ, xóa phiên xóa bản tái hiện.
+- **TC-RECON-003 (unit, cùng file)** — sao lưu: chỉ nhúng khi được chọn, gyro bị bỏ, round-trip; từ chối `solveId` ngoài file; Thay thế giữ gyro trên máy cho lượt còn tồn tại; Sao chép ánh xạ ID mới; Gộp vào DB trống; file gzip khôi phục gyro cho bản chỉ có bước; giới hạn giải nén.
+- **TC-RECON-004 (unit, [reconstruction-controller.test.ts](../../tests/unit/reconstruction-controller.test.ts))** — controller với adapter GAN giả: lượt sạch có gyro, khối không có gyro (`UNSUPPORTED` + thông báo), resync giữa lượt (không lưu, lỗi `RESYNC`), tắt tái hiện.
+- **TC-RECON-005 (E2E, [smart-cube.spec.ts](../../tests/e2e/smart-cube.spec.ts))** — GAN Gen4 giả lập: giải xong hiện "Đã lưu tái hiện · N bước", mở chi tiết lượt, Bước sau/Cuối/Đầu/Phát và khối 3D về trạng thái giải ở cuối.
+- **TC-RECON-006 (E2E, [reconstruction.spec.ts](../../tests/e2e/reconstruction.spec.ts))** — JSON xuất kèm bản tái hiện không gyro; xuất `.json.gz` trong worker, giải nén bằng Node đúng định dạng; nhập lại bổ sung gyro; trình phát hiện ô Gyro.
+- **TC-RECON-007 (unit [view-notation.test.ts](../../tests/unit/view-notation.test.ts), E2E [reconstruction.spec.ts](../../tests/e2e/reconstruction.spec.ts))** — hướng chuẩn giữ nguyên ký hiệu; vàng trên đổi `D'`→`U'`, `R`→`L`, token `z2`; xoay xanh lá sang phải là `y'`; độ trễ giữ hướng ở 50°, đổi ở 75°; đủ 24 hướng cầm, ≤ 2 token, `toColorMove∘toViewMove` = đồng nhất; không có gyro → `null`; token đầu và token giữa hai bước. E2E: bản ghi mẫu hiện chip `y'`, `R'` hiển thị `B'`, chuyển "Màu cố định" trả về `R'` và ẩn chip xoay.

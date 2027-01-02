@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Solve } from '../features/solves/practice-solve';
+import type { Reconstruction } from '../core/cube/reconstruction';
 export interface Session {
   importRank?: number | undefined;
   id: string;
@@ -37,6 +38,8 @@ export interface Preferences {
   scrambleSize: number;
   scrambleColor: string | null;
   scrambleSound: boolean;
+  reconstruction: boolean;
+  reconstructionGyro: boolean;
   preview: boolean;
   focusScramble: boolean;
   metrics: (3 | 5 | 12 | 50 | 100)[];
@@ -71,6 +74,8 @@ export const initial: Preferences = {
   scrambleSize: 23,
   scrambleColor: null,
   scrambleSound: true,
+  reconstruction: true,
+  reconstructionGyro: false,
   preview: true,
   focusScramble: true,
   metrics: [5, 12, 100],
@@ -91,6 +96,7 @@ export class Database extends Dexie {
   sessions!: Table<Session, string>;
   solves!: Table<Solve, string>;
   settings!: Table<Settings, string>;
+  reconstructions!: Table<Reconstruction, string>;
   constructor(name = 'cubision') {
     super(name);
     // Keep v1 intact; append version(n).stores(...).upgrade(...) for transactional migrations.
@@ -100,5 +106,7 @@ export class Database extends Dexie {
         'id,sessionId,[sessionId+solvedAt+id],[sessionId+deletedAt],[puzzleType+solvedAt],solvedAt',
       settings: 'key',
     });
+    // v2 only adds the reconstruction table; v1 stores and rows are untouched.
+    this.version(2).stores({ reconstructions: 'solveId' });
   }
 }
